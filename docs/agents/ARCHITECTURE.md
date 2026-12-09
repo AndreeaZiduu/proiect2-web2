@@ -7,7 +7,8 @@
 
 ## Overview
 
-The repository contains the agent workflow and a local Python 3 ledger checker.
+The repository contains the agent workflow, design documentation and a local Python 3 ledger checker.
+P35 is a web application with a visual interface.
 Application structure is pending the product and stack choices.
 
 ## Parts
@@ -16,6 +17,7 @@ Application structure is pending the product and stack choices.
 |---|---|---|---|
 | Workflow | `.claude/` | Plan and build approved changes | Agent instructions |
 | Ledger | `docs/agents/` | Store project knowledge | Agents and maintainers |
+| Design | `docs/design/` | Store design rules, tokens, registry, mocks and screenshots | Plan and build workflows |
 | Checker | `docs/agents/tools/ledger-lint.py` | Validate ledger entries and rebuild indexes | Local Markdown files |
 
 ## Data flow

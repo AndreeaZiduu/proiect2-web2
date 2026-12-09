@@ -62,8 +62,9 @@ No test suite: list each behaviour as "checked by hand" with how you will check 
    PROPOSAL, not a code change.
 2. Cover the states: empty, loading, error, success, long text, many items; light and dark;
    the smallest and largest supported window/viewport; keyboard focus.
-3. Take screenshots with the command in AGENTS.md section 2, light and dark, of every
-   changed screen. Save them as `docs/design/screens/<DS-id>.<light|dark>.png`.
+3. Use the screenshot command in AGENTS.md section 2 for each changed screen in
+   both themes, at the smallest and largest supported viewport sizes. Save as
+   `docs/design/screens/<DS-id>.<light|dark>.<width>x<height>.png` (`DESIGN.md`).
 4. Compare with the previous screenshots and the design rules. Fix what differs.
    Add or update the `DS-` entry in `registry.yaml`.
 5. Look at the screenshots yourself before you report. A screen nobody looked at is

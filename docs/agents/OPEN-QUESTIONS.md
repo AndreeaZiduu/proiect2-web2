@@ -12,6 +12,7 @@
 - Q-001 · What should the application do and who will use it?
 - Q-002 · What stack and runtime should the application use?
 - Q-003 · Where and how should releases ship?
+- Q-004 · How should we capture screenshots of the web interface?
 
 ---
 
@@ -28,4 +29,9 @@
 ## Q-003 · Where and how should releases ship?
 - **Status:** open
 - **Blocks:** Repository hosting, release branches, versioning, changelog and deployment.
+- **Who answers:** Project owner
+
+## Q-004 · How should we capture screenshots of the web interface?
+- **Status:** open
+- **Blocks:** Screenshot command and UI verification in both themes and at the supported viewport limits. The command depends on the stack and a runnable interface.
 - **Who answers:** Project owner

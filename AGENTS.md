@@ -14,6 +14,7 @@ then `git pull --ff-only`. Stop on a non-fast-forward or on changes you did not 
 
 | When | Load |
 |---|---|
+| UI work | `docs/design/DESIGN.md`, `docs/design/registry.yaml` |
 | You rely on an entry | the entry, or its topic file under `docs/agents/<kind>/` |
 | Structural work | `docs/agents/ARCHITECTURE.md` |
 | Old code or a past decision needs explaining | `docs/agents/DECISIONS-SUPERSEDED.md`, `PATTERNS-SUPERSEDED.md` (never obeyed) |
@@ -77,12 +78,13 @@ without new evidence. A rejected proposal is added there with the reason.
 
 ## 1. What this repo is
 
-This repository currently contains the agent workflow and its knowledge ledger.
+P35 is a web application with a visual interface. This repository currently contains the agent workflow, its knowledge ledger and the design documentation.
 See `docs/agents/OPEN-QUESTIONS.md` for the application goal and intended users.
 
 ## 2. Stack and commands
 
 The ledger checker uses Python 3. Application commands are pending stack selection.
+The screenshot command is pending Q-004.
 
 ```bash
 python3 docs/agents/tools/ledger-lint.py --fix
@@ -94,6 +96,7 @@ python3 docs/agents/tools/ledger-lint.py
 - `.claude/skills/` holds the planning and building workflows.
 - `.claude/agents/` holds the planner and builder definitions.
 - `docs/agents/` holds the knowledge ledger, architecture, guide and checker.
+- `docs/design/` holds design rules, tokens, the registry, mocks and screenshots.
 
 ## 4. Rules for this repo
 
@@ -108,4 +111,5 @@ Get the user's go before pushing, tagging, releasing or deploying.
 
 - Run the ledger checker and resolve errors.
 - Run the relevant application checks once they exist.
+- For changed screens, compare light and dark screenshots at the smallest and largest supported sizes with the approved mocks and design rules.
 - Record new practices as candidate patterns and unresolved facts as open questions.

@@ -10,7 +10,7 @@
 | Change something non-trivial | `/plan <what>` → read the plan and its **Knowledge used** table → approve, adjust or drop |
 | Build the approved plan | `/build` (tests first, then code, then the checks; UI changes include screenshots) |
 | UI work | Read the [design rules](../design/DESIGN.md) and [registry](../design/registry.yaml). Get the project owner's mock approval before implementing or changing a screen. |
-| Show a design to people | If a board is configured, use "publish the board" to publish mocks from the repo. |
+| Show a design to people | Get the project owner's explicit approval before publishing any mock externally. For a configured board, use "publish the board" after approval. |
 | A small, clear fix | just ask; tests first where tests exist |
 | Find out why something is the way it is | `DECISIONS.md` (index) → the entry → its evidence |
 | Find how we build a kind of thing | `PATTERNS.md` — copy only `approved` entries |

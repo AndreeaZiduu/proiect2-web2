@@ -3,4 +3,6 @@
 # status: draft (mock drawn) | approved (approved by the project owner) | implemented | deprecated (never delete an entry)
 # IDs use DS-<repo-short>-<name>. Entry fields: id, kind, source,
 # screenshots, design_ref, status. Add entries after scope definition.
+# Screenshot paths include the viewport size in CSS pixels:
+# screens/<DS-id>.<light|dark>.<width>x<height>.png
 designs: []

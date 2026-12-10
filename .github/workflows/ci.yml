@@ -37,3 +37,59 @@ jobs:
       - run: python3 docs/agents/tools/ledger-lint.py
       - run: npm run build
       - run: npm audit --audit-level=high
+
+  publish:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publică imaginea în GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:$GITHUB_SHA"
+          docker build --tag "$image" .
+          # Serve GHCR credentials from the environment, without persisting the token.
+          export DOCKER_CONFIG="$(mktemp -d)"
+          export PATH="$DOCKER_CONFIG:$PATH"
+          printf '%s\n' '{"credHelpers":{"ghcr.io":"p35-ghcr"}}' > "$DOCKER_CONFIG/config.json"
+          cat > "$DOCKER_CONFIG/docker-credential-p35-ghcr" <<'HELPER'
+          #!/usr/bin/env bash
+          [[ "$1" == get ]] || exit 1
+          read -r registry
+          [[ "$registry" == ghcr.io || "$registry" == https://ghcr.io ]] || exit 1
+          jq -cn '{Username: env.GITHUB_ACTOR, Secret: env.GHCR_TOKEN}'
+          HELPER
+          chmod 700 "$DOCKER_CONFIG/docker-credential-p35-ghcr"
+          docker push "$image"
+
+  deploy:
+    needs: publish
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.P35_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: p35-production
+      cancel-in-progress: false
+    steps:
+      - name: Livrează prin SSH
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SSH_KEY: ${{ secrets.P35_SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ vars.P35_SSH_KNOWN_HOSTS }}
+        run: |
+          latest="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+          if [[ "$latest" != "$GITHUB_SHA" ]]; then
+            echo "Commitul a fost înlocuit pe main."
+            exit 0
+          fi
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          eval "$(ssh-agent -s)"
+          trap 'ssh-agent -k >/dev/null' EXIT
+          printf '%s\n' "$SSH_KEY" | ssh-add -
+          printf '%s\n' "$GITHUB_SHA" | ssh -T -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            p35-deploy@p35-pilates.duckdns.org

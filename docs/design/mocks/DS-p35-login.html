@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Autentificare P35 · Machetă</title>
+  <style>
+    /* Valori propuse pentru machetă. Aprobarea le precedă folosirea în aplicație. */
+    :root {
+      color-scheme: light;
+      --canvas: #edf2ef;
+      --surface: #ffffff;
+      --ink: #172a23;
+      --muted: #465e53;
+      --outline: #687e73;
+      --accent: #205a45;
+      --accent-hover: #174332;
+      --accent-active: #103529;
+      --on-accent: #ffffff;
+      --error: #9c2c32;
+      --error-surface: #fff1f1;
+      --success: #205a45;
+      --success-surface: #e8f4ec;
+      --focus: #2269a2;
+      --disabled: #e2ebe6;
+      --font: system-ui, sans-serif;
+      --heading: 2rem;
+      --body: 1rem;
+      --small: 0.875rem;
+      --space-1: 0.25rem;
+      --space-2: 0.5rem;
+      --space-3: 0.75rem;
+      --space-4: 1rem;
+      --space-6: 1.5rem;
+      --space-8: 2rem;
+      --space-10: 2.5rem;
+      --target: 2.75rem;
+      --radius: 0.625rem;
+      --panel-radius: 1.25rem;
+      --panel-width: 28rem;
+      --line: 0.0625rem;
+    }
+
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --canvas: #101b17;
+      --surface: #172820;
+      --ink: #edf6ef;
+      --muted: #b6c8bd;
+      --outline: #82978a;
+      --accent: #a7e4c3;
+      --accent-hover: #bceecf;
+      --accent-active: #90d7b0;
+      --on-accent: #10251b;
+      --error: #ffb6b8;
+      --error-surface: #3a2328;
+      --success: #a7e4c3;
+      --success-surface: #20372d;
+      --focus: #9ad0ff;
+      --disabled: #31483b;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0;
+      background: var(--canvas);
+      color: var(--ink);
+      font: var(--body)/1.5 var(--font);
+    }
+    button, input, select { font: inherit; }
+    :focus-visible {
+      outline: calc(3 * var(--line)) solid var(--focus);
+      outline-offset: var(--space-1);
+    }
+    .preview {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: var(--space-2) var(--space-6);
+      padding: var(--space-2) var(--space-4);
+      border-block-end: var(--line) solid var(--outline);
+      font-size: var(--small);
+    }
+    .preview label { display: flex; align-items: center; gap: var(--space-2); }
+    select, input {
+      min-block-size: var(--target);
+      border: var(--line) solid var(--outline);
+      border-radius: var(--radius);
+      background: var(--surface);
+      color: var(--ink);
+      padding: var(--space-2) var(--space-3);
+    }
+    main {
+      min-block-size: 80svh;
+      display: grid;
+      place-items: center;
+      padding: var(--space-8) var(--space-4);
+    }
+    .panel {
+      inline-size: min(100%, var(--panel-width));
+      min-inline-size: 0;
+      padding: clamp(var(--space-6), 7vw, var(--space-10));
+      background: var(--surface);
+      border: var(--line) solid var(--outline);
+      border-radius: var(--panel-radius);
+    }
+    .brand {
+      display: inline-block;
+      margin: 0 0 var(--space-4);
+      padding: var(--space-1) var(--space-2);
+      border-radius: var(--radius);
+      background: var(--success-surface);
+      color: var(--success);
+      font-weight: 700;
+    }
+    h1 { margin: 0 0 var(--space-6); font-size: var(--heading); line-height: 1.2; }
+    form { display: grid; gap: var(--space-4); }
+    .field { display: grid; gap: var(--space-2); min-inline-size: 0; }
+    .field label { font-weight: 600; }
+    input { inline-size: 100%; min-inline-size: 0; }
+    input:disabled { background: var(--disabled); }
+    input[aria-invalid="true"] { border-color: var(--error); }
+    .feedback {
+      margin: 0;
+      padding: var(--space-2) var(--space-3);
+      border-radius: var(--radius);
+      overflow-wrap: anywhere;
+      font-size: var(--small);
+    }
+    [role="alert"] { color: var(--error); background: var(--error-surface); }
+    [role="status"] { color: var(--success); background: var(--success-surface); }
+    button {
+      min-block-size: var(--target);
+      margin-block-start: var(--space-2);
+      border: 0;
+      border-radius: var(--radius);
+      background: var(--accent);
+      color: var(--on-accent);
+      font-weight: 700;
+      padding: var(--space-2) var(--space-4);
+      cursor: pointer;
+    }
+    button:hover:enabled { background: var(--accent-hover); }
+    button:active:enabled { background: var(--accent-active); }
+    button:disabled { background: var(--disabled); color: var(--muted); cursor: default; }
+  </style>
+</head>
+<body>
+  <aside class="preview" aria-label="Controalele machetei">
+    <label for="theme">Temă
+      <select id="theme">
+        <option value="light">Luminoasă</option>
+        <option value="dark">Întunecată</option>
+      </select>
+    </label>
+    <label for="state">Stare
+      <select id="state">
+        <option value="empty">Formular gol</option>
+        <option value="loading">Autentificare în curs</option>
+        <option value="error">Date incorecte</option>
+        <option value="long">Mesaj lung</option>
+        <option value="success">Autentificare reușită</option>
+      </select>
+    </label>
+  </aside>
+  <main>
+    <section class="panel" aria-labelledby="title">
+      <p class="brand">P35</p>
+      <h1 id="title">Autentificare</h1>
+      <form id="login">
+        <div class="field">
+          <label for="email">Adresă de e-mail</label>
+          <input id="email" type="email" autocomplete="username" required>
+        </div>
+        <div class="field">
+          <label for="password">Parolă</label>
+          <input id="password" type="password" autocomplete="current-password" required>
+        </div>
+        <p id="error" class="feedback" role="alert" hidden></p>
+        <p id="status" class="feedback" role="status" hidden></p>
+        <button id="submit" type="submit">Intră în cont</button>
+      </form>
+    </section>
+  </main>
+  <script>
+    const theme = document.querySelector('#theme');
+    const state = document.querySelector('#state');
+    const form = document.querySelector('#login');
+    const email = document.querySelector('#email');
+    const password = document.querySelector('#password');
+    const error = document.querySelector('#error');
+    const status = document.querySelector('#status');
+    const submit = document.querySelector('#submit');
+
+    function showState() {
+      const current = state.value;
+      const loading = current === 'loading';
+      const hasError = current === 'error' || current === 'long';
+      const success = current === 'success';
+
+      email.disabled = loading;
+      password.disabled = loading;
+      submit.disabled = loading;
+      submit.textContent = loading ? 'Se verifică datele…' : 'Intră în cont';
+      form.setAttribute('aria-busy', String(loading));
+      for (const field of [email, password]) {
+        field.setAttribute('aria-invalid', String(hasError));
+        if (hasError) field.setAttribute('aria-describedby', 'error');
+        else field.removeAttribute('aria-describedby');
+      }
+
+      error.hidden = !hasError;
+      error.textContent = current === 'long'
+        ? 'Nu ai putut intra în cont după mai multe încercări. Așteaptă înainte să încerci din nou și verifică adresa de e-mail și parola.'
+        : 'Adresa de e-mail sau parola este incorectă. Verifică datele și încearcă din nou.';
+      status.hidden = !success;
+      status.textContent = success ? 'Te-ai autentificat.' : '';
+    }
+
+    theme.value = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.dataset.theme = theme.value;
+    theme.addEventListener('change', () => {
+      document.documentElement.dataset.theme = theme.value;
+    });
+    state.addEventListener('change', showState);
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      form.reset();
+      state.value = 'success';
+      showState();
+    });
+    showState();
+  </script>
+</body>
+</html>

@@ -6,5 +6,11 @@
 <!-- graffino-agentic:end -->
 
 ## Index
+- PATTERN-001 · Test HTTP pe PostgreSQL migrat · candidate
 
 ---
+
+## PATTERN-001 · Test HTTP pe PostgreSQL migrat
+- **Status:** candidate
+- **How:** Aplică migrările versionate pe baza de test înainte de rularea cererilor HTTP. Creează conturile cu parole distincte generate pentru test și șterge datele de test la final.
+- **Example:** [test/app.test.js](../../test/app.test.js)

@@ -100,31 +100,72 @@ them; a ticket with UI has a design subtask instead (team addon).
 ## Source
 - Design board: Not configured (published from `mocks/`, never pulled)
 - Figma: Not configured (regenerated on request)
-- Token source in code: Pending stack selection and implementation
+- Token source in code: [Login styles](../../src/login.css)
+
+## Domeniul aprobării
+
+Designul `DS-p35-login` este provizoriu. Aprobarea acoperă pagina de login
+din scheletul aplicației și deploy-ul inițial din Laboratorul 2.
+Designul final al aplicației P35 va necesita o aprobare separată.
 
 ## Tokens
 
-Token values and the screen list will be defined after the interview and scope definition.
+The first token values below come from the approved DS-p35-login mock.
 
 ### Color
 | Token | Light | Dark | Use |
 |---|---|---|---|
+| `--canvas` | `#edf2ef` | `#101b17` | Login |
+| `--surface` | `#ffffff` | `#172820` | Login |
+| `--ink` | `#172a23` | `#edf6ef` | Login |
+| `--muted` | `#465e53` | `#b6c8bd` | Login |
+| `--outline` | `#687e73` | `#82978a` | Login |
+| `--accent` | `#205a45` | `#a7e4c3` | Login |
+| `--accent-hover` | `#174332` | `#bceecf` | Login |
+| `--accent-active` | `#103529` | `#90d7b0` | Login |
+| `--on-accent` | `#ffffff` | `#10251b` | Login |
+| `--error` | `#9c2c32` | `#ffb6b8` | Login |
+| `--error-surface` | `#fff1f1` | `#3a2328` | Login |
+| `--success` | `#205a45` | `#a7e4c3` | Login |
+| `--success-surface` | `#e8f4ec` | `#20372d` | Login |
+| `--focus` | `#2269a2` | `#9ad0ff` | Login |
+| `--disabled` | `#e2ebe6` | `#31483b` | Login |
 
 ### Typography
 | Token | Family | Size / line height | Weight | Use |
 |---|---|---|---|---|
+| `--heading` | `system-ui, sans-serif` | `2rem / 1.2` | 700 | Login title |
+| `--body` | `system-ui, sans-serif` | `1rem / 1.5` | 400, 600, 700 | Form |
+| `--small` | `system-ui, sans-serif` | `0.875rem / 1.5` | 400 | Feedback |
 
 ### Spacing
 | Token | Value |
 |---|---|
+| `--space-1` | `0.25rem` |
+| `--space-2` | `0.5rem` |
+| `--space-3` | `0.75rem` |
+| `--space-4` | `1rem` |
+| `--space-6` | `1.5rem` |
+| `--space-8` | `2rem` |
+| `--space-10` | `2.5rem` |
+| Login panel padding | `clamp(var(--space-6), 7vw, var(--space-10))` |
 
 ### Radius, shadow, motion
 | Token | Value | Use |
 |---|---|---|
+| `--radius` | `0.625rem` | Controls and feedback |
+| `--panel-radius` | `1.25rem` | Login panel |
+| `--line` | `0.0625rem` | Borders |
 
 ### Breakpoints / window sizes
 | Name | Min | Max |
 |---|---|---|
+| Login screenshot viewport (CSS pixels) | 320 × 720 | 1440 × 900 |
+
+| Token | Value | Use |
+|---|---|---|
+| `--target` | `2.75rem` | Minimum control height |
+| `--panel-width` | `28rem` | Maximum login panel width |
 
 ## Hard-coded values found (to migrate)
 | path:line | Value | Should be |

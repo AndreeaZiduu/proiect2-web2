@@ -1,36 +1,144 @@
-# P35 — Deploy pentru infrastructura bootstrap
+# P35 — Deploy de producție
 
-Producția rulează pe instanța Lightsail `p35-pilates` din Stockholm. Punctul de acces este [p35-pilates.duckdns.org](https://p35-pilates.duckdns.org). Alegerea găzduirii este consemnată în [D-001](agents/DECISIONS.md#d-001--aws-lightsail-pentru-producția-p35).
+Producția rulează pe AWS Lightsail, pe instanța `p35-pilates` din Stockholm,
+la [p35-pilates.duckdns.org](https://p35-pilates.duckdns.org). Vezi
+[D-001 și D-003](agents/DECISIONS.md). Fluxul folosește secțiunea A din
+Laboratorul 2.
 
-## 1. Inventariază configurația activă în Lightsail
+## 1. Pregătirea Lightsail
 
-În consola Lightsail, deschide instanța `p35-pilates`, apoi **Connect → Connect using SSH**. Rulează comenzile în sesiunea de administrare. Ele citesc starea Docker.
+Deschide **Connect → Connect using SSH** în consola Lightsail. În
+`/home/ubuntu/p35-bootstrap`, verifică versiunea Compose, disponibilitatea
+Python 3 și montările active. Păstrează copii ale fișierelor Compose și Caddyfile
+de bootstrap. Fă un backup verificabil al bazei PostgreSQL înainte de prima migrare.
+
+| Volum Docker | Destinație |
+|---|---|
+| `p35-bootstrap_pgdata` | `/var/lib/postgresql/data` |
+| `p35-bootstrap_caddy_data` | `/data` |
+| `p35-bootstrap_caddy_config` | `/config` |
+
+Păstrează proiectul Compose `p35-bootstrap`. Evită `docker compose down -v`.
+Numai Caddy publică porturi HTTP și HTTPS. Regula SSH permite accesul dedicat
+pentru deploy.
+
+În `.env` de pe server, păstrează parola, rolul și baza PostgreSQL existente.
+Verifică explicit `POSTGRES_USER` și `POSTGRES_DB` după configurația activă.
+Setează `DATABASE_URL` pentru același rol și aceeași bază, folosind serviciul
+`db` la portul `5432`. Setează `AUTH_SECRET` cu o valoare aleatoare de minimum
+32 de octeți și păstrează permisiunile `600` pentru `.env`. Compose stabilește
+originea HTTPS, portul intern `3000` și activarea încrederii în singurul salt
+prin Caddy.
+
+Folosește contul separat `p35-deploy`, fără acces direct la Docker și fără
+privilegii administrative generale. În `authorized_keys`, configurează cheia
+publică de CI cu opțiunile
+`restrict,command="/usr/bin/sudo -n /usr/bin/bash /home/ubuntu/p35-bootstrap/scripts/deploy-prod.sh"`.
+Configurează cu `visudo` o regulă `NOPASSWD` pentru acea comandă exactă,
+inclusiv calea scriptului. Contul de deploy nu primește drept de scriere în
+directorul de producție, în configurație sau în scripturile pe care le execută
+comanda privilegiată. Administratorul verifică și instalează configurația.
+
+După review, instalează `docker-compose.prod.yml` și scripturile
+`scripts/deploy-prod.sh` și `scripts/smoke.sh`. Validează `Caddyfile` cu
+`caddy validate` înainte de a-l instala. Pentru montarea activă read-only,
+actualizează conținutul fișierului gazdă în loc, păstrând același inode. O
+înlocuire care schimbă inode-ul necesită recrearea controlată a containerului
+Caddy la cutover, cu aceleași volume. Deploy-ul reîncarcă noua rută către
+`web:3000` după pornirea aplicației.
+
+## 2. GHCR și GitHub Actions
+
+1. În **Settings → Secrets and variables → Actions**, adaugă secretul
+   `P35_SSH_PRIVATE_KEY`. Adaugă variabila `P35_SSH_KNOWN_HOSTS` cu linia
+   cheii publice a gazdei, verificată prin consola Lightsail. Runner-ul
+   verifică strict gazda SSH.
+2. Lasă `P35_DEPLOY_ENABLED` absentă sau cu valoarea `false` pentru prima
+   publicare. Un push aprobat pe `main` rulează CI și publică imaginea în
+   `ghcr.io/andreeaziduu/proiect2-web2` cu SHA-ul commitului ca etichetă.
+3. Verifică imaginea și setează pachetul GHCR ca public. Verifică accesul
+   anonim la imagine de pe Lightsail. Imaginea conține buildul și codul
+   aplicației. Configurația serverului se injectează la rulare.
+4. După review, backup, verificarea `scrypt` și aprobarea primei activări,
+   setează `P35_DEPLOY_ENABLED=true`. Pentru commitul publicat, rulează din
+   nou întregul workflow pe `main` sau folosește următorul push aprobat.
+   Jobul verifică SHA-ul curent de pe `main` înainte de SSH.
+
+Fluxul de deploy validează existența volumelor și rulează `docker compose pull web`.
+Așteaptă PostgreSQL, aplică migrațiile versionate cu imaginea publicată și apoi
+pornește versiunea nouă folosind `docker compose up`. O migrare eșuată
+oprește trecerea la noul serviciu web. După reîncărcarea Caddy, smoke testul
+verifică URL-ul public. Dacă testul eșuează, consultă pasul de deploy și
+starea serviciilor înainte de a încerca din nou. Păstrează backupul și
+configurația anterioară pentru recuperare manuală.
+
+## 3. Conturi de test și probă live
+
+Creează conturile cu parole distincte, prin `npm run db:create-account`
+din imaginea aplicației conectată la PostgreSQL, după migrare. Comanda
+primește `P35_ACCOUNT_EMAIL` și `P35_ACCOUNT_PASSWORD` din mediu. Pentru
+primul deploy, pregătește conturile după aplicarea inițială a migrației și
+înainte de activarea workflow-ului. Folosește imaginea publicată și comanda
+Compose de migrare, păstrând pagina Nginx activă în acest pas.
+
+Dintr-o sesiune de administrare a serverului, setează `P35_IMAGE` la
+referința GHCR aprobată cu SHA, apoi rulează comenzile. Repetă pașii de la
+`read` la `unset` pentru fiecare cont.
 
 ```bash
 cd /home/ubuntu/p35-bootstrap
-sudo docker compose version
-sudo docker compose ls
-sudo docker ps --format '{{.Names}} | {{.Image}} | {{.Label "com.docker.compose.project"}} | {{.Label "com.docker.compose.service"}}'
+compose=(docker compose --env-file .env -f docker-compose.prod.yml)
+"${compose[@]}" pull web
+"${compose[@]}" up -d --wait --wait-timeout 60 db
+"${compose[@]}" run --rm --no-deps web npm run db:migrate
+read -rp 'Adresa contului de test: ' P35_ACCOUNT_EMAIL
+read -rsp 'Parola contului de test: ' P35_ACCOUNT_PASSWORD; printf '\n'
+export P35_ACCOUNT_EMAIL P35_ACCOUNT_PASSWORD
+"${compose[@]}" run --rm --no-deps -e P35_ACCOUNT_EMAIL -e P35_ACCOUNT_PASSWORD web npm run db:create-account
+unset P35_ACCOUNT_EMAIL P35_ACCOUNT_PASSWORD
 ```
 
-Pentru fiecare dintre cele trei containere, setează `container` cu numele afișat și rulează blocul următor. Acesta afișează sursele și destinațiile montărilor și digesturile imaginii în uz.
+Administratorul păstrează pe server o listă JSON de obiecte cu cheile
+`email` și `password`, în `/etc/p35/smoke-accounts.json` cu permisiuni
+`600`. La fiecare deploy, scriptul citește lista în variabila
+`SMOKE_ACCOUNTS`. Rulează aceeași verificare manual, din sesiunea de
+administrare, în dimineața prezentării:
 
 ```bash
-container='NUMELE_CONTAINERULUI'
-sudo docker inspect --format '{{range .Mounts}}{{printf "%s | %s | %s | %s\n" .Type .Name .Source .Destination}}{{end}}' "$container"
-image_id=$(sudo docker inspect --format '{{.Image}}' "$container") &&
-  sudo docker image inspect --format '{{json .RepoDigests}}' "$image_id"
+cd /home/ubuntu/p35-bootstrap
+sudo bash -c 'SMOKE_ACCOUNTS="$(cat /etc/p35/smoke-accounts.json)" bash scripts/smoke.sh https://p35-pilates.duckdns.org'
 ```
 
-Pentru revizuire, folosește copii ale fișierelor `docker-compose.prod.yml` și `Caddyfile` după eliminarea oricăror valori sensibile. Păstrează `.env` pe server cu permisiuni `600`. Evită ieșirea completă a `docker inspect` și configurația Compose interpolată în capturi sau mesaje. Ele pot include parola bazei de date.
+Scriptul afișează `PASS` sau `FAIL` pentru `/health`, `/login`,
+`/api/me` fără autentificare și loginul fiecărui cont. Cookie-urile,
+tokenul CSRF și parolele rămân în memorie pe durata verificării.
 
-## 2. Puncte obligatorii înainte de deploy
+## 4. Verificări înainte de activare
 
-- Verifică identificarea IP-ului clientului prin Caddy. În etapa de deploy, configurează Express să aibă încredere strict în proxy-ul prevăzut de topologie și verifică dacă doi clienți au cote separate la login.
-- Completează pașii GitHub pentru secrete la nivel de repository, conform planului aprobat. Activează deploy-ul doar după aprobarea explicită.
-- Înainte de publicare, verifică dacă parametrii `scrypt` pentru parole sunt adecvați atât ca protecție, cât și ca timp și memorie pe Lightsail.
+- Verifică separat configurația de producție după lista din Laboratorul 2.
+- Confirmă în topologia Caddy că doi clienți au cote separate la login.
+- Măsoară timpul și memoria profilului `scrypt` pe instanța Lightsail
+  înainte de activare. Profilul ales este `N=16384, r=8, p=5`.
+- Sugestii pentru revizuirea de securitate: verificarea explicită a
+  respingerii sesiunilor expirate, curățarea rândurilor expirate și evaluarea
+  unui termen de răspuns pentru interogarea din `/health` pe o conexiune
+  deja deschisă.
 
-## 3. Sugestii pentru revizuirea de securitate
+Pentru măsurarea `scrypt`, rulează următoarea probă temporară pe Lightsail.
+Folosește două calcule simultane cu date aleatoare și nu accesează aplicația
+sau baza de date.
 
-- Adaugă un test de regresie pentru răspunsul `401` la o sesiune expirată și evaluează curățarea rândurilor expirate.
-- Evaluează un termen de răspuns pentru interogarea din `/health` când conexiunea există, iar PostgreSQL nu mai răspunde la interogări.
+```bash
+sudo docker run --rm --cpus=2 --memory=256m node:22-bookworm-slim node -e '
+const { randomBytes, scrypt } = require("node:crypto");
+const { promisify } = require("node:util");
+const derive = promisify(scrypt);
+(async () => {
+  const started = performance.now();
+  await Promise.all(Array.from({ length: 2 }, () =>
+    derive(randomBytes(32), randomBytes(16), 64, { N: 16384, r: 8, p: 5 })));
+  console.log(Math.round(performance.now() - started) + " ms pentru două calcule");
+  console.log(Math.round(process.resourceUsage().maxRSS / 1024) + " MiB RSS maxim");
+})().catch(() => { process.exitCode = 1; });
+'
+```

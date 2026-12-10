@@ -1,0 +1,51 @@
+name: p35-bootstrap
+
+services:
+  web:
+    image: ${P35_IMAGE:?Set P35_IMAGE to the release image}
+    env_file: .env
+    environment:
+      APP_ORIGIN: https://p35-pilates.duckdns.org
+      PORT: "3000"
+      TRUST_CADDY_PROXY: "true"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Set the existing POSTGRES_DB on the server}
+      POSTGRES_USER: ${POSTGRES_USER:?Set the existing POSTGRES_USER on the server}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD on the server}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+    external: true
+    name: p35-bootstrap_pgdata
+  caddy_data:
+    external: true
+    name: p35-bootstrap_caddy_data
+  caddy_config:
+    external: true
+    name: p35-bootstrap_caddy_config

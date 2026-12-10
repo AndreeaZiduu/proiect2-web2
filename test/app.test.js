@@ -144,4 +144,14 @@ describe('login and protected API', () => {
     }
     await login(state, {}).expect(429);
   });
+
+  it('uses separate rate limits for clients behind the single Caddy hop', async () => {
+    const proxied = request(createApp({ ...config, db, trustProxy: 1 }));
+    const state = await csrf(proxied);
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      await login(state, {}, proxied).set('X-Forwarded-For', '192.0.2.1').expect(400);
+    }
+    await login(state, {}, proxied).set('X-Forwarded-For', '192.0.2.1').expect(429);
+    await login(state, {}, proxied).set('X-Forwarded-For', '192.0.2.2').expect(400);
+  });
 });

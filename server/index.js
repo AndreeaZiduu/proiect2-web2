@@ -1,0 +1,20 @@
+import { createApp } from './app.js';
+import { connectDatabase } from './database.js';
+
+const db = connectDatabase(process.env.DATABASE_URL);
+const app = createApp({
+  db,
+  origin: process.env.APP_ORIGIN,
+  authSecret: process.env.AUTH_SECRET,
+});
+const port = Number(process.env.PORT ?? 3000);
+const server = app.listen(port, () => console.log('P35 HTTP server started'));
+
+function shutdown() {
+  server.close(async () => {
+    await db.$disconnect();
+  });
+}
+
+process.once('SIGINT', shutdown);
+process.once('SIGTERM', shutdown);

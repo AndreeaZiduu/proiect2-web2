@@ -2,3 +2,9 @@
 !.claude/skills/
 !.claude/agents/
 .claude/worktrees/
+.env
+.env.*
+!.env.example
+
+node_modules/
+dist/

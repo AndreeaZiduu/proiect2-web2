@@ -83,12 +83,48 @@ See `docs/agents/OPEN-QUESTIONS.md` for the application goal and intended users.
 
 ## 2. Stack and commands
 
-The ledger checker uses Python 3. Application commands are pending stack selection.
-The screenshot command is pending Q-004.
+The ledger checker uses Python 3. The application stack is recorded in D-002.
+Use Node.js 22.12 or newer within the Node.js 22 release line. Set `DATABASE_URL`
+for local PostgreSQL 16. The integration suite expects a separate database named
+`app_test` and applies the versioned migrations before it creates test data.
+For local startup, also set `APP_ORIGIN` to the browser origin (for example
+`http://localhost:3000`) and supply `AUTH_SECRET` from the environment.
+Use `npm run db:create-account` with `P35_ACCOUNT_EMAIL` and
+`P35_ACCOUNT_PASSWORD` in the environment to create a login account.
 
 ```bash
+npm ci
+npm run lint
+npm test
+npm run build
+npm run db:migrate
+npm start
 python3 docs/agents/tools/ledger-lint.py --fix
 python3 docs/agents/tools/ledger-lint.py
+```
+
+### Login screenshots
+
+With the production build running locally at `http://localhost:3000`, run
+these commands from the repository root. Playwright is run on demand.
+Run the browser installation once for the pinned Playwright version.
+If Chromium reports missing system libraries on Ubuntu, use
+`npx --yes playwright@1.65.2 install-deps chromium-headless-shell`.
+Compare all four captures against the approved login mock.
+
+```bash
+npx --yes playwright@1.65.2 install chromium --only-shell
+(
+  set -e
+  for theme in light dark; do
+    for size in 320x720 1440x900; do
+      npx --yes playwright@1.65.2 screenshot \
+        --browser chromium --color-scheme "$theme" \
+        --viewport-size "${size/x/,}" --wait-for-selector '#title' \
+        http://localhost:3000/login "docs/design/screens/DS-p35-login.$theme.$size.png"
+    done
+  done
+)
 ```
 
 ## 3. Layout

@@ -5,4 +5,14 @@
 # screenshots, design_ref, status. Add entries after scope definition.
 # Screenshot paths include the viewport size in CSS pixels:
 # screens/<DS-id>.<light|dark>.<width>x<height>.png
-designs: []
+designs:
+  - id: DS-p35-login
+    kind: screen
+    status: implemented
+    source: ../../src/main.jsx
+    screenshots:
+      - screens/DS-p35-login.light.320x720.png
+      - screens/DS-p35-login.dark.320x720.png
+      - screens/DS-p35-login.light.1440x900.png
+      - screens/DS-p35-login.dark.1440x900.png
+    design_ref: mocks/DS-p35-login.html

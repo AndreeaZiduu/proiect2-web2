@@ -1,0 +1,2 @@
+Synthetic scanner fixture. No account or service is associated with this value.
+api_key = "0120e0db92620dc90bf60d46b203372ab9bb4618362cc9f52a0851066b86c969"

@@ -84,7 +84,7 @@ See `docs/agents/OPEN-QUESTIONS.md` for the application goal and intended users.
 ## 2. Stack and commands
 
 The ledger checker uses Python 3. The application stack is recorded in D-002.
-Use Node.js 22.12 or newer within the Node.js 22 release line. Set `DATABASE_URL`
+Use Node.js 22.13 or newer within the Node.js 22 release line. Set `DATABASE_URL`
 for local PostgreSQL 16. The integration suite expects a separate database named
 `app_test` and applies the versioned migrations before it creates test data.
 For local startup, also set `APP_ORIGIN` to the browser origin (for example

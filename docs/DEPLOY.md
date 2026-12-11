@@ -5,6 +5,38 @@ la [p35-pilates.duckdns.org](https://p35-pilates.duckdns.org). Vezi
 [D-001 și D-003](agents/DECISIONS.md). Fluxul folosește secțiunea A din
 Laboratorul 2.
 
+## Ziua 1 · A — Live
+
+Titulara proiectului a instalat manual pe Lightsail imaginea GHCR pentru commitul
+`b9d1ce0c9d769392f550e2c2287b5d57a5b1bed2` și a confirmat că rulează la
+[URL-ul de producție](https://p35-pilates.duckdns.org).
+[Rularea GitHub Actions pentru acel commit](https://github.com/AndreeaZiduu/proiect2-web2/actions/runs/48652813194)
+arată că joburile `test` și `publish` au reușit, iar jobul `deploy` a fost omis.
+
+- Aplicația P35 a înlocuit containerul temporar Nginx. Containerele `web`, `db`
+  și `caddy` funcționează, PostgreSQL este `healthy`, volumele persistente au
+  fost păstrate și migrarea a reușit. Pentru dump-ul PostgreSQL au fost verificate
+  integritatea și lizibilitatea. Restaurarea rămâne neverificată.
+- Caddy a răspuns inițial cu HTTP 502 deoarece configurația activă încă trimitea
+  cererile la `web:80`. După validarea și reîncărcarea Caddyfile, Caddy a folosit
+  `web:3000`. Verificările manuale au confirmat HTTP 200 pentru `/health` și
+  `/api/csrf` și HTTP 401 pentru `/api/me` fără autentificare.
+- Două conturi tehnice cu parole distincte au fost verificate manual în ferestre
+  separate de browser, inclusiv sesiunile. Parola primului cont a fost actualizată
+  cu funcția existentă `hashPassword`. Fișierul `/etc/p35/smoke-accounts.json`
+  aparține `root:root` și are permisiuni `600`.
+- `scripts/smoke.sh` a raportat cinci rezultate `PASS`. Au trecut verificările
+  pentru `/health`, `/login`, `/api/me` fără autentificare și autentificarea
+  fiecăruia dintre cele două conturi.
+
+**Deploy automat — activat, verificare în așteptare.** Variabila GitHub
+`P35_DEPLOY_ENABLED` a fost setată la `true`. Pentru confirmare, urmărim rularea
+`push` pe `main` după merge și asociem linkul rulării cu SHA-ul rezultat,
+imaginea GHCR și URL-ul live. Rularea trebuie să arate `test` și `publish`
+reușite, execuția deploy-ului prin SSH, cele cinci rezultate `PASS` și mesajul
+`Versiune verificată: <SHA>`. Pe Lightsail verificăm că serviciul `web` rulează
+imaginea publicată pentru acel SHA.
+
 ## 1. Pregătirea Lightsail
 
 Deschide **Connect → Connect using SSH** în consola Lightsail. În

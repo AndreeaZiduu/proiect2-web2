@@ -38,6 +38,45 @@ jobs:
       - run: npm run build
       - run: npm audit --audit-level=high
 
+  secret-scan:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scanează modificările PR-ului
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ && "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
+          git merge-base "$BASE_SHA" "$HEAD_SHA" >/dev/null
+          [[ "$(git rev-parse HEAD)" == "$HEAD_SHA" ]]
+
+          scan_dir="$(mktemp -d)"
+          trap 'rm -rf -- "$scan_dir"' EXIT
+          archive=gitleaks_8.30.1_linux_x64.tar.gz
+          curl --fail --silent --show-error --location \
+            "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/$archive" \
+            --output "$scan_dir/$archive"
+          printf '%s  %s\n' \
+            '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb' \
+            "$scan_dir/$archive" | sha256sum --check --status
+          tar -xzf "$scan_dir/$archive" -C "$scan_dir" gitleaks
+
+          # A PR cannot supply scanner rules or ignore entries.
+          printf '[extend]\nuseDefault = true\n' > "$scan_dir/gitleaks.toml"
+          "$scan_dir/gitleaks" git --config "$scan_dir/gitleaks.toml" \
+            --gitleaks-ignore-path "$scan_dir" --ignore-gitleaks-allow \
+            --redact=100 --exit-code 1 \
+            --log-opts="--diff-merges=first-parent $BASE_SHA..$HEAD_SHA" .
+
   publish:
     needs: test
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

@@ -1,6 +1,20 @@
 import js from '@eslint/js';
-import react from 'eslint-plugin-react';
 import globals from 'globals';
+
+const classicJsx = {
+  rules: {
+    'uses-react-factory': {
+      create({ sourceCode }) {
+        // The classic JSX transform emits calls to React.createElement.
+        function markFactoryUsed(node) {
+          sourceCode.markVariableAsUsed('React', node);
+        }
+
+        return { JSXOpeningElement: markFactoryUsed, JSXFragment: markFactoryUsed };
+      },
+    },
+  },
+};
 
 export default [
   { ignores: ['dist/**'] },
@@ -15,10 +29,7 @@ export default [
       globals: globals.browser,
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
-    plugins: { react },
-    rules: {
-      'react/jsx-uses-react': 'error',
-      'react/jsx-uses-vars': 'error',
-    },
+    plugins: { 'classic-jsx': classicJsx },
+    rules: { 'classic-jsx/uses-react-factory': 'error' },
   },
 ];

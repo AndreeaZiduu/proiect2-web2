@@ -5,6 +5,51 @@ la [p35-pilates.duckdns.org](https://p35-pilates.duckdns.org). Vezi
 [D-001 și D-003](agents/DECISIONS.md). Fluxul folosește secțiunea A din
 Laboratorul 2.
 
+## Ziua 1 · A — Live
+
+Titulara proiectului a instalat manual pe Lightsail imaginea GHCR pentru commitul
+`b9d1ce0c9d769392f550e2c2287b5d57a5b1bed2` și a confirmat că rulează la
+[URL-ul de producție](https://p35-pilates.duckdns.org).
+[Rularea GitHub Actions pentru acel commit](https://github.com/AndreeaZiduu/proiect2-web2/actions/runs/48652813194)
+arată că joburile `test` și `publish` au reușit, iar jobul `deploy` a fost omis.
+
+- Aplicația P35 a înlocuit containerul temporar Nginx. Containerele `web`, `db`
+  și `caddy` funcționează, PostgreSQL este `healthy`, volumele persistente au
+  fost păstrate și migrarea a reușit.
+- Titulara proiectului a creat pe Lightsail un nou backup PostgreSQL, a verificat
+  arhiva și a restaurat-o în baza temporară separată `p35_restore_check`.
+  Restaurarea cu `--exit-on-error` s-a încheiat fără erori. Numărul de
+  înregistrări a corespuns bazei live pentru fiecare tabelă verificată.
+
+  | Tabelă | Înregistrări în baza restaurată |
+  | --- | ---: |
+  | `Account` | 2 |
+  | `Session` | 6 |
+  | `_prisma_migrations` | 1 |
+
+- Caddy a răspuns inițial cu HTTP 502 deoarece configurația activă încă trimitea
+  cererile la `web:80`. După validarea și reîncărcarea Caddyfile, Caddy a folosit
+  `web:3000`. Verificările manuale au confirmat HTTP 200 pentru `/health` și
+  `/api/csrf` și HTTP 401 pentru `/api/me` fără autentificare.
+- La reverificarea publică înainte de integrarea PR-ului #5, `/health`, `/login`
+  și `/api/csrf` au răspuns cu HTTP 200, iar `/api/me` fără autentificare a
+  răspuns cu HTTP 401.
+- Două conturi tehnice cu parole distincte au fost verificate manual în ferestre
+  separate de browser, inclusiv sesiunile. Parola primului cont a fost actualizată
+  cu funcția existentă `hashPassword`. Fișierul `/etc/p35/smoke-accounts.json`
+  aparține `root:root` și are permisiuni `600`.
+- `scripts/smoke.sh` a raportat cinci rezultate `PASS`. Au trecut verificările
+  pentru `/health`, `/login`, `/api/me` fără autentificare și autentificarea
+  fiecăruia dintre cele două conturi.
+
+**Deploy automat — activat, verificare în așteptare.** Variabila GitHub
+`P35_DEPLOY_ENABLED` a fost setată la `true`. Pentru confirmare, urmărim rularea
+`push` pe `main` după merge și asociem linkul rulării cu SHA-ul rezultat,
+imaginea GHCR și URL-ul live. Rularea trebuie să arate `test` și `publish`
+reușite, execuția deploy-ului prin SSH, cele cinci rezultate `PASS` și mesajul
+`Versiune verificată: <SHA>`. Pe Lightsail verificăm că serviciul `web` rulează
+imaginea publicată pentru acel SHA.
+
 ## 1. Pregătirea Lightsail
 
 Deschide **Connect → Connect using SSH** în consola Lightsail. În
@@ -71,6 +116,33 @@ oprește trecerea la noul serviciu web. După reîncărcarea Caddy, smoke testul
 verifică URL-ul public. Dacă testul eșuează, consultă pasul de deploy și
 starea serviciilor înainte de a încerca din nou. Păstrează backupul și
 configurația anterioară pentru recuperare manuală.
+
+### Recuperare manuală a serviciului `web`
+
+**Identitatea imaginii de recuperare — PASS.** Imaginea versiunii
+`b9d1ce0c9d769392f550e2c2287b5d57a5b1bed2` a fost descărcată pe Lightsail
+din GHCR prin digest. Docker a raportat pentru containerul `web` activ
+același digest al manifestului `linux/amd64`:
+`sha256:a3d87f4be9abc1841db0c7db159a2d2d163e76080545c49c90fb0912c67cca81`.
+
+**Procedură verificată prin analiză.** Rollback-ul nu a fost executat în
+producție. Înainte de o revenire aprobată, așteaptă încheierea oricărui deploy,
+verifică imaginea în cache-ul Docker, configurația Compose, starea `db` și
+compatibilitatea schemei cu imaginea de recuperare. Pentru a recrea doar `web`:
+
+```bash
+cd /home/ubuntu/p35-bootstrap &&
+rollback_image='ghcr.io/andreeaziduu/proiect2-web2@sha256:a3d87f4be9abc1841db0c7db159a2d2d163e76080545c49c90fb0912c67cca81' &&
+sudo env P35_IMAGE="$rollback_image" \
+  docker compose --env-file .env -f docker-compose.prod.yml \
+  up -d --no-deps --force-recreate --pull never web
+```
+
+Comanda folosește imaginea locală și lasă `db`, `caddy` și volumele externe
+în loc. Pornirea `web` rulează `npm start`, fără să aplice sau să inverseze
+migrări. După revenire, verifică manifestul containerului `web`, starea celor
+trei servicii, răspunsurile HTTP și cele cinci rezultate `PASS` ale scriptului
+smoke. Autentificările din smoke test creează sesiuni în PostgreSQL.
 
 ## 3. Conturi de test și probă live
 

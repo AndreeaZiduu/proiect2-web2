@@ -57,6 +57,37 @@ Jobul secret-scan a fost omis la acest push și se verifică separat pe PR.
 Aceste dovezi privesc exclusiv revizia indicată. Modificările locale cu rol unic
 nu fac parte din imaginea verificată. Backupul rămâne manual conform D-011.
 
+## Deploy automat · PR #9 · 256bb742
+
+PR [#9](https://github.com/AndreeaZiduu/proiect2-web2/pull/9) a fost integrat
+fără bypass la 2026-12-12 16:08 UTC. Înainte de merge, commitul verificat al
+ramurii a rămas `5958f33eabae73c8869a9dedf1ca3f175550a997`; CI era verde.
+Merge commitul publicat este
+`256bb742fb43069ccc101516985f909b4135737b`.
+
+Titulara proiectului a realizat și verificat manual backupul bazei de producție
+înainte de merge:
+
+- Fișierul `/var/backups/p35-live-20261212T160231Z.dump` are 5803 bytes și
+  permisiuni `600`.
+- `pg_restore` a validat arhiva, iar restaurarea în baza separată
+  `p35_restore_check_20261212` a reușit.
+- Compararea cu producția a confirmat același număr de înregistrări în ambele
+  baze: `Account` 2, `Session` 12 și `_prisma_migrations` 1.
+
+[Workflow-ul de CI și deploy](https://github.com/AndreeaZiduu/proiect2-web2/actions/runs/48995636305)
+a terminat cu succes pentru merge commit. Joburile `test`, `publish` și `deploy`
+au reușit; `secret-scan` a fost omis pentru evenimentul push. Jobul de test a
+trecut lint, testele, ledger-lint, build și `npm audit --audit-level=high`.
+Logul deploy-ului confirmă aplicarea migrării
+`20261212010000_subscription_freezes` și succesul `prisma migrate deploy`.
+
+Smoke testul din deploy a raportat cinci rezultate `PASS`: `/health` HTTP 200,
+`/login` HTTP 200, `/api/me` fără autentificare HTTP 401 și autentificarea
+fiecăruia dintre cele două conturi de test. A verificat și versiunea integrală
+`256bb742fb43069ccc101516985f909b4135737b`. După deploy, verificarea publică
+read-only a confirmat din nou HTTP 200 pentru `/health` și `/login`.
+
 ## 1. Pregătirea Lightsail
 
 Deschide **Connect → Connect using SSH** în consola Lightsail. În

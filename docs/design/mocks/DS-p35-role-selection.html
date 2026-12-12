@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ro">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Selectează rolul · ama PILATES</title>
+    <link rel="stylesheet" href="ama-mock.css">
+    <script src="ama-mock.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Sari la rolurile disponibile</a>
+
+    <main class="screen screen--roles" id="main">
+      <button class="theme-toggle" type="button" data-theme-toggle aria-label="Schimbă tema" aria-pressed="false">
+        <span class="theme-icons" aria-hidden="true">
+          <svg class="theme-icon theme-icon--sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"></circle><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"></path></svg>
+          <svg class="theme-icon theme-icon--moon" viewBox="0 0 24 24"><path d="M20.2 15.4A8.5 8.5 0 0 1 8.6 3.8 8.5 8.5 0 1 0 20.2 15.4Z"></path></svg>
+        </span>
+        <span data-theme-label>Light</span>
+      </button>
+      <div class="screen-inner">
+        <header class="brand" aria-label="ama Pilates">
+          <span class="brand-ama" aria-hidden="true">ama</span>
+          <span class="brand-pilates">PILATES</span>
+        </header>
+
+        <section class="panel" aria-labelledby="title">
+          <h1 class="screen-title" id="title">Alege rolul de acces</h1>
+          <p class="screen-intro">Selectează modul în care vrei să folosești platforma.</p>
+
+          <div class="role-grid" aria-label="Roluri atribuite acestui cont">
+            <button class="role-card" type="button" data-role="Membru" aria-pressed="false">
+              <span class="role-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="3.5"></circle><path d="M4.5 20v-1.6a7.5 7.5 0 0 1 15 0V20z"></path></svg></span>
+              <span class="role-copy"><span class="role-name">Membru</span></span>
+              <span class="role-arrow" aria-hidden="true">→</span>
+            </button>
+            <button class="role-card" type="button" data-role="Instructor" aria-pressed="false">
+              <span class="role-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 20c-4.8-2.1-7.5-5.3-7.5-9.2 0-2.1 1.4-3.5 3.2-3.5 2 0 3.2 1.7 4.3 4.4 1.1-2.7 2.3-4.4 4.3-4.4 1.8 0 3.2 1.4 3.2 3.5 0 3.9-2.7 7.1-7.5 9.2z"></path><path d="M12 11.7c-1.5-3-3.2-4.6-5.6-5.2M12 11.7c1.5-3 3.2-4.6 5.6-5.2"></path></svg></span>
+              <span class="role-copy"><span class="role-name">Instructor</span></span>
+              <span class="role-arrow" aria-hidden="true">→</span>
+            </button>
+            <button class="role-card" type="button" data-role="Recepție" aria-pressed="false">
+              <span class="role-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="14" rx="2"></rect><path d="M8 3.5v5M16 3.5v5M4 10h16M8 14h2M14 14h2M8 17h2"></path></svg></span>
+              <span class="role-copy"><span class="role-name">Recepție</span></span>
+              <span class="role-arrow" aria-hidden="true">→</span>
+            </button>
+            <button class="role-card" type="button" data-role="Manager" aria-pressed="false">
+              <span class="role-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h16M6.5 17v-6M12 17V6M17.5 17V9"></path><path d="M4.5 8.5 9 5l4 2.5L19.5 3"></path></svg></span>
+              <span class="role-copy"><span class="role-name">Manager</span></span>
+              <span class="role-arrow" aria-hidden="true">→</span>
+            </button>
+          </div>
+          <p class="screen-role-status" id="role-status" role="status" aria-live="polite"></p>
+          <p class="screen-footnote">Apar numai rolurile deja atribuite contului tău.</p>
+        </section>
+      </div>
+    </main>
+
+    <section class="state-gallery" aria-labelledby="role-states-title">
+      <details>
+        <summary id="role-states-title">Stări și note pentru review-ul mock-up-ului</summary>
+        <div class="state-grid">
+          <article class="state-card">
+            <h2>Mai multe roluri atribuite</h2>
+            <p>Grila din mock arată patru roluri numai ca mostră vizuală. În aplicație, serverul furnizează exclusiv rolurile atribuite utilizatorului.</p>
+            <button class="role-card" type="button" disabled aria-disabled="true"><span class="role-icon" aria-hidden="true">•</span><span class="role-copy"><span class="role-name">Rol indisponibil</span><span class="role-description">Control dezactivat</span></span></button>
+          </article>
+          <article class="state-card">
+            <h2>Un singur rol</h2>
+            <p>Conform D-008, dacă există un singur rol, acesta devine activ automat; ecranul de selectare nu este afișat.</p>
+          </article>
+          <article class="state-card">
+            <h2>Fără roluri</h2>
+            <p class="feedback feedback--error" role="alert">Nu există roluri disponibile pentru acest cont.</p>
+            <p>Starea nu oferă acces operațional și nu inventează o cale de atribuire.</p>
+          </article>
+          <article class="state-card">
+            <h2>Se încarcă</h2>
+            <p>Starea păstrează structura cardului și anunță progresul fără a muta conținutul.</p>
+            <button class="role-card" type="button" disabled aria-busy="true"><span class="role-icon" aria-hidden="true">…</span><span class="role-copy"><span class="role-name">Se încarcă rolurile…</span><span class="role-description">Te rugăm să aștepți.</span></span></button>
+          </article>
+          <article class="state-card">
+            <h2>Eroare la încărcare</h2>
+            <p class="feedback feedback--error" role="alert">Nu am putut încărca rolurile. Încearcă din nou.</p>
+            <button class="secondary-button" type="button" data-role-retry>Reîncearcă</button>
+          </article>
+          <article class="state-card">
+            <h2>Rol selectat și text lung</h2>
+            <p class="feedback feedback--success" role="status">Rol selectat: Membru.</p>
+            <p class="long-copy">Descrierile lungi se împart pe rânduri și rămân lizibile fără să ascundă numele rolului sau acțiunea disponibilă.</p>
+          </article>
+        </div>
+        <p class="mock-note">Cardurile sunt butoane native, accesibile cu Tab și Enter/Space. Nu există moștenire între roluri; această selecție locală nu schimbă rolurile stocate și nu apelează API-uri.</p>
+      </details>
+    </section>
+
+  </body>
+</html>

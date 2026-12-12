@@ -1,236 +1,99 @@
 <!doctype html>
 <html lang="ro">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Autentificare P35 · Machetă</title>
-  <style>
-    /* Valori propuse pentru machetă. Aprobarea le precedă folosirea în aplicație. */
-    :root {
-      color-scheme: light;
-      --canvas: #edf2ef;
-      --surface: #ffffff;
-      --ink: #172a23;
-      --muted: #465e53;
-      --outline: #687e73;
-      --accent: #205a45;
-      --accent-hover: #174332;
-      --accent-active: #103529;
-      --on-accent: #ffffff;
-      --error: #9c2c32;
-      --error-surface: #fff1f1;
-      --success: #205a45;
-      --success-surface: #e8f4ec;
-      --focus: #2269a2;
-      --disabled: #e2ebe6;
-      --font: system-ui, sans-serif;
-      --heading: 2rem;
-      --body: 1rem;
-      --small: 0.875rem;
-      --space-1: 0.25rem;
-      --space-2: 0.5rem;
-      --space-3: 0.75rem;
-      --space-4: 1rem;
-      --space-6: 1.5rem;
-      --space-8: 2rem;
-      --space-10: 2.5rem;
-      --target: 2.75rem;
-      --radius: 0.625rem;
-      --panel-radius: 1.25rem;
-      --panel-width: 28rem;
-      --line: 0.0625rem;
-    }
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Conectare · ama PILATES</title>
+    <link rel="stylesheet" href="ama-mock.css">
+    <script src="ama-mock.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Sari la formularul de autentificare</a>
 
-    :root[data-theme="dark"] {
-      color-scheme: dark;
-      --canvas: #101b17;
-      --surface: #172820;
-      --ink: #edf6ef;
-      --muted: #b6c8bd;
-      --outline: #82978a;
-      --accent: #a7e4c3;
-      --accent-hover: #bceecf;
-      --accent-active: #90d7b0;
-      --on-accent: #10251b;
-      --error: #ffb6b8;
-      --error-surface: #3a2328;
-      --success: #a7e4c3;
-      --success-surface: #20372d;
-      --focus: #9ad0ff;
-      --disabled: #31483b;
-    }
+    <main class="screen screen--login" id="main">
+      <button class="theme-toggle" type="button" data-theme-toggle aria-label="Schimbă tema" aria-pressed="false">
+        <span class="theme-icons" aria-hidden="true">
+          <svg class="theme-icon theme-icon--sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"></circle><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"></path></svg>
+          <svg class="theme-icon theme-icon--moon" viewBox="0 0 24 24"><path d="M20.2 15.4A8.5 8.5 0 0 1 8.6 3.8 8.5 8.5 0 1 0 20.2 15.4Z"></path></svg>
+        </span>
+        <span data-theme-label>Light</span>
+      </button>
+      <div class="screen-inner">
+        <header class="brand" aria-label="ama Pilates">
+          <span class="brand-ama" aria-hidden="true">ama</span>
+          <span class="brand-pilates">PILATES</span>
+        </header>
 
-    *, *::before, *::after { box-sizing: border-box; }
-    [hidden] { display: none !important; }
-    body {
-      margin: 0;
-      background: var(--canvas);
-      color: var(--ink);
-      font: var(--body)/1.5 var(--font);
-    }
-    button, input, select { font: inherit; }
-    :focus-visible {
-      outline: calc(3 * var(--line)) solid var(--focus);
-      outline-offset: var(--space-1);
-    }
-    .preview {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: var(--space-2) var(--space-6);
-      padding: var(--space-2) var(--space-4);
-      border-block-end: var(--line) solid var(--outline);
-      font-size: var(--small);
-    }
-    .preview label { display: flex; align-items: center; gap: var(--space-2); }
-    select, input {
-      min-block-size: var(--target);
-      border: var(--line) solid var(--outline);
-      border-radius: var(--radius);
-      background: var(--surface);
-      color: var(--ink);
-      padding: var(--space-2) var(--space-3);
-    }
-    main {
-      min-block-size: 80svh;
-      display: grid;
-      place-items: center;
-      padding: var(--space-8) var(--space-4);
-    }
-    .panel {
-      inline-size: min(100%, var(--panel-width));
-      min-inline-size: 0;
-      padding: clamp(var(--space-6), 7vw, var(--space-10));
-      background: var(--surface);
-      border: var(--line) solid var(--outline);
-      border-radius: var(--panel-radius);
-    }
-    .brand {
-      display: inline-block;
-      margin: 0 0 var(--space-4);
-      padding: var(--space-1) var(--space-2);
-      border-radius: var(--radius);
-      background: var(--success-surface);
-      color: var(--success);
-      font-weight: 700;
-    }
-    h1 { margin: 0 0 var(--space-6); font-size: var(--heading); line-height: 1.2; }
-    form { display: grid; gap: var(--space-4); }
-    .field { display: grid; gap: var(--space-2); min-inline-size: 0; }
-    .field label { font-weight: 600; }
-    input { inline-size: 100%; min-inline-size: 0; }
-    input:disabled { background: var(--disabled); }
-    input[aria-invalid="true"] { border-color: var(--error); }
-    .feedback {
-      margin: 0;
-      padding: var(--space-2) var(--space-3);
-      border-radius: var(--radius);
-      overflow-wrap: anywhere;
-      font-size: var(--small);
-    }
-    [role="alert"] { color: var(--error); background: var(--error-surface); }
-    [role="status"] { color: var(--success); background: var(--success-surface); }
-    button {
-      min-block-size: var(--target);
-      margin-block-start: var(--space-2);
-      border: 0;
-      border-radius: var(--radius);
-      background: var(--accent);
-      color: var(--on-accent);
-      font-weight: 700;
-      padding: var(--space-2) var(--space-4);
-      cursor: pointer;
-    }
-    button:hover:enabled { background: var(--accent-hover); }
-    button:active:enabled { background: var(--accent-active); }
-    button:disabled { background: var(--disabled); color: var(--muted); cursor: default; }
-  </style>
-</head>
-<body>
-  <aside class="preview" aria-label="Controalele machetei">
-    <label for="theme">Temă
-      <select id="theme">
-        <option value="light">Luminoasă</option>
-        <option value="dark">Întunecată</option>
-      </select>
-    </label>
-    <label for="state">Stare
-      <select id="state">
-        <option value="empty">Formular gol</option>
-        <option value="loading">Autentificare în curs</option>
-        <option value="error">Date incorecte</option>
-        <option value="long">Mesaj lung</option>
-        <option value="success">Autentificare reușită</option>
-      </select>
-    </label>
-  </aside>
-  <main>
-    <section class="panel" aria-labelledby="title">
-      <p class="brand">P35</p>
-      <h1 id="title">Autentificare</h1>
-      <form id="login">
-        <div class="field">
-          <label for="email">Adresă de e-mail</label>
-          <input id="email" type="email" autocomplete="username" required>
+        <section class="panel" aria-labelledby="title">
+          <h1 class="screen-title" id="title">Bine ai revenit!</h1>
+          <p class="screen-intro">Conectează-te la contul tău AMA Pilates.</p>
+
+          <form class="login-form" data-login-form novalidate>
+            <div class="field">
+              <label for="email">E-mail</label>
+              <input id="email" name="email" type="email" autocomplete="username" placeholder="nume@exemplu.ro" required>
+            </div>
+            <div class="field">
+              <label for="password">Parolă</label>
+              <div class="password-wrap">
+                <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Introdu parola" required>
+                <button class="text-button" type="button" data-password-toggle aria-controls="password" aria-label="Afișează parola">Arată</button>
+              </div>
+            </div>
+            <button class="primary-button" type="submit" data-login-submit>Autentificare</button>
+          </form>
+
+          <p class="screen-role-status" id="login-status" role="status" aria-live="polite"></p>
+          <nav class="login-links" aria-label="Ajutor pentru cont">
+            <button class="quiet-button" type="button" data-email-help>Ai uitat parola?</button>
+          </nav>
+          <div class="divider" aria-hidden="true">sau</div>
+          <a class="secondary-button" href="#registration-note">Creează un cont nou</a>
+          <p class="screen-role-status" id="registration-note">Înregistrarea atribuie rolul Membru.</p>
+        </section>
+      </div>
+    </main>
+
+    <section class="state-gallery" aria-labelledby="login-states-title">
+      <details>
+        <summary id="login-states-title">Stări și note pentru review-ul mock-up-ului</summary>
+        <div class="state-grid">
+          <article class="state-card">
+            <h2>Câmpuri goale și focus</h2>
+            <p>Tab parcurge e-mailul, parola, afișarea parolei și acțiunile. Focusul este vizibil și nu depinde de culoare.</p>
+            <div class="field"><label for="empty-email">E-mail</label><input id="empty-email" type="email" placeholder="nume@exemplu.ro"></div>
+          </article>
+          <article class="state-card">
+            <h2>Eroare</h2>
+            <p class="feedback feedback--error" role="alert">Nu am putut verifica datele. Verifică e-mailul și parola și încearcă din nou.</p>
+            <div class="field"><label for="invalid-email">E-mail</label><input id="invalid-email" type="email" aria-invalid="true" aria-describedby="email-error" value="adresa-incompleta"></div>
+            <p id="email-error" class="feedback feedback--error">Introdu o adresă de e-mail validă.</p>
+          </article>
+          <article class="state-card">
+            <h2>Se încarcă</h2>
+            <p>Starea apare imediat după trimiterea formularului și păstrează dimensiunea butonului.</p>
+            <button class="primary-button" type="button" disabled aria-busy="true">Se conectează…</button>
+          </article>
+          <article class="state-card">
+            <h2>Succes</h2>
+            <p class="feedback feedback--success" role="status">Autentificare reușită.</p>
+            <button class="primary-button" type="button" disabled>Autentificat</button>
+          </article>
+          <article class="state-card">
+            <h2>Text lung și acțiune indisponibilă</h2>
+            <p class="long-copy">adresă.cu.un.nume.de.utilizator.lung@exemplu-de-domeniu.ro</p>
+            <button class="secondary-button" type="button" disabled>Acțiune indisponibilă</button>
+          </article>
+          <article class="state-card">
+            <h2>Recuperare prin e-mail</h2>
+            <p>Linkul urmează compoziția referinței. Funcționarea lui rămâne condiționată de verificarea serviciului de e-mail, conform Q-009 și D-010.</p>
+            <button class="secondary-button" type="button" data-email-help>Ai uitat parola?</button>
+          </article>
         </div>
-        <div class="field">
-          <label for="password">Parolă</label>
-          <input id="password" type="password" autocomplete="current-password" required>
-        </div>
-        <p id="error" class="feedback" role="alert" hidden></p>
-        <p id="status" class="feedback" role="status" hidden></p>
-        <button id="submit" type="submit">Intră în cont</button>
-      </form>
+        <p class="mock-note">Mock-up static local: formularul nu trimite date și nu apelează API-uri. Culorile, fotografia, fonturile și iconurile sunt locale. Copia pentru eroare și succes ilustrează stări vizuale, nu reguli operaționale noi.</p>
+      </details>
     </section>
-  </main>
-  <script>
-    const theme = document.querySelector('#theme');
-    const state = document.querySelector('#state');
-    const form = document.querySelector('#login');
-    const email = document.querySelector('#email');
-    const password = document.querySelector('#password');
-    const error = document.querySelector('#error');
-    const status = document.querySelector('#status');
-    const submit = document.querySelector('#submit');
 
-    function showState() {
-      const current = state.value;
-      const loading = current === 'loading';
-      const hasError = current === 'error' || current === 'long';
-      const success = current === 'success';
-
-      email.disabled = loading;
-      password.disabled = loading;
-      submit.disabled = loading;
-      submit.textContent = loading ? 'Se verifică datele…' : 'Intră în cont';
-      form.setAttribute('aria-busy', String(loading));
-      for (const field of [email, password]) {
-        field.setAttribute('aria-invalid', String(hasError));
-        if (hasError) field.setAttribute('aria-describedby', 'error');
-        else field.removeAttribute('aria-describedby');
-      }
-
-      error.hidden = !hasError;
-      error.textContent = current === 'long'
-        ? 'Nu ai putut intra în cont după mai multe încercări. Așteaptă înainte să încerci din nou și verifică adresa de e-mail și parola.'
-        : 'Adresa de e-mail sau parola este incorectă. Verifică datele și încearcă din nou.';
-      status.hidden = !success;
-      status.textContent = success ? 'Te-ai autentificat.' : '';
-    }
-
-    theme.value = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-    document.documentElement.dataset.theme = theme.value;
-    theme.addEventListener('change', () => {
-      document.documentElement.dataset.theme = theme.value;
-    });
-    state.addEventListener('change', showState);
-    form.addEventListener('submit', (event) => {
-      event.preventDefault();
-      form.reset();
-      state.value = 'success';
-      showState();
-    });
-    showState();
-  </script>
-</body>
+  </body>
 </html>

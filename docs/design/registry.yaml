@@ -1,6 +1,7 @@
 # docs/design/registry.yaml — every screen and shared component, by DS- ID.
 # Plans, commits, mocks and board files use the ID (tickets don't). kind: foundation | component | screen
 # status: draft (mock drawn) | approved (approved by the project owner) | implemented | deprecated (never delete an entry)
+# Approved screens record approved_by and approved_at.
 # IDs use DS-<repo-short>-<name>. Entry fields: id, kind, source,
 # screenshots, design_ref, status. Add entries after scope definition.
 # Screenshot paths include the viewport size in CSS pixels:
@@ -8,11 +9,25 @@
 designs:
   - id: DS-p35-login
     kind: screen
-    status: implemented
-    source: ../../src/main.jsx
+    status: approved
+    approved_by: project owner
+    approved_at: 2026-12-12
+    source: mocks/DS-p35-login.html
     screenshots:
       - screens/DS-p35-login.light.320x720.png
       - screens/DS-p35-login.dark.320x720.png
       - screens/DS-p35-login.light.1440x900.png
       - screens/DS-p35-login.dark.1440x900.png
     design_ref: mocks/DS-p35-login.html
+  - id: DS-p35-role-selection
+    kind: screen
+    status: approved
+    approved_by: project owner
+    approved_at: 2026-12-12
+    source: mocks/DS-p35-role-selection.html
+    screenshots:
+      - screens/DS-p35-role-selection.light.320x720.png
+      - screens/DS-p35-role-selection.dark.320x720.png
+      - screens/DS-p35-role-selection.light.1440x900.png
+      - screens/DS-p35-role-selection.dark.1440x900.png
+    design_ref: Referințele AMA Pilates furnizate de titulară; roles are filtered by assigned roles.

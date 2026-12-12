@@ -1,22 +1,37 @@
-# AI_LOG – Proiect P35
+# AI_LOG - Proiect P35
 
 ## 2026-12-09 · Configurarea skill-ului Graffino
-
-Unealta: Codex CLI (prompt liber)
-
-Ce am cerut (pe scurt):Verificarea skill-ului original și identificarea motivului pentru carea lipsea folderul docs/design/
-
-Ce am primit: Codex a identificat că proiectul era configurat pentru aplicații fără interfață vizuală, deși skil-ul instalat includea și această componentă. 
-
-Ce am făcut cu ea: Am aprobat și configurția pentru aplicații cu interfață vizuală și ân urma realizării verificării cu cei trei subagenți am cerut corectarea denumirilor capturilor de ecran și clarificarea regulii de publicare a machetelor.
-
+- Am cerut:  Verificarea skill-ului original și identificarea motivului pentru care lipsea folderul docs/design/
+- Am primit: Codex a identificat că proiectul era configurat pentru aplicații fără interfață vizuală, deși skil-ul instalat includea și această componentă.
+- Ce am respins sau corectat și de ce: Am aprobat și configurția pentru aplicații cu interfață vizuală și ân urma realizării verificării cu cei trei subagenți am cerut corectarea denumirilor capturilor de ecran și clarificarea regulii de publicare a machetelor..
+- Ce am învățat: Întotdeauna trebuie verificate rezultatele agentului, nu doar să accept ce îmi spune el.
 
 ## 2026-12-09 · Analiza evaluării proiectului P10
+- Am cerut: Verificarea problemelor identificate de către evaluatorul AI la proiectul anterior și găsirea unor soluții pentru a nu le repeta.
+- Am primit: Codex a confirmat mai multe probleme, printre care lipsa CI-ului și probleme mari de securitate și a propus 25 de reguli pentru proiectul P35.
+- Ce am respins sau corectat și de ce: Am comparat regulile cu cerințele profesorului și am cerut corectarea regulilor marcate ca opționale, dar pe care profesorul le-a marcat ca obligatorii, cum ar fi autentificarea.
+- Ce am învățat: Cerințele profesorului trebuie să aibă prioritate și trebuie verificate constant deoarece AI-ul nu este întotdeauna corect, dar și faptul că greșelile anterioare pot fi transformate în reguli pentru proiecte următoare.
 
-Unealta: Codex CLI (prompt liber)
+## 2026-12-11 · Configurarea și automatizarea deployment-ului
+- Am cerut: Ajutor pentru publicarea aplicației pe AWS, conform cerințelor din laborator.
+- Am primit: Un plan de configurare a serverului, a bazei de date, a conexiunii HTTPS și a deployment-ului automat pe GitHub Actions
+- Ce am respins sau corectat și de ce: Am avut erori de configurare și am cerut identificarea cauzelor și verificarea efectivă a funcționării aplicației.
+- Ce am învățat: Cum poate fi publicată o aplicație pe un server extern și cum pot fi publicate automat modificările după integrarea lor în ramura main.
 
-Ce am cerut (pe scurt):Verificarea problemelor identificate de către evaluatorul AI la proiectul anterior și găsirea unor soluții pentru a nu le repeta.
+## 2026-12-11 · Evaluarea soluției de backup automat
+- Am cerut: O soluție pentru automatizarea copiilor de siguranță ale bazei de date
+- Am primit: Un plan pe care l-am considerat mult prea complex pentru aplicația mea, care presupunea utilizarea unor servicii AWS suplimentare.
+- Ce am respins sau corectat și de ce: Am respins implementarea soluției complexe și am decis să păstrez backup-ul manula, a cărei restaurare fusese deja verificată.
+- Ce am învățat: Că o soluție mai complexă nu este neapărat cea potrivită pentru proiectul meu, ci este mai importantă alegerea unei soluții care corespunde cerințelor și pe care o înțeleg.
 
-Ce am primit:Codex a confirmat mai multe probleme, printre care lipsa CI-ului și probleme mari de securitate și a propus 25 de reguli pentru proiectul P35.
+## 2026-12-12 · Autentificare și roluri multiple
+- Am cerut: Implementarea unui sistem de autentificare pentru cele patru roluri din aplicație.
+- Am primit: O soluție care permitea un singur rol pentru fiecare cont creat.
+- Ce am respins sau corectat și de ce: Am ales totuși roluri multiple deoarece un instructor poate să fie în același timp și membru.
+- Ce am învățat: Cum să am o discuție cu agentul, dar și faptul că un utilizator are mai multe roluri atribuite, dar doar unul activ și reprezintă rolul pe care îl are utilizatorul în acel moment.
 
-Ce am făcut cu ea:Am comparat regulile cu cerințele profesorului și am cerut corectarea regulilor marcate ca opționale, dar pe care profesorul le-a marcat ca obligatorii, cum ar fi autentificarea.
+## 2026-12-12 · Înghețarea abonamentelor
+- Am cerut: Implementarea mecanismului de înghețare temporară.
+- Am primit: O soluție care verifică perioadele de înghețare și recalculează data expirării abonamentului.
+- Ce am respins sau corectat și de ce: Am cerut verificări suplimentare pentru a evita suprapunerea perioadelor și problemelor cauzate de cereri simultane.
+- Ce am învățat: Testele trebuie să verifice toate posibilitățile care se pot întâmpla, chiar și cele mai neobișnuite, deoarece pot produce erori care nu apar în utilizarea normală a aplicației.

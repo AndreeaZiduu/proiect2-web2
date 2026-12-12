@@ -7,10 +7,12 @@ datasource db {
 }
 
 model Account {
-  id           String    @id @default(uuid()) @db.Uuid
-  email        String    @unique
-  passwordHash String
-  sessions     Session[]
+  id              String               @id @default(uuid()) @db.Uuid
+  email           String               @unique
+  passwordHash    String
+  sessions        Session[]
+  subscriptions   Subscription[]
+  recordedFreezes SubscriptionFreeze[]
 }
 
 model Session {
@@ -20,4 +22,46 @@ model Session {
   account   Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
 
   @@index([expiresAt])
+}
+
+enum PlanType {
+  UNLIMITED
+  PACKAGE
+  OFF_PEAK
+}
+
+model SubscriptionPlan {
+  id            String         @id @default(uuid()) @db.Uuid
+  name          String
+  type          PlanType
+  price         Decimal        @db.Decimal
+  sessionLimit  Int?
+  subscriptions Subscription[]
+}
+
+model Subscription {
+  id                 String               @id @default(uuid()) @db.Uuid
+  accountId          String               @db.Uuid
+  planId             String               @db.Uuid
+  startDate          DateTime             @db.Date
+  originalExpiryDate DateTime             @db.Date
+  account            Account              @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  plan               SubscriptionPlan     @relation(fields: [planId], references: [id], onDelete: Restrict)
+  freezes            SubscriptionFreeze[]
+
+  @@index([accountId])
+}
+
+model SubscriptionFreeze {
+  id             String       @id @default(uuid()) @db.Uuid
+  subscriptionId String       @db.Uuid
+  startDate      DateTime     @db.Date
+  endExclusive   DateTime     @db.Date
+  reason         String?
+  createdById    String       @db.Uuid
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  createdBy      Account      @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([subscriptionId, startDate])
 }

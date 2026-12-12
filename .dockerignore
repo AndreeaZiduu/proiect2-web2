@@ -15,6 +15,7 @@
 !src/main.jsx
 !server/
 !server/app.js
+!server/subscriptions.js
 !server/credentials.js
 !server/database.js
 !server/index.js

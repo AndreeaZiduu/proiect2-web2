@@ -5,7 +5,27 @@
 > of speech given. Never swap in a synonym; never use a word on an _Avoid_ line.
 <!-- graffino-agentic:end -->
 
-Application vocabulary will be added when the application goal is confirmed.
+**AMA Pilates** — denumirea aplicației. P35 este identificatorul academic.
+
+## P35 · Termeni din catalog și deciziile aprobate
+
+**Cont** — identitatea folosită la autentificare. Poate avea mai multe roluri și poate exista fără abonament.
+
+**Rol activ** — contextul unic în care serverul autorizează acțiunile curente ale contului.
+
+**Abonament** — drept de acces pe o perioadă, conform unui plan. **Pachet** — sold de ședințe cu expirare proprie.
+
+**Înghețare** — suspendarea pe un interval care modifică expirarea abonamentului.
+
+**Pro-rata** — calculul diferenței de plată la schimbarea planului în timpul perioadei.
+
+**Clasă** — activitate programată. **Instanță** — o apariție concretă la care se pot face rezervări.
+
+**Prezență** — participare efectivă, distinctă de rezervare.
+
+Termenii și parametrii specifici studioului așteaptă interviul (Q-011–Q-014).
+
+## Graffino
 
 **Knowledge ledger** (noun) — the repository record of decisions, patterns, contracts and open questions.
 _Avoid_: notes

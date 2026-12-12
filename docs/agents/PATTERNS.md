@@ -7,6 +7,7 @@
 
 ## Index
 - PATTERN-001 · Test HTTP pe PostgreSQL migrat · candidate
+- PATTERN-003 · Verificarea scrierilor concurente pe PostgreSQL · candidate
 
 ---
 
@@ -14,3 +15,8 @@
 - **Status:** candidate
 - **How:** Aplică migrările versionate pe baza de test înainte de rularea cererilor HTTP. Creează conturile cu parole distincte generate pentru test și șterge datele de test la final.
 - **Example:** [test/app.test.js](../../test/app.test.js)
+
+## PATTERN-003 · Verificarea scrierilor concurente pe PostgreSQL
+- **Status:** candidate
+- **How:** Lansează simultan scrieri incompatibile. Verifică numărul de succese, motivul exact al refuzului și rândurile persistate. Curăță exclusiv datele create în test.
+- **Example:** [Înghețări concurente](../../test/subscriptions.integration.test.js).

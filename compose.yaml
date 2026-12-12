@@ -1,0 +1,36 @@
+name: p35-freezes-local
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: p35
+      POSTGRES_USER: p35
+      POSTGRES_PASSWORD: ${P35_LOCAL_DB_PASSWORD:?Set P35_LOCAL_DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "p35", "-d", "p35"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  web:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://p35:${P35_LOCAL_DB_PASSWORD:?Set P35_LOCAL_DB_PASSWORD}@db:5432/p35
+      APP_ORIGIN: http://localhost:3000
+      AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET}
+    command: ["sh", "-c", "npm run db:migrate && exec node server/index.js"]
+    ports:
+      - "127.0.0.1:3000:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.ok ? 0 : 1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+volumes:
+  pgdata:

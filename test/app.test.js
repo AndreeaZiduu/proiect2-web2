@@ -1,6 +1,5 @@
-import { execFileSync } from 'node:child_process';
+import { migrateTestDatabase } from './migrate.js';
 import { randomBytes } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../server/app.js';
@@ -33,14 +32,7 @@ function login(state, body = { email, password }, client = api) {
 }
 
 beforeAll(async () => {
-  const url = new URL(process.env.DATABASE_URL);
-  if (url.pathname !== '/app_test') throw new Error('Tests require the dedicated app_test database');
-
-  execFileSync(process.execPath, [
-    fileURLToPath(new URL('../node_modules/prisma/build/index.js', import.meta.url)),
-    'migrate', 'deploy',
-  ], { stdio: 'inherit' });
-  db = connectDatabase(url.href);
+  db = connectDatabase(migrateTestDatabase());
   await db.account.create({ data: { email, passwordHash: await hashPassword(password) } });
 }, 30000);
 

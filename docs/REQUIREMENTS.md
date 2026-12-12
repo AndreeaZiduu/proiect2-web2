@@ -1,6 +1,6 @@
 # P35 — Cerințe de calitate și verificare
 
-Acest document consemnează regulile generale aprobate pentru P35 în urma evaluării P10. [Commitul P10 evaluat](https://github.com/AndreeaZiduu/proiect-web2/commit/e27ed539a6f9c1509abf6f41e4449199370873ca) este citat **doar pentru informare**. Scopul produsului și stack-ul se stabilesc separat, conform [întrebărilor deschise](agents/OPEN-QUESTIONS.md).
+Acest document consemnează regulile generale aprobate pentru P35 în urma evaluării P10. [Commitul P10 evaluat](https://github.com/AndreeaZiduu/proiect-web2/commit/e27ed539a6f9c1509abf6f41e4449199370873ca) este citat **doar pentru informare**. Vezi [scopul și stack-ul](../README.md). REQ-001–025 păstrează starea inițială. [Matricea P35](#matrice-p35) urmărește progresul separat.
 
 **Condiție obligatorie din catalog.** Minimum **10 teste relevante trebuie să treacă în GitHub Actions**. Dovada este o rulare reușită asociată commitului predat, cu numărul de teste vizibil în sumar sau în raportul suitei. Rularea locală completează această dovadă.
 
@@ -50,3 +50,111 @@ Statusul `neimplementat` indică o regulă generală pentru care lipsește înc�
 | REQ-023 | Instalarea PWA și fluxul offline erau descrise fără dovadă din browser. | Dacă PWA intră în scop, demonstrăm instalarea și comportamentul offline promis pe browserele țintă. | **Test / verificare manuală** — verificăm manifestul și resursele declarate, instalarea și redeschiderea offline după o vizită online. | aplicabil condiționat |
 | REQ-024 | Lipseau capturile aplicației, iar contrastul și comportamentul mobil nu fuseseră evaluate vizual. | Urmăm [procedura vizuală aprobată](design/DESIGN.md). Verificăm fluxul critic pe mobil și cu tastatura și comparăm fiecare ecran modificat cu macheta aprobată, în ambele teme și la dimensiunile suportate. | **Test / verificare manuală** — verificăm navigarea cu tastatura, contrastul, stările cerute și capturile denumite după ecran, temă și dimensiune. | de verificat |
 | REQ-025 | Pagina de bun venit adăuga un pas înaintea fluxului principal, iar buildul semnala un bundle inițial mare. | Măsurăm traseul principal după definirea scopului și stabilim un buget măsurabil pentru JavaScript după alegerea stack-ului. | **CI / verificare manuală** — comparăm dimensiunea bundle-ului cu bugetul aprobat și parcurgem traseul critic pe mobil. | de verificat |
+
+## Matrice P35
+
+Surse: Catalog Web Avansat, Anul 3, pp. 3–11 și fișa P35 pp. 99–101. Laboratorul 2, pp. 12–17 și 20–21. Referință locală: feat/subscription-freezes la 12 decembrie 2026. [Dovezile de pe main](DEPLOY.md) sunt pentru 75ddcfa.
+
+TODO indică lipsa implementării sau a dovezii. PARTIAL indică acoperire incompletă. OK cere fișier și linie, test identificabil și verificarea fluxului conectat la API, interfață și live unde se aplică. Coloana finală indică o probă de executat, cu excepția rezultatelor legate explicit de o rulare. Înlocuiește pașii cu dovezi la verificare. Testele propuse nu se numără ca trecute.
+
+### Cerințe funcționale · catalog p. 100
+
+| ID | Cerință | Status | Cod (fișier:linie) | Test (nume) | Dovadă live sau pas de verificare |
+|---|---|---|---|---|---|
+| P35-F01 | Membru, instructor, recepție și manager cu acces distinct | TODO | — | — | Verifică fiecare rol pe rutele reale și după comutare. Prototip separat pe feat/account-roles. |
+| P35-F02 | Abonament lunar nelimitat | PARTIAL | prisma/schema.prisma:33 | keeps a separate expiring package alongside a monthly plan | Consultă drepturile pe o lună reală. |
+| P35-F03 | Pachet de 10 ședințe cu expirare | PARTIAL | prisma/schema.prisma:33 | keeps a separate expiring package alongside a monthly plan | Verifică soldul după participare și la expirare. |
+| P35-F04 | Acces off-peak | TODO | — | — | Compară accesul în interval și în afara lui. |
+| P35-F05 | Prețuri și reguli de înghețare și upgrade per plan | TODO | — | — | Compară oferta cu PLANS.md. |
+| P35-F06 | Abonamente active și istoric pentru membru | PARTIAL | prisma/schema.prisma:33 | keeps a separate expiring package alongside a monthly plan | Consultă un cont cu perioade succesive. |
+| P35-F07 | Card digital QR și check-in prin scanare la intrare | TODO | — | — | Scanează de pe telefon prin fluxul ales, recepție sau membru. |
+| P35-F08 | Clase recurente cu instructor, sală și capacitate | TODO | — | — | Deschide calendarul și o apariție concretă. |
+| P35-F09 | Rezervări și anulări conform politicii | TODO | — | — | Verifică limita de timp și două cereri pentru ultimul loc. |
+| P35-F10 | Lista de așteptare și promovarea automată | TODO | — | — | Eliberează un loc într-o clasă plină. |
+| P35-F11 | Termen de confirmare a promovării | TODO | — | — | Confirmă în termen și verifică expirarea. |
+| P35-F12 | Înghețare pe interval cu prelungirea expirării | PARTIAL | server/subscriptions.js:33 | recomputes expiry from the original after successful writes and preserves history | Compară expirarea înainte și după. |
+| P35-F13 | Upgrade și downgrade în cursul perioadei cu pro-rata | TODO | — | — | Verifică ambele sensuri și diferența de plată. |
+| P35-F14 | Penalizare configurabilă la neprezentare | TODO | — | — | Verifică regula confirmată. Catalogul exemplifică pierderea ședinței sau blocarea rezervării în avans după trei absențe. |
+| P35-F15 | Încasări manuale conform D-011 | TODO | — | — | Înregistrează o încasare și compară soldul. |
+| P35-F16 | Factură sau chitanță PDF | TODO | — | — | Deschide PDF-ul și verifică suma. |
+| P35-F17 | Evidența restanțelor | TODO | — | — | Verifică soldul restant după o încasare. |
+| P35-F18 | Remindere de expirare | TODO | — | — | Demonstrează canalul și momentul. E-mailul este condiționat de Q-009. |
+| P35-F19 | Plata automată a instructorilor după clasele ținute și participanții prezenți | TODO | — | — | Compară cu regula sălii. |
+| P35-F20 | Raport lunar per instructor | TODO | — | — | Compară totalul lunii și detaliul claselor. |
+| P35-F21 | Ocupare pe clasă și oră | TODO | — | — | Compară raportul cu prezențele și capacitatea. |
+| P35-F22 | Retenție lunară | TODO | — | — | Compară două luni după definiția confirmată. |
+| P35-F23 | Abonamente care expiră | TODO | — | — | Compară raportul cu datele de expirare actualizate. |
+
+### Cerințe tehnice · catalog p. 100
+
+| ID | Cerință | Status | Cod (fișier:linie) | Test (nume) | Dovadă live sau pas de verificare |
+|---|---|---|---|---|---|
+| P35-T01 | Bani în întregi sau decimal pentru pro-rata și plata instructorilor | TODO | — | — | Verifică tipurile și totalurile pentru ambele fluxuri. |
+| P35-T02 | Teste de rotunjire și luni de 28 și 31 de zile | TODO | — | — | Compară rezultatele cu exemplele validate. |
+| P35-T03 | Regulă recurentă cu excepții | TODO | — | — | Anulează o apariție și înlocuiește instructorul la alta. |
+| P35-T04 | Instanțe materializate pentru rezervări | TODO | — | — | Rezervarea referă apariția concretă. |
+| P35-T05 | Promovare prin job | TODO | — | — | Demonstrează execuția fără intervenție manuală. |
+| P35-T06 | Termen de confirmare persistat | TODO | — | — | Verifică păstrarea după repornire. |
+| P35-T07 | QR semnat | TODO | — | — | Compară un cod valid cu unul modificat. |
+| P35-T08 | Validare pe server a abonamentului activ și ferestrei off-peak | TODO | — | — | Respinge abonamentul expirat și accesul în afara intervalului. |
+
+### Twist · catalog p. 101
+
+| ID | Cerință | Status | Cod (fișier:linie) | Test (nume) | Dovadă live sau pas de verificare |
+|---|---|---|---|---|---|
+| P35-TW01 | Expirare corectă la orice dată după înghețări | PARTIAL | server/subscriptions.js:33 | recomputes expiry from the original after successful writes and preserves history | Verifică înainte, în timpul și după interval. |
+| P35-TW02 | Respingerea înghețărilor suprapuse | PARTIAL | server/subscriptions.js:69 | serializes competing writes (%j) with a single winner | Testează suprapunere parțială, incluziune și concurență. |
+| P35-TW03 | Maximum N zile pe an | PARTIAL | server/subscriptions.js:57 | accepts the exact maximum including previous days | Testează pragul și depășirea conform calendarului real. |
+| P35-TW04 | Minimum M zile pe înghețare | PARTIAL | server/subscriptions.js:48 | accepts the exact minimum and counts only the supplied period | Testează imediat sub prag și exact la prag. |
+| P35-TW05 | Retroactiv doar pentru manager cu motiv | PARTIAL | server/subscriptions.js:62, server/subscriptions.js:74 | rejects retroactivity under %s, requires a nonblank reason even for a manager, accepts a manager and reason in the pure rule only, blocks retroactive persistence even with a claimed manager role | Regula pură verifică rolul și motivul. Persistarea retroactivă rămâne blocată până la autorizarea pe server. Verifică și după comutarea rolului. |
+| P35-TW06 | Upgrade în cursul unui abonament înghețat | TODO | — | — | Reconstituie scenariul din fișă și compară cu calculul validat. |
+| P35-TW07 | Suma pro-rata corectă la orice dată | TODO | — | — | Compară rezultatele înainte și după schimbarea planului. |
+| P35-TW08 | Abonament lunar și pachet separat de 10 ședințe simultan | PARTIAL | prisma/schema.prisma:33 | keeps a separate expiring package alongside a monthly plan | Verifică același membru cu ambele produse. |
+| P35-TW09 | Soldul ședințelor și expirarea independentă a pachetului | TODO | — | — | Compară soldul la consum și expirare. |
+| P35-TW10 | Ordinea de consum stabilită de studio | TODO | — | — | Verifică produsul folosit când ambele sunt eligibile. |
+| P35-TW11 | Plata pe baza prezenților, distinct de rezervări | TODO | — | — | Include o rezervare fără prezență. |
+| P35-TW12 | Plata clasei anulate târziu | TODO | — | — | Compară cu politica reală. |
+| P35-TW13 | Scenariu combinat cu înghețare de 10 zile, upgrade și pachet separat | TODO | — | — | Verifică simultan expirarea, suma, soldul și ordinea. Toate regulile cer teste cu cazuri reale din PLANS.md. |
+
+### Input uman și variabile · catalog pp. 99–101
+
+| ID | Cerință | Status | Cod (fișier:linie) | Test (nume) | Dovadă live sau pas de verificare |
+|---|---|---|---|---|---|
+| P35-I01 | Interviu cu managerul și cu un instructor, inclusiv dificultățile sistemului actual | TODO | — | — | INTERVIEW.md cu acord, roluri, date, canal, răspunsuri reale și decizii legate de sursă. |
+| P35-I02 | Orar și planuri reale ale studioului | TODO | — | — | Documentează proveniența și parametrii în PLANS.md. |
+| P35-I03 | Reguli reale pentru înghețări, absențe, ordinea consumului și plata instructorilor | TODO | — | — | Leagă fiecare variabilă de un răspuns și un caz de calcul. |
+
+### Definition of Done · catalog p. 101
+
+| ID | Cerință | Status | Cod (fișier:linie) | Test (nume) | Dovadă live sau pas de verificare |
+|---|---|---|---|---|---|
+| P35-DOD01 | Orar și abonamente reale live, rezervare și check-in QR de pe telefon | TODO | — | — | Parcurge fluxul integral pe URL-ul public. |
+| P35-DOD02 | Cel puțin 8 teste pro-rata și înghețări, inclusiv suprapuneri respinse și lună de 28 zile | PARTIAL | server/subscriptions.js:33 | recomputes expiry from the original after successful writes and preserves history | Testele locale de înghețare există. Lipsesc testele pro-rata și confirmarea în CI pentru revizia predată. Identifică testele în CI. |
+| P35-DOD03 | Promovare automată cu termen | TODO | — | — | Test cu timp simulat și verificare live. |
+| P35-DOD04 | Plata unei luni reale coincide cu calculul manual al managerului sau diferența este explicată | TODO | — | — | Atașează comparația verificabilă. |
+| P35-DOD05 | Validarea regulilor de către manager | TODO | — | — | Înregistrează feedbackul după demo în INTERVIEW.md. |
+
+### Cerințe comune și predare · catalog pp. 3–11
+
+| ID | Cerință | Status | Cod (fișier:linie) | Test (nume) | Dovadă live sau pas de verificare |
+|---|---|---|---|---|---|
+| P35-G01 | Setup Graffino și registru valid | PARTIAL | AGENTS.md:1 | ledger-lint.py | Rulează ledger-lint pe revizia predată. |
+| P35-G02 | API documentat, exemple și contracte C- | PARTIAL | server/app.js:50 | checks a live PostgreSQL connection | Verifică [API.md](../API.md) după fiecare rută nouă. |
+| P35-G03 | PostgreSQL, migrări și minimum 6 tabele relaționate | PARTIAL | prisma/schema.prisma:9 | checks a live PostgreSQL connection | Reconstruiește schema. Acum 5 modele. |
+| P35-G04 | Seed real cu anonimizare după caz | TODO | — | — | Verifică sursele și excluderea datelor de test. |
+| P35-G05 | Compose local pentru aplicație și servicii | PARTIAL | compose.yaml:1 | checks a live PostgreSQL connection | docker compose up --build --wait, apoi GET /health pe localhost. Reverifică pe revizia de predare. |
+| P35-G06 | Sesiuni, parole protejate, minimum două roluri distincte aplicate pe server | PARTIAL | server/app.js:72 | rejects unauthenticated access | Verifică Q-015 (scrypt față de bcrypt/Argon2) și matricea 401/403 pe rute de business. |
+| P35-G07 | Validare pe server, erori utile, protecții SQL injection și XSS | PARTIAL | server/app.js:40 | validates input on the server | Demonstrează pe toate fluxurile și verifică auditul și secretele. |
+| P35-G08 | Minimum 10 teste unitare și de integrare relevante, CI și ledger lint la fiecare push | PARTIAL | .github/workflows/ci.yml:36 | checks a live PostgreSQL connection | [16 în CI pe 75ddcfa](DEPLOY.md). Reverifică ultimul SHA. |
+| P35-G09 | Minimum 4 teste de business sau twist | PARTIAL | server/subscriptions.js:69 | serializes competing writes (%j) with a single winner | Verifică acoperirea prin DOD02. |
+| P35-G10 | Deploy stabil HTTPS, automat la integrare și demonstrație live | PARTIAL | server/app.js:50 | checks a live PostgreSQL connection | [Deploy 75ddcfa](DEPLOY.md), verifică din nou la susținere. |
+| P35-G11 | Repo public creat prin gh, minimum 25 de commituri pe 8 zile | PARTIAL | — | — | Verifică istoricul real. La 75ddcfa există 19 commituri pe 3 zile. |
+| P35-G12 | README cu scope, variabile, pornire în 5 minute, .env.example, diagramă și limitări | PARTIAL | README.md:1 | — | Completează datele reale și verifică din clonă curată. |
+| P35-G13 | Minimum 8 decizii aprobate și arhitectură actualizată | PARTIAL | docs/agents/DECISIONS.md:1 | ledger-lint.py | Verifică registrul și o decizie bazată pe interviu. |
+| P35-G14 | Minimum 10 intrări personale în jurnalul AI | TODO | — | — | Verificare exclusiv de către titulară. |
+| P35-G15 | Responsive, contrast, etichete și tastatură | PARTIAL | src/main.jsx:54 | — | Verifică toate ecranele aprobate în ambele teme. |
+| P35-G16 | Secrete exclusiv în mediu, fără .env în istoric | PARTIAL | .gitignore:1 | — | Verifică scanarea PR, istoricul și auditul înainte de integrare. |
+| P35-G17 | Checkpoint, listă de activități și documentele cu numele cerute | PARTIAL | TODO.md:1 | — | Verifică [TODO](../TODO.md) și predarea în termen. |
+| P35-G18 | SUBMISSION.md în rădăcină cu self-check, dovezi, conturi de evaluare și limitări | TODO | — | — | Urmează modelul din Catalog p. 9 și Lab 2 pp. 16–17. |
+| P35-G19 | Video comentat de 3–5 minute și formular Classroom | TODO | — | — | Arată fluxul și twist-ul pe live, apoi verifică accesul la linkuri. |
+| P35-G20 | Susținere live și explicarea codului | TODO | — | — | Repetă demonstrația și o modificare fără AI. După livrare codul se îngheață. |

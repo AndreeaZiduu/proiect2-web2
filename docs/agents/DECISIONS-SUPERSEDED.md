@@ -8,5 +8,12 @@
 <!-- graffino-agentic:end -->
 
 ## Index
+- D-005 · Autorizarea pe roluri în P35 · _superseded-by D-006_
 
 ---
+
+## D-005 · Autorizarea pe roluri în P35
+- **Status:** superseded-by D-006
+- **Rule:** Un cont are cel mult un rol dintre MEMBER, INSTRUCTOR, RECEPTIONIST și MANAGER. Scriptul de creare cere rol explicit. Conturile existente rămân temporar fără rol. Serverul citește rolul din PostgreSQL și permite accesul la resurse restricționate doar rolurilor enumerate explicit, fără moștenire. Lipsa autentificării produce 401, iar lipsa permisiunii produce 403.
+- **Why:** Separăm verificarea accesului de regulile operaționale încă deschise.
+- **Evidence:** Titulara proiectului a aprobat D-005 în planul pentru roluri. Prototipul local rămâne separat pe feat/account-roles.

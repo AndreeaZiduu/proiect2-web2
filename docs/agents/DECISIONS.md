@@ -11,6 +11,14 @@
 - D-002 · Stack-ul tehnologic P35
 - D-003 · GitHub Container Registry pentru imaginea aplicației
 - D-004 · Autentificare funcțională în scheletul aplicației
+- D-006 · Roluri multiple și autorizare prin rol activ
+- D-007 · Înregistrare publică și profil
+- D-008 · Autentificare și navigare
+- D-009 · Administrarea personalului
+- D-010 · Activare și recuperare condiționate de e-mail
+- D-011 · Limitele proiectului universitar
+- D-012 · Expirarea abonamentului după înghețări
+- D-013 · Serializarea înghețărilor pe abonament
 
 ---
 
@@ -26,7 +34,7 @@
 - **Rule:** P35 folosește React și Vite, Node.js 22 și Express, PostgreSQL 16 și Prisma cu migrări versionate, Vitest și Supertest. Testele de integrare din CI folosesc PostgreSQL real.
 - **Why:** Stack-ul acoperă buildul de producție, reutilizează PostgreSQL 16 și permite testarea fluxurilor HTTP cu o bază reală.
 - **Evidence:** Stack confirmat de titulara proiectului în planul pentru Laboratorul 2, secțiunile A și B.
-- **Confirmed:** 2026-12-10
+- **Confirmed:** 2026-12-12
 
 ## D-003 · GitHub Container Registry pentru imaginea aplicației
 - **Status:** approved
@@ -40,4 +48,60 @@
 - **Rule:** Scheletul P35 autentifică utilizatorii pe server. O rută API protejată permite verificarea stării autentificate.
 - **Why:** Loginul funcțional face parte din livrarea confirmată și permite verificarea accesului prin testele de integrare și smoke test.
 - **Evidence:** Titulara proiectului a confirmat autentificarea funcțională și planul pentru Laboratorul 2.
-- **Confirmed:** 2026-12-10
+- **Confirmed:** 2026-12-12
+
+## D-006 · Roluri multiple și autorizare prin rol activ
+- **Status:** approved
+- **Rule:** Un cont poate avea mai multe roluri distincte din MEMBER, INSTRUCTOR, RECEPTIONIST și MANAGER. Serverul verifică la fiecare operație apartenența și permisiunea rolului activ, fără moștenire sau cumul. Lipsa autentificării produce 401, lipsa permisiunii 403. Retragerea se aplică și sesiunilor existente. Fără roluri nu există acces operațional.
+- **Why:** O persoană poate lucra în studio și participa ca membru cu același cont.
+- **Evidence:** Confirmarea titularei proiectului pentru alegerea B pentru contexte separate, Q-006 și Q-008. Vezi [matricea](../REQUIREMENTS.md).
+- **Confirmed:** 2026-12-12
+
+## D-007 · Înregistrare publică și profil
+- **Status:** approved
+- **Rule:** Înregistrarea liberă cere nume, prenume, e-mail, parolă și confirmarea parolei. Serverul atribuie exclusiv MEMBER, fără aprobare sau abonament automat. Angajații pot activa acest rol din profil. Se pot modifica numele, prenumele și parola. E-mailul rămâne fix.
+- **Why:** Identitatea este independentă de drepturile profesionale și de abonamente.
+- **Evidence:** Confirmarea titularei proiectului pentru alegerile 1A, 4A și 5C. Vezi [matricea](../REQUIREMENTS.md).
+- **Confirmed:** 2026-12-12
+
+## D-008 · Autentificare și navigare
+- **Status:** approved
+- **Rule:** Toate rolurile folosesc aceeași pagină cu e-mail și parolă. Unicul rol se activează automat. Dacă există mai multe, utilizatorul alege la fiecare autentificare și poate comuta fără reautentificare. Interfețele sunt separate, iar rolul activ este vizibil.
+- **Why:** Acțiunile personale și cele profesionale au contexte clare.
+- **Evidence:** Confirmarea titularei proiectului pentru login comun și alegerea 9A. Vezi [matricea](../REQUIREMENTS.md).
+- **Confirmed:** 2026-12-12
+
+## D-009 · Administrarea personalului
+- **Status:** approved
+- **Rule:** Dezvoltatorul creează primul manager prin comanda tehnică. Managerii sunt egali, atribuie și retrag rolurile profesionale, dezactivează și reactivează conturi. Dezactivarea invalidează sesiunile. Un manager nu își poate retrage propriul rol managerial. Ultimul manager activ trebuie protejat inclusiv la operații simultane. Plecarea păstrează rolul de membru dacă există și istoricul.
+- **Why:** Studioul poate administra accesul fără pierderea istoricului sau blocarea administrării.
+- **Evidence:** Confirmarea titularei proiectului pentru alegerile 6A, 7C și 8A, Q-007. Vezi [matricea](../REQUIREMENTS.md).
+- **Confirmed:** 2026-12-12
+
+## D-010 · Activare și recuperare condiționate de e-mail
+- **Status:** approved
+- **Rule:** Dacă un serviciu gratuit este fezabil, verificăm e-mailul înainte de prima autentificare, folosim linkuri temporare pentru resetare și invitații comune pentru personal. Angajatul nou își stabilește parola, cel cu cont acceptă invitația autentificat înainte de atribuirea rolului. Evaluăm Brevo, apoi alt furnizor gratuit. Dacă niciunul nu funcționează, transmitem manual linkurile de activare ale personalului și amânăm restul fluxurilor dependente de e-mail.
+- **Why:** Un singur mecanism de invitație păstrează conturile existente și evită parole comunicate de manager.
+- **Evidence:** Confirmarea titularei proiectului pentru alegerile 2A, 3A și 10A+B, Q-009. Vezi [matricea](../REQUIREMENTS.md).
+- **Confirmed:** 2026-12-12
+
+## D-011 · Limitele proiectului universitar
+- **Status:** approved
+- **Rule:** Păstrăm D-001–D-003, DuckDNS și backupul manual verificat. Nu automatizăm backupul. Prioritizăm twist-ul și cerințele obligatorii. Înregistrăm încasările manual, fără Stripe. Domeniu propriu, servicii și dependențe suplimentare doar cu necesitate demonstrată și aprobare.
+- **Why:** Catalogul permite încasări manuale. Limităm costurile și complexitatea pentru examen.
+- **Evidence:** Confirmarea titularei proiectului pentru aprobarea explicită a încasărilor manuale și a limitelor de infrastructură, Catalog p. 100. Vezi [matricea](../REQUIREMENTS.md).
+- **Confirmed:** 2026-12-12
+
+## D-012 · Expirarea abonamentului după înghețări
+- **Status:** approved
+- **Rule:** Păstrăm expirarea inițială și intervalele de înghețare. Recalculăm determinist expirarea efectivă din istoric, conform politicii validate.
+- **Why:** Repetarea calculului trebuie să ofere același rezultat. Istoricul explică prelungirile.
+- **Evidence:** Aprobare explicită a planului pentru twist. [Calcul și teste](../../test/subscriptions.test.js). Convențiile reale sunt deschise în Q-013.
+- **Confirmed:** 2026-12-12
+
+## D-013 · Serializarea înghețărilor pe abonament
+- **Status:** approved
+- **Rule:** În tranzacție blocăm abonamentul înainte de citirea istoricului, apoi reverificăm limitele și suprapunerile înainte de salvare.
+- **Why:** Cererile concurente pot altfel valida același istoric și accepta două intervale incompatibile.
+- **Evidence:** Aprobare explicită a planului pentru twist. [Concurență PostgreSQL](../../test/subscriptions.integration.test.js).
+- **Confirmed:** 2026-12-12

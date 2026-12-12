@@ -42,13 +42,20 @@ arată că joburile `test` și `publish` au reușit, iar jobul `deploy` a fost o
   pentru `/health`, `/login`, `/api/me` fără autentificare și autentificarea
   fiecăruia dintre cele două conturi.
 
-**Deploy automat — activat, verificare în așteptare.** Variabila GitHub
-`P35_DEPLOY_ENABLED` a fost setată la `true`. Pentru confirmare, urmărim rularea
-`push` pe `main` după merge și asociem linkul rulării cu SHA-ul rezultat,
-imaginea GHCR și URL-ul live. Rularea trebuie să arate `test` și `publish`
-reușite, execuția deploy-ului prin SSH, cele cinci rezultate `PASS` și mesajul
-`Versiune verificată: <SHA>`. Pe Lightsail verificăm că serviciul `web` rulează
-imaginea publicată pentru acel SHA.
+## Deploy automat verificat · 75ddcfa
+
+[Rularea 48846721672](https://github.com/AndreeaZiduu/proiect2-web2/actions/runs/48846721672)
+pe main s-a încheiat cu succes pentru `75ddcfaee304712c8e2a9d452da010dda4d904ec`.
+
+| Etapă | Dovadă din GitHub Actions |
+|---|---|
+| [test](https://github.com/AndreeaZiduu/proiect2-web2/actions/runs/48846721672/job/150201033567) | 16 passed (16) |
+| [publish](https://github.com/AndreeaZiduu/proiect2-web2/actions/runs/48846721672/job/150201425942) | Imagine publicată în GHCR |
+| [deploy](https://github.com/AndreeaZiduu/proiect2-web2/actions/runs/48846721672/job/150201949397) | Cinci rezultate PASS și mesajul „Versiune verificată” cu SHA-ul integral de mai sus |
+
+Jobul secret-scan a fost omis la acest push și se verifică separat pe PR.
+Aceste dovezi privesc exclusiv revizia indicată. Modificările locale cu rol unic
+nu fac parte din imaginea verificată. Backupul rămâne manual conform D-011.
 
 ## 1. Pregătirea Lightsail
 
@@ -146,7 +153,7 @@ smoke. Autentificările din smoke test creează sesiuni în PostgreSQL.
 
 ## 3. Conturi de test și probă live
 
-Creează conturile cu parole distincte, prin `npm run db:create-account`
+Pentru imaginea verificată la 75ddcfa, creează conturile cu parole distincte, prin `npm run db:create-account`
 din imaginea aplicației conectată la PostgreSQL, după migrare. Comanda
 primește `P35_ACCOUNT_EMAIL` și `P35_ACCOUNT_PASSWORD` din mediu. Pentru
 primul deploy, pregătește conturile după aplicarea inițială a migrației și

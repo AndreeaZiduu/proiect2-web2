@@ -22,7 +22,7 @@ authentication and a PostgreSQL-backed health check.
 | Checker | `docs/agents/tools/ledger-lint.py` | Validate ledger entries and rebuild indexes | Local Markdown files |
 | Login UI | `src/` | Render the React login form and display authentication feedback | Express API |
 | HTTP server | `server/` | Serve the production build, authenticate requests and report database health | PostgreSQL through Prisma |
-| Database | `prisma/` | Define and migrate the account and session tables | PostgreSQL |
+| Database | `prisma/` | Define and migrate the accounts, sessions, plans, subscriptions and freezes | PostgreSQL |
 
 ## Data flow
 
@@ -32,6 +32,15 @@ authentication and a PostgreSQL-backed health check.
    success, the server stores a session and sends its token in a secure cookie.
 4. The protected API resolves the session against PostgreSQL. The health endpoint
    runs a database query on each request.
+5. The single-role prototype (C-001) is isolated on feat/account-roles. This branch has the original authentication schema plus the subscription tables. D-006–D-010 describe future access control.
+
+## Abonamente · D-012 și D-013
+
+Modulul intern [subscriptions.js](../../server/subscriptions.js) primește zile calendaristice normalizate și plafoane explicite. O zi este reprezentată prin YYYY-MM-DD. Limita exclusivă este prima zi din afara intervalului deja normalizat. Aceasta este o reprezentare internă. Conversia datelor introduse de studio, limitele și regulile de calendar rămân în Q-013 și Q-016. Calculul adună duratele validate la expirarea inițială. Nu reconstruiește încă soldul la o dată istorică.
+
+În PostgreSQL folosim DATE pentru zile, TIMESTAMPTZ pentru momentul înregistrării și DECIMAL pentru preț. Cheile externe păstrează legătura cu autorul și abonamentul. Tranzacția READ COMMITTED blochează rândul Subscription prin SELECT FOR UPDATE. Citirea istoricului într-o instrucțiune ulterioară vede scrierile confirmate între timp. Fiecare cale viitoare de scriere trebuie să respecte același protocol. Constrângerile SQL verifică ordinea datelor, dar nu pot preveni singure suprapunerile între rânduri.
+
+Acoperirea actuală este parțială. Nu există rute sau UI pentru aceste operații. Scrierea retroactivă este oprită. Regula pură pentru manager și motiv nu acordă acces. Integrarea trebuie să furnizeze pe server identitatea, rolul activ verificat, dreptul asupra resursei, data de lucru și politica. Este interzisă preluarea lor direct din corpul cererii. Intervalele care trec peste perioada furnizată sau ies din acoperirea sigură sunt blocate până la clarificare.
 
 ## State and storage
 
@@ -48,9 +57,10 @@ The checker runs locally without application configuration. The application read
 See [stack and commands](../../AGENTS.md#2-stack-and-commands) and
 [release](../../AGENTS.md#5-release) for the current setup.
 
-The local CI verification reported an end-of-life warning for ESLint 9.39.5.
-Lint passed, and the dependency audit reported zero vulnerabilities in that run.
-Updating ESLint and checking plugin compatibility remain maintenance work.
+[Local Compose](../../compose.yaml) starts PostgreSQL 16 on an internal network,
+then applies Prisma migrations before starting Express on host loopback port 3000.
+The local volume belongs to the Compose project. Production uses a separate
+Compose file and external volumes. See [verified deployment](../DEPLOY.md).
 
 ## Boundaries
 

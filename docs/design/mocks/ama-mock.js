@@ -1,3 +1,4 @@
+/* global document, window */
 (() => {
   const storageKey = "ama-pilates-mock-theme";
   const root = document.documentElement;

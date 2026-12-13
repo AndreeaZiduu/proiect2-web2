@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ro">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Creează un cont · ama PILATES</title>
+    <link rel="stylesheet" href="ama-mock.css">
+    <script src="ama-mock.js" defer></script>
+    <style>
+      .names { display: grid; gap: var(--space-3); }
+      .field, .field input, .screen-inner { min-width: 0; }
+      .screen--register { padding-block: var(--space-4); }
+      .screen--register .login-links { margin-top: var(--space-2); align-items: center; }
+      .screen--register .quiet-button { padding-inline: var(--space-1); }
+      .screen--register .text-button { font-size: var(--type-small); }
+      @media (min-width: 48rem) {
+        .names { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      }
+      @media (max-width: 23rem) {
+        .screen--register .theme-toggle { right: var(--space-2); }
+        .screen--register .login-form { gap: var(--space-2); margin-top: var(--space-4); }
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Sari la formularul de înregistrare</a>
+
+    <main class="screen screen--register" id="main">
+      <button class="theme-toggle" type="button" data-theme-toggle aria-label="Schimbă tema" aria-pressed="false">
+        <span class="theme-icons" aria-hidden="true">
+          <svg class="theme-icon theme-icon--sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"></circle><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"></path></svg>
+          <svg class="theme-icon theme-icon--moon" viewBox="0 0 24 24"><path d="M20.2 15.4A8.5 8.5 0 0 1 8.6 3.8 8.5 8.5 0 1 0 20.2 15.4Z"></path></svg>
+        </span>
+        <span data-theme-label>Light</span>
+      </button>
+      <div class="screen-inner">
+        <header class="brand" aria-label="ama Pilates">
+          <span class="brand-ama" aria-hidden="true">ama</span>
+          <span class="brand-pilates">PILATES</span>
+        </header>
+
+        <section class="panel" aria-labelledby="title">
+          <h1 class="screen-title" id="title">Înregistrare</h1>
+          <p class="screen-intro">Înscrie-te ca membru AMA Pilates.</p>
+          <div class="login-form" role="group" aria-label="Previzualizare locală fără trimitere de date">
+            <div class="names">
+              <div class="field">
+                <label for="family">Nume</label>
+                <input id="family" autocomplete="off" placeholder="Nume">
+              </div>
+              <div class="field">
+                <label for="given">Prenume</label>
+                <input id="given" autocomplete="off" placeholder="Prenume">
+              </div>
+            </div>
+            <div class="field">
+              <label for="email">E-mail</label>
+              <input id="email" type="email" autocomplete="off" placeholder="nume@exemplu.ro">
+            </div>
+            <div class="field">
+              <label for="password">Parolă (minimum 12 caractere)</label>
+              <div class="password-wrap">
+                <input id="password" type="password" autocomplete="new-password" placeholder="Alege o parolă">
+                <button class="text-button" type="button" data-password-toggle aria-controls="password" aria-label="Afișează parola">Arată</button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="confirmation">Confirmă parola</label>
+              <input id="confirmation" type="password" autocomplete="new-password" placeholder="Repetă parola">
+            </div>
+            <button type="button" class="primary-button" aria-disabled="true">Creează contul</button>
+          </div>
+          <nav class="login-links" aria-label="Acces la cont">
+            <span>Ai deja cont?</span>
+            <a class="quiet-button" href="DS-p35-login.html">Autentifică-te</a>
+          </nav>
+        </section>
+      </div>
+    </main>
+    <details class="state-gallery">
+      <summary>Stări propuse pentru înregistrare</summary>
+      <div class="state-grid">
+        <article class="state-card"><h2>Confirmare</h2><p class="feedback feedback--error">Parolele nu coincid. Repetă parola aleasă.</p></article>
+        <article class="state-card"><h2>Trimitere</h2><button class="primary-button" disabled>Se trimite…</button></article>
+        <article class="state-card"><h2>Verificare prin e-mail</h2><p class="feedback feedback--success">Dacă adresa poate fi înregistrată, vei primi un link de confirmare.</p></article>
+        <article class="state-card"><h2>Conexiune întreruptă</h2><p class="feedback feedback--error">Nu am putut trimite cererea. Verifică legătura la internet și încearcă din nou.</p></article>
+      </div>
+      <p class="mock-note">Machetă locală. Nu creează conturi și nu trimite mesaje. Verificarea prin e-mail depinde de proba de livrare din Q-009.</p>
+    </details>
+  </body>
+</html>

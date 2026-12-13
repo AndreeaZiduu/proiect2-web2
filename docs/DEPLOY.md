@@ -127,6 +127,22 @@ este identic cu revizia verificată.
 Valorile sunt măsurători punctuale. Consumul maxim în timpul autentificărilor
 simultane pe Lightsail nu a fost măsurat.
 
+## Etapa 2 · Verificarea rolurilor pe Lightsail după PR #15
+
+După [livrarea interfeței React](https://github.com/AndreeaZiduu/proiect2-web2/actions/runs/49142842695)
+la revizia `e60db0c6`, titulara a confirmat atribuirea controlată a rolurilor
+pe cele două conturi tehnice existente și verificarea manuală a autentificării
+și a rolurilor în producție.
+
+| Cont tehnic | Roluri atribuite | Flux verificat |
+|---|---|---|
+| 1 | MEMBER | Autentificare cu rol unic |
+| 2 | MEMBER, INSTRUCTOR | Autentificare cu roluri multiple |
+
+Aceste atribuiri sunt specifice demonstrației. Înregistrarea publică va acorda
+exclusiv MEMBER conform D-007. Rolurile profesionale rămân sub controlul
+managerilor conform D-009.
+
 ## 1. Pregătirea Lightsail
 
 Deschide **Connect → Connect using SSH** în consola Lightsail. În

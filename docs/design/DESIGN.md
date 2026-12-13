@@ -110,6 +110,8 @@ aprobate de titulară la 2026-12-12. Mock-up-urile `DS-p35-login` și
 `DS-p35-role-selection` sunt aprobate vizual din 2026-12-12 conform [registrului](registry.yaml).
 Starea temporară `DS-p35-active-role` a fost aprobată la 2026-12-13. Titulara a aprobat implementarea React a celor trei stări la 2026-12-13, după testarea manuală a autentificării, selectării rolurilor și deconectării. P35 rămâne identificatorul academic.
 
+Macheta [DS-p35-register](mocks/DS-p35-register.html) a fost aprobată vizual la 2026-12-13 cu indicația permanentă „Parolă (minimum 12 caractere)”. Implementarea așteaptă confirmarea livrării prin e-mail (Q-009).
+
 Imaginile de referință furnizate de titulară ghidează compoziția. Fotografia
 folosită în mock-up-uri este un asset local generat special pentru proiect;
 mock-up-urile nu încarcă imagini, fonturi sau iconuri din servicii externe.
@@ -248,6 +250,7 @@ exceptează logotipurile. Excepția nu se aplică textelor funcționale.
 | `DS-p35-login`, CSS pixels | 320 × 720 | 1440 × 900 |
 | `DS-p35-role-selection`, CSS pixels | 320 × 720 | 1440 × 900 |
 | `DS-p35-active-role`, CSS pixels | 320 × 720 | 1440 × 900 |
+| `DS-p35-register`, CSS pixels | 320 × 720 | 1440 × 900 |
 
 ## Hard-coded values found (to migrate)
 | path:line | Value | Should be |

@@ -9,10 +9,21 @@ if (!validCredentials(email, password) || password.length < 12) {
 
 const db = connectDatabase(process.env.DATABASE_URL);
 try {
-  await db.account.create({ data: { email, passwordHash: await hashPassword(password) } });
+  const data = { email, passwordHash: await hashPassword(password) };
+  if (process.argv[2] === '--first-manager') {
+    await db.$transaction(async tx => {
+      await tx.$executeRaw`LOCK TABLE "AccountRole" IN SHARE ROW EXCLUSIVE MODE`;
+      if (await tx.accountRole.findFirst({ where: { role: 'MANAGER' } })) {
+        throw new Error('Există deja un manager.');
+      }
+      await tx.account.create({ data: { ...data, roles: { create: { role: 'MANAGER' } } } });
+    });
+  } else {
+    await db.account.create({ data });
+  }
   console.log('Cont creat.');
 } catch {
-  console.error('Contul nu a putut fi creat. Verifică baza de date și unicitatea adresei.');
+  console.error('Contul nu a putut fi creat. Verifică baza de date, unicitatea adresei și existența unui manager.');
   process.exitCode = 1;
 } finally {
   await db.$disconnect();

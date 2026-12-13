@@ -19,6 +19,7 @@
 - D-011 · Limitele proiectului universitar
 - D-012 · Expirarea abonamentului după înghețări
 - D-013 · Serializarea înghețărilor pe abonament
+- D-014 · Argon2id și migrarea progresivă a parolelor
 
 ---
 
@@ -105,3 +106,10 @@
 - **Why:** Cererile concurente pot altfel valida același istoric și accepta două intervale incompatibile.
 - **Evidence:** Aprobare explicită a planului pentru twist. [Concurență PostgreSQL](../../test/subscriptions.integration.test.js).
 - **Confirmed:** 2026-12-12
+
+## D-014 · Argon2id și migrarea progresivă a parolelor
+- **Status:** approved
+- **Rule:** Parolele noi folosesc Argon2id. Păstrăm verificarea ambelor formate scrypt existente și actualizăm hash-ul la autentificarea reușită, în aceeași tranzacție cu sesiunea.
+- **Why:** Catalogul, p. 4, cere bcrypt sau Argon2. Conturile existente trebuie să își păstreze accesul.
+- **Evidence:** Aprobare explicită pentru etapa 1, Q-015, [implementare](../../server/credentials.js) și [teste](../../test/app.test.js).
+- **Confirmed:** 2026-12-13

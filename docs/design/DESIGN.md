@@ -100,16 +100,16 @@ them; a ticket with UI has a design subtask instead (team addon).
 ## Source
 - Design board: Not configured (published from `mocks/`, never pulled)
 - Figma: Not configured (regenerated on request)
-- Token source for these drafts: [ama-mock.css](mocks/ama-mock.css)
+- Token source for the approved mocks: [ama-mock.css](mocks/ama-mock.css)
 - The existing React login styles at `src/login.css` have not been changed; these
-  draft tokens are not yet implemented in the application.
+  approved tokens are not yet implemented in the application.
 
 ## Domeniul aprobării
 
 Identitatea vizuală AMA Pilates și valorile de tokens din această pagină au fost
 aprobate de titulară la 2026-12-12. Mock-up-urile `DS-p35-login` și
-`DS-p35-role-selection` sunt drafturi; trebuie aprobate vizual separat înainte
-de implementarea UI în React. P35 rămâne identificatorul academic.
+`DS-p35-role-selection` sunt aprobate vizual din 2026-12-12 conform [registrului](registry.yaml).
+Implementarea în React urmează separat. P35 rămâne identificatorul academic.
 
 Imaginile de referință furnizate de titulară ghidează compoziția. Fotografia
 folosită în mock-up-uri este un asset local generat special pentru proiect;
@@ -117,7 +117,7 @@ mock-up-urile nu încarcă imagini, fonturi sau iconuri din servicii externe.
 
 ## Tokens
 
-The values below define the approved AMA Pilates palette and the draft mockups.
+The values below define the approved AMA Pilates palette and the approved mockups.
 Color contrast is checked for semantic text, controls, focus rings and both
 themes. Powder rose is decorative; it does not carry status by itself.
 

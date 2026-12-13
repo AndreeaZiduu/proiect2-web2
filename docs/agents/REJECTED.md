@@ -6,4 +6,6 @@
 > changed. Newest first.
 <!-- graffino-agentic:end -->
 
-No rejected proposals.
+## 2026-12-13 · R-01 · Imagine suplimentară de rollback
+
+Titulara a ales recuperarea prin roll-forward cu o versiune corectată compatibilă cu Argon2id. Păstrăm backupul manual verificat înainte de migrare. Vezi [procedura](../DEPLOY.md).

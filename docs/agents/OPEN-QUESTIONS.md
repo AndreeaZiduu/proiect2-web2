@@ -23,7 +23,7 @@
 - Q-012 · Ce politici se aplică rezervărilor, anulărilor și listei de așteptare?
 - Q-013 · Care sunt regulile reale pentru abonamente și pachete?
 - Q-014 · Ce operații revin fiecărui rol în studio?
-- Q-015 · Cum aliniem scrypt cu bcrypt sau Argon2 din catalog?
+- Q-015 · Cum aliniem scrypt cu bcrypt sau Argon2 din catalog? · _answered_
 - Q-016 · Cum normalizăm datele și aplicăm limitele înghețărilor?
 
 ---
@@ -109,8 +109,9 @@
 - **Who answers:** Project owner
 
 ## Q-015 · Cum aliniem scrypt cu bcrypt sau Argon2 din catalog?
-- **Status:** open
-- **Blocks:** La următoarea etapă de autentificare verificăm acceptarea scrypt sau propunem migrarea cu păstrarea accesului conturilor existente. Catalog p. 4, server/credentials.js și test/credentials.test.js.
+- **Status:** answered
+- **Answer:** D-014 aprobă Argon2id și migrarea progresivă a ambelor formate scrypt după autentificare. Catalog p. 4.
+- **Confirmed:** 2026-12-13
 - **Who answers:** Project owner
 
 ## Q-016 · Cum normalizăm datele și aplicăm limitele înghețărilor?

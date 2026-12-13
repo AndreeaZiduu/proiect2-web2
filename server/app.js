@@ -1,14 +1,17 @@
-import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { hashToken, selectRole, sessionContext, startSession } from './authorization.js';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
-import { validCredentials, verifyPassword } from './credentials.js';
+import { validCredentials } from './credentials.js';
 
 const webRoot = fileURLToPath(new URL('../dist/', import.meta.url));
 const csrfCookie = '__Host-p35-csrf';
 const sessionCookie = '__Host-p35-session';
 const cookieOptions = { httpOnly: true, secure: true, sameSite: 'lax', path: '/' };
+const maxConcurrentLogins = 4;
+let activeLogins = 0;
 const sessionDuration = 8 * 60 * 60 * 1000;
 
 function readCookie(request, name) {
@@ -16,10 +19,6 @@ function readCookie(request, name) {
     .map((cookie) => cookie.trim())
     .find((cookie) => cookie.startsWith(name + '='))
     ?.slice(name.length + 1);
-}
-
-function hashToken(token) {
-  return createHash('sha256').update(token).digest('hex');
 }
 
 export function createApp({ db, origin, authSecret, trustProxy = false }) {
@@ -69,13 +68,7 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
     response.json({ token });
   });
 
-  app.post('/api/login', rateLimit({
-    windowMs: 15 * 60 * 1000,
-    limit: 10,
-    standardHeaders: 'draft-8',
-    legacyHeaders: false,
-    message: { error: 'Au fost prea multe încercări. Așteaptă înainte să încerci din nou.' },
-  }), async (request, response) => {
+  function csrf(request, response, next) {
     const token = request.get('x-csrf-token') ?? '';
     const cookie = readCookie(request, csrfCookie) ?? '';
     if (request.get('origin') !== origin || !/^[a-f0-9]{64}$/.test(token)
@@ -84,42 +77,72 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
       return response.status(403).json({ error: 'Reîncarcă pagina și încearcă din nou.' });
     }
 
+    next();
+  }
+
+  app.post('/api/login', rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 10,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: { error: 'Au fost prea multe încercări. Așteaptă înainte să încerci din nou.' },
+  }), csrf, async (request, response) => {
     const { email, password } = request.body ?? {};
     if (!validCredentials(email, password)) {
       return response.status(400).json({ error: 'Introdu o adresă de e-mail validă și o parolă.' });
     }
 
-    const account = await db.account.findUnique({ where: { email: email.toLowerCase() } });
-    const matches = await verifyPassword(password, account?.passwordHash);
-    if (!account || !matches) {
+    if (activeLogins >= maxConcurrentLogins) {
+      return response.status(429).json({ error: 'Autentificarea este ocupată. Încearcă din nou.' });
+    }
+    const sessionToken = randomBytes(32).toString('hex');
+    let authenticated;
+    activeLogins++;
+    try {
+      authenticated = await startSession(db, email.toLowerCase(), password, {
+        tokenHash: hashToken(sessionToken),
+        expiresAt: new Date(Date.now() + sessionDuration),
+      });
+    } finally {
+      activeLogins--;
+    }
+    if (!authenticated) {
       return response.status(401).json({
         error: 'Adresa de e-mail sau parola este incorectă. Verifică datele și încearcă din nou.',
       });
     }
 
-    const sessionToken = randomBytes(32).toString('hex');
-    await db.session.create({
-      data: {
-        tokenHash: hashToken(sessionToken),
-        accountId: account.id,
-        expiresAt: new Date(Date.now() + sessionDuration),
-      },
-    });
     response.cookie(sessionCookie, sessionToken, { ...cookieOptions, maxAge: sessionDuration });
     return response.json({ authenticated: true });
   });
 
-  app.get('/api/me', async (request, response) => {
-    const token = readCookie(request, sessionCookie);
-    if (!/^[a-f0-9]{64}$/.test(token ?? '')) {
-      return response.status(401).json({ error: 'Autentifică-te pentru a continua.' });
-    }
-    const session = await db.session.findFirst({
-      where: { tokenHash: hashToken(token), expiresAt: { gt: new Date() } },
-      select: { account: { select: { email: true } } },
-    });
-    if (!session) return response.status(401).json({ error: 'Autentifică-te pentru a continua.' });
-    return response.json(session.account);
+  async function authenticated(request, response, next) {
+    const context = await sessionContext(db, readCookie(request, sessionCookie));
+    if (!context) return response.status(401).json({ error: 'Autentifică-te pentru a continua.' });
+    response.locals.context = context;
+    next();
+  }
+
+  app.get('/api/me', authenticated, (_request, response) => {
+    response.json({ email: response.locals.context.email });
+  });
+
+  app.get('/api/me/roles', authenticated, (_request, response) => {
+    const { roles, activeRole } = response.locals.context;
+    response.json({ roles, activeRole });
+  });
+
+  app.post('/api/me/active-role', authenticated, csrf, async (request, response) => {
+    const role = request.body?.role;
+    const status = await selectRole(db, response.locals.context, role);
+    if (status === 400) return response.status(400).json({ error: 'Rol invalid.' });
+    if (status === 403) return response.status(403).json({ error: 'Acces refuzat.' });
+    response.json({ activeRole: role });
+  });
+
+  app.post('/api/logout', authenticated, csrf, async (_request, response) => {
+    await db.session.deleteMany({ where: { tokenHash: response.locals.context.tokenHash } });
+    response.clearCookie(sessionCookie, cookieOptions).sendStatus(204);
   });
 
   app.use('/api', (_request, response) => response.sendStatus(404));

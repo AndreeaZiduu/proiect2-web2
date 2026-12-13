@@ -7,8 +7,19 @@ Proiect universitar de gestiune a unui studio real, conform Catalogului Web Avan
 Membrii vor putea urmări abonamentele, rezerva clase și utiliza un card QR. Instructorii, recepția și managerii vor avea interfețe separate. Proiectul include orar recurent, listă de așteptare cu promovare automată, prezențe, penalizări, încasări manuale, documente PDF și rapoarte de ocupare, retenție, expirări și plată a instructorilor.
 
 - **Baza verificată pe main, 75ddcfa.** Login, sesiuni, verificarea PostgreSQL, CI și deploy automat. Vezi [dovezile](docs/DEPLOY.md).
-- **Doar local, feat/account-roles.** Prototipul cu rol unic, migrarea și testele lui rămân separate de twist. Nu se publică. D-006–D-010 descriu modelul aprobat cu roluri multiple și un singur rol activ. Implementarea acestuia urmează.
-- **De construit.** Funcțiile de studio, înregistrarea, gestiunea personalului și noile interfețe. E-mailul depinde de proba furnizorului gratuit (Q-009). Designul loginului este provizoriu.
+- **Doar local, feat/account-roles.** Prototipul cu rol unic, migrarea și testele lui rămân separate de twist. Nu se publică. D-006–D-010 descriu modelul aprobat cu roluri multiple și un singur rol activ. Pe această ramură, [API-ul](API.md) gestionează autentificarea, rolurile și deconectarea.
+- **Inițializare locală.** Cu DATABASE_URL, P35_ACCOUNT_EMAIL și P35_ACCOUNT_PASSWORD în mediu, folosește `npm run db:create-manager` o singură dată, pentru un cont nou. Comanda refuză crearea dacă există deja un manager. `npm run db:create-account` creează un cont fără roluri. Migrarea păstrează conturile existente fără a le acorda roluri.
+- **De construit.** Funcțiile de studio, înregistrarea, gestiunea personalului și noile interfețe. E-mailul depinde de proba furnizorului gratuit (Q-009). Machetele de login și selectare a rolului sunt aprobate.
+
+## Roluri pentru conturile de test
+
+Exclusiv în baza izolată `app_test`, după migrare, setează în mediu
+`DATABASE_URL`, `P35_ACCOUNT_EMAIL` pentru contul sintetic existent și
+`P35_TEST_ROLE` (MEMBER, INSTRUCTOR sau RECEPTIONIST). Rulează
+`npm run db:assign-test-role` pentru fiecare rol dorit. Comanda este idempotentă,
+refuză conturile dezactivate și păstrează parola și rolurile anterioare.
+Autentifică-te din nou pentru a testa selecția. Scriptul lipsește din imaginea
+de producție. Primul manager se creează exclusiv prin comanda dedicată.
 
 ## Twist și date reale
 

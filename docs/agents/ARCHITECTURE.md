@@ -32,7 +32,7 @@ authentication and a PostgreSQL-backed health check.
    success, the server stores a session and sends its token in a secure cookie.
 4. The protected API resolves the session against PostgreSQL. The health endpoint
    runs a database query on each request.
-5. The single-role prototype (C-001) is isolated on feat/account-roles. This branch has the original authentication schema plus the subscription tables. D-006–D-010 describe future access control.
+5. Argon2id replaces legacy scrypt on successful login (D-014). AccountRole stores distinct grants. The active role belongs to the session, shared across tabs. Each authenticated request resolves current grants from PostgreSQL. Revocation clears affected selections and disabling deletes all sessions through database triggers. Business routes still need their own permission checks (Q-014).
 
 ## Abonamente · D-012 și D-013
 

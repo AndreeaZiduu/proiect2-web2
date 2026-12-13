@@ -61,7 +61,7 @@ TODO indică lipsa implementării sau a dovezii. PARTIAL indică acoperire incom
 
 | ID | Cerință | Status | Cod (fișier:linie) | Test (nume) | Dovadă live sau pas de verificare |
 |---|---|---|---|---|---|
-| P35-F01 | Membru, instructor, recepție și manager cu acces distinct | TODO | — | — | Verifică fiecare rol pe rutele reale și după comutare. Prototip separat pe feat/account-roles. |
+| P35-F01 | Membru, instructor, recepție și manager cu acces distinct | PARTIAL | server/authorization.js | test/authorization.test.js, test/app.test.js | Selecția și revocarea sunt testate. Rămâne matricea pe rutele de studio. |
 | P35-F02 | Abonament lunar nelimitat | PARTIAL | prisma/schema.prisma:33 | keeps a separate expiring package alongside a monthly plan | Consultă drepturile pe o lună reală. |
 | P35-F03 | Pachet de 10 ședințe cu expirare | PARTIAL | prisma/schema.prisma:33 | keeps a separate expiring package alongside a monthly plan | Verifică soldul după participare și la expirare. |
 | P35-F04 | Acces off-peak | TODO | — | — | Compară accesul în interval și în afara lui. |
@@ -143,7 +143,7 @@ TODO indică lipsa implementării sau a dovezii. PARTIAL indică acoperire incom
 | P35-G03 | PostgreSQL, migrări și minimum 6 tabele relaționate | PARTIAL | prisma/schema.prisma:9 | checks a live PostgreSQL connection | Reconstruiește schema. Acum 5 modele. |
 | P35-G04 | Seed real cu anonimizare după caz | TODO | — | — | Verifică sursele și excluderea datelor de test. |
 | P35-G05 | Compose local pentru aplicație și servicii | PARTIAL | compose.yaml:1 | checks a live PostgreSQL connection | docker compose up --build --wait, apoi GET /health pe localhost. Reverifică pe revizia de predare. |
-| P35-G06 | Sesiuni, parole protejate, minimum două roluri distincte aplicate pe server | PARTIAL | server/app.js:72 | rejects unauthenticated access | Verifică Q-015 (scrypt față de bcrypt/Argon2) și matricea 401/403 pe rute de business. |
+| P35-G06 | Sesiuni, parole protejate, minimum două roluri distincte aplicate pe server | PARTIAL | server/credentials.js, server/app.js | test/credentials.test.js, test/app.test.js | Argon2id, migrare scrypt, rol activ, 401/403 și logout verificate local. Rămân permisiunile distincte pe rute de business. |
 | P35-G07 | Validare pe server, erori utile, protecții SQL injection și XSS | PARTIAL | server/app.js:40 | validates input on the server | Demonstrează pe toate fluxurile și verifică auditul și secretele. |
 | P35-G08 | Minimum 10 teste unitare și de integrare relevante, CI și ledger lint la fiecare push | PARTIAL | .github/workflows/ci.yml:36 | checks a live PostgreSQL connection | [16 în CI pe 75ddcfa](DEPLOY.md). Reverifică ultimul SHA. |
 | P35-G09 | Minimum 4 teste de business sau twist | PARTIAL | server/subscriptions.js:69 | serializes competing writes (%j) with a single winner | Verifică acoperirea prin DOD02. |

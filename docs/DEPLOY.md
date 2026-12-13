@@ -142,7 +142,7 @@ Caddy la cutover, cu aceleași volume. Deploy-ul reîncarcă noua rută către
 3. Verifică imaginea și setează pachetul GHCR ca public. Verifică accesul
    anonim la imagine de pe Lightsail. Imaginea conține buildul și codul
    aplicației. Configurația serverului se injectează la rulare.
-4. După review, backup, verificarea `scrypt` și aprobarea primei activări,
+4. După review, backup, verificarea Argon2id și a migrării din `scrypt` și aprobarea primei activări,
    setează `P35_DEPLOY_ENABLED=true`. Pentru commitul publicat, rulează din
    nou întregul workflow pe `main` sau folosește următorul push aprobat.
    Jobul verifică SHA-ul curent de pe `main` înainte de SSH.
@@ -152,103 +152,166 @@ Așteaptă PostgreSQL, aplică migrațiile versionate cu imaginea publicată și
 pornește versiunea nouă folosind `docker compose up`. O migrare eșuată
 oprește trecerea la noul serviciu web. După reîncărcarea Caddy, smoke testul
 verifică URL-ul public. Dacă testul eșuează, consultă pasul de deploy și
-starea serviciilor înainte de a încerca din nou. Păstrează backupul și
-configurația anterioară pentru recuperare manuală.
+starea serviciilor înainte de a încerca din nou.
 
-### Recuperare manuală a serviciului `web`
+### Etapa 1 · Backup și recuperare prin roll-forward
 
-**Identitatea imaginii de recuperare — PASS.** Imaginea versiunii
-`b9d1ce0c9d769392f550e2c2287b5d57a5b1bed2` a fost descărcată pe Lightsail
-din GHCR prin digest. Docker a raportat pentru containerul `web` activ
-același digest al manifestului `linux/amd64`:
-`sha256:a3d87f4be9abc1841db0c7db159a2d2d163e76080545c49c90fb0912c67cca81`.
-
-**Procedură verificată prin analiză.** Rollback-ul nu a fost executat în
-producție. Înainte de o revenire aprobată, așteaptă încheierea oricărui deploy,
-verifică imaginea în cache-ul Docker, configurația Compose, starea `db` și
-compatibilitatea schemei cu imaginea de recuperare. Pentru a recrea doar `web`:
-
-```bash
-cd /home/ubuntu/p35-bootstrap &&
-rollback_image='ghcr.io/andreeaziduu/proiect2-web2@sha256:a3d87f4be9abc1841db0c7db159a2d2d163e76080545c49c90fb0912c67cca81' &&
-sudo env P35_IMAGE="$rollback_image" \
-  docker compose --env-file .env -f docker-compose.prod.yml \
-  up -d --no-deps --force-recreate --pull never web
-```
-
-Comanda folosește imaginea locală și lasă `db`, `caddy` și volumele externe
-în loc. Pornirea `web` rulează `npm start`, fără să aplice sau să inverseze
-migrări. După revenire, verifică manifestul containerului `web`, starea celor
-trei servicii, răspunsurile HTTP și cele cinci rezultate `PASS` ale scriptului
-smoke. Autentificările din smoke test creează sesiuni în PostgreSQL.
+1. Păstrează deploy-ul automat activ pentru proba pre-merge de mai jos.
+   Workflow-ul publică în GHCR și livrează doar la push pe main. Nu integra
+   PR-ul înainte de validarea pe Lightsail, backupul verificat și aprobarea
+   explicită a integrării și livrării. Cu `P35_DEPLOY_ENABLED=true`, merge-ul
+   poate declanșa direct migrarea și activarea.
+2. Înainte de migrare, creează un backup manual actual conform D-011. Verifică
+   integritatea și restaurarea în PostgreSQL izolat. Păstrează copia protejată
+   și oprește livrarea dacă verificarea eșuează.
+3. Aplică migrarea numai după aprobare. Păstrează conturile, sesiunile și
+   rolurile. Primul login reușit cu o parolă scrypt rescrie hash-ul în Argon2id.
+   Inclusiv proba de autentificare de după deploy poate declanșa această schimbare.
+4. După prima scriere Argon2id, versiunile care verifică doar scrypt nu mai
+   pot autentifica acele conturi. Ele ignoră și dezactivările din schema nouă.
+   Dacă apar probleme, suspendă livrările automate, limitează accesul la funcția
+   afectată și păstrează baza curentă. Corectează implementarea și testează
+   versiunea nouă cu Argon2id, ambele formate scrypt, roluri și conturi dezactivate.
+   După review și aprobarea publicării și activării, livrează corecția prin CI
+   și repetă verificările de sănătate, autentificare și autorizare.
+5. Nu construi o imagine suplimentară de rollback, nu inversa migrarea și nu
+   reseta parolele. Backupul este o măsură de siguranță pentru incidente de date.
+   Restaurarea în producție necesită o decizie separată și reconcilierea
+   scrierilor ulterioare copiei, pentru a evita pierderea lor.
 
 ## 3. Conturi de test și probă live
 
-Pentru imaginea verificată la 75ddcfa, creează conturile cu parole distincte, prin `npm run db:create-account`
-din imaginea aplicației conectată la PostgreSQL, după migrare. Comanda
-primește `P35_ACCOUNT_EMAIL` și `P35_ACCOUNT_PASSWORD` din mediu. Pentru
-primul deploy, pregătește conturile după aplicarea inițială a migrației și
-înainte de activarea workflow-ului. Folosește imaginea publicată și comanda
-Compose de migrare, păstrând pagina Nginx activă în acest pas.
+La actualizarea conturilor existente, folosește direct proba de login.
+Nu recrea cele două conturi tehnice și nu le atribui automat privilegii.
+După primul login reușit al fiecăruia, confirmă în sesiunea de administrare
+că ambele folosesc Argon2id. Verifică doar numărul de conturi care corespund
+celor două adrese și prefixului `$argon2id$`, cu adrese parametrizate din
+mediul protejat. Rezultatul așteptat este 2. Nu afișa adrese sau hash-uri.
+Repetă proba pentru a verifica autentificarea după conversie. Dacă rămân
+conturi scrypt, verificarea lor poate avea durată diferită de cea a unui cont
+inexistent. Nu declara conversia completă fără verificare.
 
-Dintr-o sesiune de administrare a serverului, setează `P35_IMAGE` la
-referința GHCR aprobată cu SHA, apoi rulează comenzile. Repetă pașii de la
-`read` la `unset` pentru fiecare cont.
+### Pregătirea punctuală a celor două conturi tehnice live
 
-```bash
-cd /home/ubuntu/p35-bootstrap
-compose=(docker compose --env-file .env -f docker-compose.prod.yml)
-"${compose[@]}" pull web
-"${compose[@]}" up -d --wait --wait-timeout 60 db
-"${compose[@]}" run --rm --no-deps web npm run db:migrate
-read -rp 'Adresa contului de test: ' P35_ACCOUNT_EMAIL
-read -rsp 'Parola contului de test: ' P35_ACCOUNT_PASSWORD; printf '\n'
-export P35_ACCOUNT_EMAIL P35_ACCOUNT_PASSWORD
-"${compose[@]}" run --rm --no-deps -e P35_ACCOUNT_EMAIL -e P35_ACCOUNT_PASSWORD web npm run db:create-account
-unset P35_ACCOUNT_EMAIL P35_ACCOUNT_PASSWORD
-```
+Proba pre-merge folosește exclusiv date sintetice. După migrarea aprobată
+pe live, proba de login funcționează și fără roluri. Pentru verificarea
+selecției de rol se aplică următoarea procedură separată.
 
-Administratorul păstrează pe server o listă JSON de obiecte cu cheile
-`email` și `password`, în `/etc/p35/smoke-accounts.json` cu permisiuni
-`600`. La fiecare deploy, scriptul citește lista în variabila
-`SMOKE_ACCOUNTS`. Rulează aceeași verificare manual, din sesiunea de
-administrare, în dimineața prezentării:
-
-```bash
-cd /home/ubuntu/p35-bootstrap
-sudo bash -c 'SMOKE_ACCOUNTS="$(cat /etc/p35/smoke-accounts.json)" bash scripts/smoke.sh https://p35-pilates.duckdns.org'
-```
-
-Scriptul afișează `PASS` sau `FAIL` pentru `/health`, `/login`,
-`/api/me` fără autentificare și loginul fiecărui cont. Cookie-urile,
-tokenul CSRF și parolele rămân în memorie pe durata verificării.
+1. Titulara identifică cele două conturi tehnice existente și confirmă rolurile
+   dorite individual. Atribuirile profesionale cer autorizarea managerului
+   conform D-009. Fără aprobare, păstrează conturile fără roluri. Nu acorda
+   MANAGER prin această procedură.
+2. Folosește o singură sesiune administrativă controlată, fără acces HTTP nou.
+   Într-o tranzacție parametrizată blochează cele două conturi în ordinea ID
+   și verifică exact două identități distincte, active, din lista de smoke.
+   Oprește operația la orice nepotrivire. Introdu exclusiv perechile aprobate
+   care lipsesc în AccountRole, fără modificarea conturilor, parolelor sau
+   sesiunilor. Verifică diferența față de rolurile inițiale înainte de commit.
+   Păstrează doar evidența atribuirilor temporare, fără date personale în Git.
+3. Reautentifică ambele conturi. Verifică selecția, comutarea și refuzul 403
+   pentru un rol neatribuit. După probă retrage strict atribuirile temporare,
+   verifică anularea rolului activ și închide sesiunile. Nu instala scripturi,
+   rute sau permisiuni permanente. Comanda de test rămâne exclusiv în app_test.
 
 ## 4. Verificări înainte de activare
 
 - Verifică separat configurația de producție după lista din Laboratorul 2.
 - Confirmă în topologia Caddy că doi clienți au cote separate la login.
-- Măsoară timpul și memoria profilului `scrypt` pe instanța Lightsail
-  înainte de activare. Profilul ales este `N=16384, r=8, p=5`.
+- Măsoară timpul și memoria profilului Argon2id pe instanța Lightsail
+  înainte de activare. Profilul ales este de 19 MiB, două iterații și paralelism 1
+  ([OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)).
+  Verifică și autentificări simultane cu migrare din scrypt pe o copie de test,
+  incluzând memoria PostgreSQL, Caddy și a sistemului în bugetul de 2 GB.
 - Sugestii pentru revizuirea de securitate: verificarea explicită a
-  respingerii sesiunilor expirate, curățarea rândurilor expirate și evaluarea
+  respingerii sesiunilor expirate pe live, curățarea rândurilor expirate și evaluarea
   unui termen de răspuns pentru interogarea din `/health` pe o conexiune
   deja deschisă.
 
-Pentru măsurarea `scrypt`, rulează următoarea probă temporară pe Lightsail.
-Folosește două calcule simultane cu date aleatoare și nu accesează aplicația
-sau baza de date.
+Înainte de probă verifică memoria disponibilă pe gazdă și starea serviciilor.
+Amână dacă bugetul probei nu lasă cel puțin 512 MiB disponibili. Urmărește
+MemAvailable, memoria containerelor, CPU și /health pe durata fiecărui lot.
+Oprește proba la coborârea sub prag, OOM, eroare internă sau impact asupra
+serviciului live. Nu activa versiunea până la rezolvarea problemei.
+
+Pentru proba izolată folosește imaginea candidată construită cu D-014 și
+variabila P35_IMAGE setată la referința ei. Proba nu accesează baza de date.
 
 ```bash
-sudo docker run --rm --cpus=2 --memory=256m node:22-bookworm-slim node -e '
-const { randomBytes, scrypt } = require("node:crypto");
-const { promisify } = require("node:util");
-const derive = promisify(scrypt);
-(async () => {
+sudo docker run --rm --network none --cpus=1 --memory=256m --memory-swap=256m "$P35_IMAGE" node --input-type=module -e '
+import { randomBytes } from "node:crypto";
+import { hashPassword, verifyPassword } from "./server/credentials.js";
+const password = randomBytes(32).toString("hex");
+const stored = await hashPassword(password);
+for (const n of [1, 4, 8, 16, 32]) {
   const started = performance.now();
-  await Promise.all(Array.from({ length: 2 }, () =>
-    derive(randomBytes(32), randomBytes(16), 64, { N: 16384, r: 8, p: 5 })));
-  console.log(Math.round(performance.now() - started) + " ms pentru două calcule");
-  console.log(Math.round(process.resourceUsage().maxRSS / 1024) + " MiB RSS maxim");
-})().catch(() => { process.exitCode = 1; });
+  const results = await Promise.all(Array.from({ length: n }, () => verifyPassword(password, stored)));
+  if (!results.every(Boolean)) throw new Error("Verificare eșuată");
+  console.log(n, Math.round(performance.now() - started), "ms",
+    Math.round(process.resourceUsage().maxRSS / 1024), "MiB RSS maxim");
+}
 '
 ```
+
+Proba de mai sus măsoară algoritmul. Pentru verificarea limitei HTTP,
+dacă bugetul permite, folosește separat imaginea candidată și un PostgreSQL 16
+temporar pe o rețea Docker internă, fără porturi publice, volume, date sau
+secrete de producție. Limitează resursele ambelor containere la bugetul
+disponibil și dezactivează swap-ul lor. Rulează loturi de 1, 2, 4, 8, 16 și 32
+de autentificări cu date sintetice, separat pentru Argon2id și migrare scrypt.
+Respectă cota per IP și diferențiază răspunsurile 429 după mesaj. Confirmă
+maximum patru operații costisitoare simultane per proces, refuz temporar 429
+la saturare, succes după eliberare, zero erori 5xx, zero OOM și disponibilitate
+continuă pe live. Notează timpii și vârfurile de memorie fără date de cont.
+Oprește și elimină doar resursele temporare ale probei.
+
+## 5. Imagine candidată înainte de merge
+
+Dintr-un worktree curat al SHA-ului PR, cu Docker Desktop pe Linux containers,
+construiește și verifică imaginea. Comenzile de export folosesc un director
+temporar. Pentru a transfera exact imaginea testată, nu reconstrui între pași.
+
+```bash
+set -eo pipefail
+test -z "$(git status --porcelain)"
+candidate="p35-candidate:$(git rev-parse --short=12 HEAD)"
+docker build --platform linux/amd64 -t "$candidate" .
+docker pull postgres:16
+bash scripts/check-candidate.sh "$candidate"
+bundle=$(mktemp -d)
+cp scripts/check-candidate.sh "$bundle/"
+docker save --platform linux/amd64 "$candidate" | gzip -1 > "$bundle/candidate.tar.gz"
+(cd "$bundle" && sha256sum candidate.tar.gz check-candidate.sh > SHA256SUMS && cat SHA256SUMS)
+echo "$candidate $bundle"
+```
+
+Transferă cele trei fișiere prin SSH administrativ într-un director privat
+nou, separat de Compose. Compară sumele cu cele de pe stația de lucru.
+Verifică spațiul pe disc, disponibilitatea aplicației și memoria înainte
+de încărcare. Setează P35_IMAGE la tagul candidat exportat. Nu modifica
+fișierele ori containerele serviciului live.
+
+```bash
+sha256sum -c SHA256SUMS
+sudo docker load -i candidate.tar.gz
+sudo docker image inspect postgres:16 >/dev/null || sudo docker pull postgres:16
+awk '/^MemAvailable:/ {print $2/1024, "MiB disponibili"}' /proc/meminfo
+```
+
+Rulează întâi proba izolată din secțiunea 4. Pentru proba HTTP de mai jos
+rezervă 384 MiB pentru aplicație și 256 MiB pentru baza temporară, pe lângă
+pragul de siguranță de 512 MiB și costul Docker. Monitorizează simultan
+memoria gazdei, `sudo docker stats` și sănătatea serviciului live. Scriptul
+folosește doar loopback-ul unui spațiu de rețea fără conectivitate externă.
+Datele PostgreSQL sunt temporare. Clientul HTTP de test rulează în containerul
+web, deci consumul său este inclus în vârful de memorie raportat.
+
+```bash
+sudo bash check-candidate.sh "${P35_IMAGE:?Setează tagul candidat}"
+```
+
+Verifică rezultatele conform secțiunii 4 și consemnează SHA-ul PR, sumele,
+timpii, memoria și rezultatele. Repetă validarea dacă se schimbă intrările
+buildului. La merge, CI reconstruiește imaginea de pe main. Testarea
+candidatului validează sursele PR-ului, fără garanția unui digest identic
+la reconstruire. Dacă este necesară identitatea binară, oprește integrarea
+până la aprobarea unui flux de promovare prin digest.

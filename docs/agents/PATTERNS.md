@@ -8,6 +8,7 @@
 ## Index
 - PATTERN-001 · Test HTTP pe PostgreSQL migrat · candidate
 - PATTERN-003 · Verificarea scrierilor concurente pe PostgreSQL · candidate
+- PATTERN-004 · Testarea rolului activ între taburi și sesiuni · candidate
 
 ---
 
@@ -20,3 +21,8 @@
 - **Status:** candidate
 - **How:** Lansează simultan scrieri incompatibile. Verifică numărul de succese, motivul exact al refuzului și rândurile persistate. Curăță exclusiv datele create în test.
 - **Example:** [Înghețări concurente](../../test/subscriptions.integration.test.js).
+
+## PATTERN-004 · Testarea rolului activ între taburi și sesiuni
+- **Status:** candidate
+- **How:** Folosește clienți HTTP cu același cookie pentru taburi și autentificări distincte pentru sesiuni independente. Verifică schimbarea rolului, retragerea și reatribuirea fără restaurarea selecției vechi.
+- **Example:** [test/app.test.js](../../test/app.test.js)

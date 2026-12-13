@@ -61,7 +61,7 @@ TODO indică lipsa implementării sau a dovezii. PARTIAL indică acoperire incom
 
 | ID | Cerință | Status | Cod (fișier:linie) | Test (nume) | Dovadă live sau pas de verificare |
 |---|---|---|---|---|---|
-| P35-F01 | Membru, instructor, recepție și manager cu acces distinct | PARTIAL | server/authorization.js | test/authorization.test.js, test/app.test.js | Selecția și revocarea sunt testate. Rămâne matricea pe rutele de studio. |
+| P35-F01 | Membru, instructor, recepție și manager cu acces distinct | PARTIAL | server/authorization.js | test/authorization.test.js, test/app.test.js | Selecția, schimbarea și revocarea sunt testate și în Chromium prin scripts/check-auth-ui.js. Rămâne matricea pe rutele de studio. |
 | P35-F02 | Abonament lunar nelimitat | PARTIAL | prisma/schema.prisma:33 | keeps a separate expiring package alongside a monthly plan | Consultă drepturile pe o lună reală. |
 | P35-F03 | Pachet de 10 ședințe cu expirare | PARTIAL | prisma/schema.prisma:33 | keeps a separate expiring package alongside a monthly plan | Verifică soldul după participare și la expirare. |
 | P35-F04 | Acces off-peak | TODO | — | — | Compară accesul în interval și în afara lui. |
@@ -152,7 +152,7 @@ TODO indică lipsa implementării sau a dovezii. PARTIAL indică acoperire incom
 | P35-G12 | README cu scope, variabile, pornire în 5 minute, .env.example, diagramă și limitări | PARTIAL | README.md:1 | — | Completează datele reale și verifică din clonă curată. |
 | P35-G13 | Minimum 8 decizii aprobate și arhitectură actualizată | PARTIAL | docs/agents/DECISIONS.md:1 | ledger-lint.py | Verifică registrul și o decizie bazată pe interviu. |
 | P35-G14 | Minimum 10 intrări personale în jurnalul AI | TODO | — | — | Verificare exclusiv de către titulară. |
-| P35-G15 | Responsive, contrast, etichete și tastatură | PARTIAL | src/main.jsx:54 | — | Verifică toate ecranele aprobate în ambele teme. |
+| P35-G15 | Responsive, contrast, etichete și tastatură | PARTIAL | src/main.jsx, src/login.css | scripts/check-auth-ui.js | Capturi locale în docs/design/screens, în ambele teme la 320 × 720 și 1440 × 900. Verificarea integrală a contrastului rămâne deschisă. |
 | P35-G16 | Secrete exclusiv în mediu, fără .env în istoric | PARTIAL | .gitignore:1 | — | Verifică scanarea PR, istoricul și auditul înainte de integrare. |
 | P35-G17 | Checkpoint, listă de activități și documentele cu numele cerute | PARTIAL | TODO.md:1 | — | Verifică [TODO](../TODO.md) și predarea în termen. |
 | P35-G18 | SUBMISSION.md în rădăcină cu self-check, dovezi, conturi de evaluare și limitări | TODO | — | — | Urmează modelul din Catalog p. 9 și Lab 2 pp. 16–17. |

@@ -6,7 +6,7 @@ Baza locală este http://localhost:3000. Pe [live](https://p35-pilates.duckdns.o
 |---|---|---|
 | GET /health | 200 `{"status":"ok"}` după interogarea PostgreSQL | 503 `{"status":"unavailable"}` |
 | GET /api/csrf | 200 `{"token":"<token>"}` și cookie __Host-p35-csrf semnat, 15 minute | 500 la eroare internă |
-| POST /api/login | 200 `{"authenticated":true}` și cookie __Host-p35-session, 8 ore | 400 date invalide, 401 credențiale greșite, 403 origine sau CSRF invalid, 429 după 10 încercări în 15 minute pe IP sau când procesul are deja patru autentificări în curs |
+| POST /api/login | 200 `{"authenticated":true}` și cookie __Host-p35-session, 8 ore | 400 date invalide, 401 credențiale greșite, 403 origine sau CSRF invalid, 429 după 10 încercări nereușite în 15 minute pe IP (autentificările reușite nu consumă cota și nu șterg eșecurile anterioare) sau când procesul are deja patru autentificări în curs |
 | GET /api/me | 200 `{"email":"<adresa contului>"}` | 401 pentru sesiune absentă, invalidă sau expirată |
 
 ## Exemplu de autentificare în browser

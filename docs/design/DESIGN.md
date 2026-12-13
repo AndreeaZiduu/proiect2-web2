@@ -101,15 +101,14 @@ them; a ticket with UI has a design subtask instead (team addon).
 - Design board: Not configured (published from `mocks/`, never pulled)
 - Figma: Not configured (regenerated on request)
 - Token source for the approved mocks: [ama-mock.css](mocks/ama-mock.css)
-- The existing React login styles at `src/login.css` have not been changed; these
-  approved tokens are not yet implemented in the application.
+- React uses [the authentication styles](../../src/login.css) and the original local studio photograph.
 
 ## Domeniul aprobării
 
 Identitatea vizuală AMA Pilates și valorile de tokens din această pagină au fost
 aprobate de titulară la 2026-12-12. Mock-up-urile `DS-p35-login` și
 `DS-p35-role-selection` sunt aprobate vizual din 2026-12-12 conform [registrului](registry.yaml).
-Implementarea în React urmează separat. P35 rămâne identificatorul academic.
+Starea temporară `DS-p35-active-role` a fost aprobată la 2026-12-13. Titulara a aprobat implementarea React a celor trei stări la 2026-12-13, după testarea manuală a autentificării, selectării rolurilor și deconectării. P35 rămâne identificatorul academic.
 
 Imaginile de referință furnizate de titulară ghidează compoziția. Fotografia
 folosită în mock-up-uri este un asset local generat special pentru proiect;
@@ -160,7 +159,16 @@ Glass panels use 42% surface alpha, role cards 32–34%, and a 14 px `backdrop-f
 
 On first access the mock follows `prefers-color-scheme`. A user selection updates
 the page without reload and is saved as `ama-pilates-mock-theme` in local storage,
-shared by the two mock pages when opened on the same origin.
+shared by the mock pages on the same origin. React uses `ama-pilates-theme` for the preference and reads roles only from the server.
+
+### Verificarea logoului · 13 decembrie 2026
+
+În Chromium, pe cele trei ecrane la 320 × 720 și 1440 × 900 în ambele teme,
+am comparat culoarea CSS cu fotografia redată sub litere, ascunzând logoul
+fără a schimba poziția conținutului. Minimele observate au fost 3,69:1
+pentru „ama” și 3,97:1 pentru „PILATES”. Eticheta mică rămâne sub 4,5:1.
+Am păstrat logoul aprobat. [WCAG 2.2, 1.4.3](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)
+exceptează logotipurile. Excepția nu se aplică textelor funcționale.
 
 ### Typography
 | Token | Family | Size / line height | Weight | Use |
@@ -239,6 +247,7 @@ shared by the two mock pages when opened on the same origin.
 |---|---|---|
 | `DS-p35-login`, CSS pixels | 320 × 720 | 1440 × 900 |
 | `DS-p35-role-selection`, CSS pixels | 320 × 720 | 1440 × 900 |
+| `DS-p35-active-role`, CSS pixels | 320 × 720 | 1440 × 900 |
 
 ## Hard-coded values found (to migrate)
 | path:line | Value | Should be |

@@ -7,6 +7,9 @@ const classicJsx = {
       create({ sourceCode }) {
         // The classic JSX transform emits calls to React.createElement.
         function markFactoryUsed(node) {
+          if (node.name?.type === 'JSXIdentifier' && /^[A-Z]/.test(node.name.name)) {
+            sourceCode.markVariableAsUsed(node.name.name, node);
+          }
           sourceCode.markVariableAsUsed('React', node);
         }
 

@@ -20,7 +20,7 @@ authentication and a PostgreSQL-backed health check.
 | Ledger | `docs/agents/` | Store project knowledge | Agents and maintainers |
 | Design | `docs/design/` | Store design rules, tokens, registry, mocks and screenshots | Plan and build workflows |
 | Checker | `docs/agents/tools/ledger-lint.py` | Validate ledger entries and rebuild indexes | Local Markdown files |
-| Login UI | `src/` | Render the React login form and display authentication feedback | Express API |
+| Login UI | `src/` | Render login, assigned roles, active role and logout. Refresh session state on tab focus or a notification from another tab | Express API |
 | HTTP server | `server/` | Serve the production build, authenticate requests and report database health | PostgreSQL through Prisma |
 | Database | `prisma/` | Define and migrate the accounts, sessions, plans, subscriptions and freezes | PostgreSQL |
 

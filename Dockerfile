@@ -9,6 +9,7 @@ COPY package.json package-lock.json prisma.config.js ./
 COPY prisma/ ./prisma/
 RUN npm ci
 COPY index.html ./
+COPY docs/design/assets/ama-pilates-studio.png ./docs/design/assets/
 COPY src/ ./src/
 RUN npm run build && npm prune --omit=dev
 

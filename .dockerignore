@@ -10,6 +10,10 @@
 !prisma/migrations/**/migration.sql
 !prisma/migrations/migration_lock.toml
 !index.html
+!docs/
+!docs/design/
+!docs/design/assets/
+!docs/design/assets/ama-pilates-studio.png
 !src/
 !src/login.css
 !src/main.jsx

@@ -9,7 +9,7 @@ Membrii vor putea urmări abonamentele, rezerva clase și utiliza un card QR. In
 - **Baza verificată pe main, 75ddcfa.** Login, sesiuni, verificarea PostgreSQL, CI și deploy automat. Vezi [dovezile](docs/DEPLOY.md).
 - **Doar local, feat/account-roles.** Prototipul cu rol unic, migrarea și testele lui rămân separate de twist. Nu se publică. D-006–D-010 descriu modelul aprobat cu roluri multiple și un singur rol activ. Pe această ramură, [API-ul](API.md) gestionează autentificarea, rolurile și deconectarea.
 - **Inițializare locală.** Cu DATABASE_URL, P35_ACCOUNT_EMAIL și P35_ACCOUNT_PASSWORD în mediu, folosește `npm run db:create-manager` o singură dată, pentru un cont nou. Comanda refuză crearea dacă există deja un manager. `npm run db:create-account` creează un cont fără roluri. Migrarea păstrează conturile existente fără a le acorda roluri.
-- **De construit.** Funcțiile de studio, înregistrarea, gestiunea personalului și noile interfețe. E-mailul depinde de proba furnizorului gratuit (Q-009). Machetele de login și selectare a rolului sunt aprobate.
+- **De construit.** Funcțiile de studio, înregistrarea, gestiunea personalului și dashboardurile. E-mailul depinde de proba furnizorului gratuit (Q-009). Loginul, selecția rolului, confirmarea rolului activ și deconectarea sunt implementate în React pe această ramură.
 
 ## Roluri pentru conturile de test
 
@@ -20,6 +20,23 @@ Exclusiv în baza izolată `app_test`, după migrare, setează în mediu
 refuză conturile dezactivate și păstrează parola și rolurile anterioare.
 Autentifică-te din nou pentru a testa selecția. Scriptul lipsește din imaginea
 de producție. Primul manager se creează exclusiv prin comanda dedicată.
+
+## Verificarea autentificării în Chromium
+
+Cu PostgreSQL 16 și DATABASE_URL pentru baza izolată app_test, după npm ci,
+folosește Playwright la cerere conform AGENTS.md. Rulează din rădăcina proiectului
+în Bash, cu portul local 34135 liber.
+
+```bash
+npm run build
+npx --yes --package=playwright@1.65.2 -c 'NODE_PATH="$(dirname "$(dirname "$(command -v playwright)")")" node scripts/check-auth-ui.js --screenshots'
+```
+
+Omiterea opțiunii `--screenshots` păstrează capturile existente. Testul creează
+patru conturi sintetice cu zero, unul, două și patru roluri în app_test.
+Rulează Express local și verifică loginul, tema, comutarea între taburi,
+retragerea unui rol, deconectarea și erorile de conexiune. La final elimină
+conturile folosite. Nu modifică datele de producție.
 
 ## Twist și date reale
 

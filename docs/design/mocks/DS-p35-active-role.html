@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ro">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Rol activ · ama PILATES</title>
+    <link rel="stylesheet" href="ama-mock.css">
+    <script src="ama-mock.js" defer></script>
+  <style>
+      .role-icon { margin: 0 auto var(--space-3); }
+      .primary-button { margin: var(--space-6) auto var(--space-3); }
+    </style>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Sari la rolul activ</a>
+
+    <main class="screen screen--login" id="main">
+      <button class="theme-toggle" type="button" data-theme-toggle aria-label="Schimbă tema" aria-pressed="false">
+        <span class="theme-icons" aria-hidden="true">
+          <svg class="theme-icon theme-icon--sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"></circle><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"></path></svg>
+          <svg class="theme-icon theme-icon--moon" viewBox="0 0 24 24"><path d="M20.2 15.4A8.5 8.5 0 0 1 8.6 3.8 8.5 8.5 0 1 0 20.2 15.4Z"></path></svg>
+        </span>
+        <span data-theme-label>Light</span>
+      </button>
+      <div class="screen-inner">
+        <header class="brand" aria-label="ama Pilates">
+          <span class="brand-ama" aria-hidden="true">ama</span>
+          <span class="brand-pilates">PILATES</span>
+        </header>
+
+        <section class="panel" aria-labelledby="title">
+          <span class="role-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="3.5"></circle><path d="M4.5 20v-1.6a7.5 7.5 0 0 1 15 0V20z"></path></svg></span>
+          <h1 class="screen-title" id="title">Membru</h1>
+          <p class="screen-intro">Te-ai autentificat cu rolul de membru.</p>
+          <button type="button" class="primary-button">Schimbă rolul</button>
+          <button type="button" class="secondary-button">Deconectare</button>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

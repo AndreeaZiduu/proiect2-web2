@@ -1,76 +1,255 @@
-import React, { useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './login.css';
 
-const fallbackError = 'A apărut o eroare. Încearcă din nou.';
+const themeKey = 'ama-pilates-theme';
+const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
 
-function Login() {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [invalid, setInvalid] = useState(false);
-  const [authenticated, setAuthenticated] = useState(false);
+function preferredTheme() {
+  try {
+    const saved = localStorage.getItem(themeKey);
+    if (saved === 'dark' || saved === 'light') return saved;
+  } catch { /* Use the system preference when storage is disabled. */ }
+  return systemTheme.matches ? 'dark' : 'light';
+}
 
-  async function submit(event) {
+function ThemeToggle() {
+  const [theme, setTheme] = useState(preferredTheme);
+  const dark = theme === 'dark';
+  const label = dark ? 'Dark' : 'Light';
+  useEffect(() => {
+    const sync = () => setTheme(preferredTheme());
+    systemTheme.addEventListener('change', sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      systemTheme.removeEventListener('change', sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
+  function toggle() {
+    const next = dark ? 'light' : 'dark';
+    setTheme(next);
+    try { localStorage.setItem(themeKey, next); } catch { /* Keep this tab usable. */ }
+  }
+  useLayoutEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
+  return (
+    <button className="theme-toggle" type="button" onClick={toggle}
+      aria-label={`Schimbă tema. Tema actuală: ${label}.`} aria-pressed={dark}>
+      <span className="theme-icons" aria-hidden="true">
+        <svg className="theme-icon theme-icon--sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"></circle><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"></path></svg>
+        <svg className="theme-icon theme-icon--moon" viewBox="0 0 24 24"><path d="M20.2 15.4A8.5 8.5 0 0 1 8.6 3.8 8.5 8.5 0 1 0 20.2 15.4Z"></path></svg>
+      </span>
+      <span>{label}</span>
+    </button>
+  );
+}
+
+const roles = {
+  MEMBER: { label: 'Membru', icon: <svg viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="3.5"></circle><path d="M4.5 20v-1.6a7.5 7.5 0 0 1 15 0V20z"></path></svg> },
+  INSTRUCTOR: { label: 'Instructor', icon: <svg viewBox="0 0 24 24"><path d="M12 20c-4.8-2.1-7.5-5.3-7.5-9.2 0-2.1 1.4-3.5 3.2-3.5 2 0 3.2 1.7 4.3 4.4 1.1-2.7 2.3-4.4 4.3-4.4 1.8 0 3.2 1.4 3.2 3.5 0 3.9-2.7 7.1-7.5 9.2z"></path><path d="M12 11.7c-1.5-3-3.2-4.6-5.6-5.2M12 11.7c1.5-3 3.2-4.6 5.6-5.2"></path></svg> },
+  RECEPTIONIST: { label: 'Recepție', icon: <svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="14" rx="2"></rect><path d="M8 3.5v5M16 3.5v5M4 10h16M8 14h2M14 14h2M8 17h2"></path></svg> },
+  MANAGER: { label: 'Manager', icon: <svg viewBox="0 0 24 24"><path d="M4 20h16M6.5 17v-6M12 17V6M17.5 17V9"></path><path d="M4.5 8.5 9 5l4 2.5L19.5 3"></path></svg> },
+};
+
+function RoleIcon({ role }) {
+  return <span className="role-icon" aria-hidden="true">{roles[role].icon}</span>;
+}
+
+function Login({ submit, busy, error }) {
+  const [visible, setVisible] = useState(false);
+  const [notice, setNotice] = useState('');
+  const invalid = Boolean(error);
+  function login(event) {
     event.preventDefault();
-    if (busy) return;
+    const { email, password } = Object.fromEntries(new FormData(event.currentTarget));
+    setNotice('');
+    setVisible(false);
+    submit('login', { email: email.trim(), password });
+  }
+  return (
+    <section className="panel" aria-labelledby="title">
+      <h1 tabIndex={-1} className="screen-title" id="title">Bine ai revenit!</h1>
+      <p className="screen-intro">Conectează-te la contul tău AMA Pilates.</p>
+      <form className="login-form" onSubmit={login} aria-busy={busy}>
+        <div className="field">
+          <label htmlFor="email">E-mail</label>
+          <input id="email" name="email" type="email" autoComplete="username" required maxLength={254}
+            placeholder="nume@exemplu.ro" disabled={busy} aria-invalid={invalid} aria-describedby={invalid ? 'error' : undefined} />
+        </div>
+        <div className="field">
+          <label htmlFor="password">Parolă</label>
+          <div className="password-wrap">
+            <input id="password" name="password" type={visible ? 'text' : 'password'} required maxLength={1024}
+              autoComplete="current-password" placeholder="Introdu parola" disabled={busy}
+              aria-invalid={invalid} aria-describedby={invalid ? 'error' : undefined} />
+            <button type="button" className="text-button" disabled={busy} aria-controls="password"
+              aria-label={visible ? 'Ascunde parola' : 'Afișează parola'} onClick={() => setVisible(!visible)}>
+              {visible ? 'Ascunde' : 'Arată'}
+            </button>
+          </div>
+        </div>
+        <button className="primary-button" disabled={busy}>{busy ? 'Se conectează…' : 'Autentificare'}</button>
+      </form>
+      {error && <p className="feedback feedback--error" role="alert" id="error">{error}</p>}
+      {(!error || notice) && <p className="screen-role-status" role="status">{notice}</p>}
+      <nav className="login-links" aria-label="Ajutor pentru cont">
+        <button className="quiet-button" type="button" onClick={() => setNotice('Recuperarea parolei va fi disponibilă ulterior.')}>
+          Ai uitat parola?
+        </button>
+      </nav>
+      <div className="divider">sau</div>
+      <button className="secondary-button" type="button" onClick={() => setNotice('Înregistrarea va fi disponibilă ulterior.')}>
+        Creează un cont nou
+      </button>
+      <p className="screen-role-status">Opțiuni disponibile ulterior.</p>
+    </section>
+  );
+}
 
-    const form = event.currentTarget;
-    const { email, password } = Object.fromEntries(new FormData(form));
+function RolePanel({ session, submit, error, busy, choosing, setChoosing }) {
+  const { activeRole, roles: assigned } = session;
+  const active = activeRole && !choosing;
+  const logout = <button className={active ? 'secondary-button' : 'quiet-button'}
+    disabled={busy} onClick={() => submit('logout')}>Deconectare</button>;
+  return (
+    <section aria-labelledby="title" aria-busy={busy} className={active ? 'panel active-panel' : 'panel'}>
+      {active ? <>
+        <RoleIcon role={activeRole} />
+        <h1 tabIndex={-1} className="screen-title" id="title">{roles[activeRole].label}</h1>
+        <p className="screen-intro">Te-ai autentificat cu rolul de {roles[activeRole].label.toLowerCase()}.</p>
+        {assigned.length > 1 && <button className="primary-button" disabled={busy}
+          onClick={() => setChoosing(true)}>Schimbă rolul</button>}
+        {logout}
+      </> : <>
+        <h1 tabIndex={-1} className="screen-title" id="title">{assigned.length ? 'Alege rolul de acces' : 'Acces la cont'}</h1>
+        {assigned.length ? <>
+          <p className="screen-intro">Selectează modul în care vrei să folosești platforma.</p>
+          <div className="role-grid" role="group" aria-label="Roluri atribuite acestui cont">
+            {assigned.map(role => (
+              <button className="role-card" key={role} aria-pressed={activeRole === role} disabled={busy}
+                onClick={() => activeRole === role ? setChoosing(false) : submit('me/active-role', { role })}>
+                <RoleIcon role={role} />
+                <span className="role-name">{roles[role].label}</span>
+                <span className="role-arrow" aria-hidden="true">→</span>
+              </button>
+            ))}
+          </div>
+        </> : <p className="feedback feedback--error" role="alert">Nu există roluri disponibile pentru acest cont.</p>}
+        <div className="role-footer">
+          {assigned.length > 0 && <p className="screen-footnote">Apar numai rolurile deja atribuite contului tău.</p>}
+          {logout}
+        </div>
+      </>}
+      {busy && <p className="screen-role-status" role="status">Se verifică sesiunea…</p>}
+      {error && <p className="feedback feedback--error" role="alert">{error}</p>}
+    </section>
+  );
+}
+
+const connectionError = 'Nu am putut verifica sesiunea. Încearcă din nou.';
+
+function App() {
+  const [session, setSession] = useState(undefined);
+  const [choosing, setChoosing] = useState(false);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  // A late GET must never overwrite a newer role selection or logout.
+  const request = useRef(0);
+  const writing = useRef(false);
+  const channel = useRef(null);
+
+  async function refresh(afterWrite = false) {
+    if (writing.current && !afterWrite) return;
+    const current = ++request.current;
+    try {
+      const result = await fetch('/api/me/roles');
+      if (!result.ok && result.status !== 401) throw new Error();
+      const next = result.ok ? await result.json() : null;
+      if (current !== request.current) return;
+      setSession(next);
+      if (!next?.activeRole) setChoosing(false);
+      setError('');
+    } catch {
+      if (current !== request.current) return;
+      setSession(undefined);
+      setError(connectionError);
+    }
+  }
+
+  useEffect(() => {
+    const sync = () => { if (!document.hidden) refresh(); };
+    if ('BroadcastChannel' in window) {
+      channel.current = new BroadcastChannel('ama-session');
+      channel.current.onmessage = sync;
+    }
+    refresh();
+    window.addEventListener('focus', sync);
+    document.addEventListener('visibilitychange', sync);
+    return () => {
+      channel.current?.close();
+      window.removeEventListener('focus', sync);
+      document.removeEventListener('visibilitychange', sync);
+    };
+  }, []);
+
+  async function submit(action, body) {
+    if (writing.current) return;
+    writing.current = true;
+    request.current++;
     setBusy(true);
     setError('');
-    setInvalid(false);
-    setAuthenticated(false);
     try {
       const csrf = await fetch('/api/csrf');
       if (!csrf.ok) throw new Error();
       const { token } = await csrf.json();
-      const response = await fetch('/api/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': token },
-        body: JSON.stringify({ email: email.trim(), password }),
+      const result = await fetch('/api/' + action, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': token },
+        body: JSON.stringify(body),
       });
-      const result = await response.json();
-      if (response.ok && result.authenticated === true) {
-        form.reset();
-        setAuthenticated(true);
-      } else {
-        setError(result.error || fallbackError);
-        setInvalid(response.status === 400 || response.status === 401);
+      if (!result.ok && action === 'login') {
+        setError((await result.json()).error || connectionError);
+        return;
       }
+      setChoosing(false);
+      channel.current?.postMessage('refresh');
+      await refresh(true);
+      if (!result.ok && result.status !== 401) setError((await result.json()).error || connectionError);
     } catch {
-      setError(fallbackError);
+      setError(connectionError);
     } finally {
+      writing.current = false;
       setBusy(false);
     }
   }
 
-  return (
-    <main>
-      <section className="panel" aria-labelledby="title">
-        <p className="brand">P35</p>
-        <h1 id="title">Autentificare</h1>
-        <form onSubmit={submit} aria-busy={busy}>
-          <div className="field">
-            <label htmlFor="email">Adresă de e-mail</label>
-            <input id="email" name="email" type="email" autoComplete="username"
-              maxLength={254} required disabled={busy}
-              aria-invalid={invalid} aria-describedby={invalid ? 'error' : undefined} />
-          </div>
-          <div className="field">
-            <label htmlFor="password">Parolă</label>
-            <input id="password" name="password" type="password" autoComplete="current-password"
-              maxLength={1024} required disabled={busy}
-              aria-invalid={invalid} aria-describedby={invalid ? 'error' : undefined} />
-          </div>
-          {error && <p id="error" className="feedback" role="alert">{error}</p>}
-          {authenticated && <p className="feedback" role="status">Te-ai autentificat.</p>}
-          <button type="submit" disabled={busy}>
-            {busy ? 'Se verifică datele…' : 'Intră în cont'}
-          </button>
-        </form>
-      </section>
+  const selecting = session && (choosing || !session.activeRole);
+  const screen = session === undefined ? 'Încărcare' : !session ? 'Conectare'
+    : selecting ? 'Roluri' : roles[session.activeRole].label;
+  useEffect(() => {
+    document.title = screen + ' · AMA Pilates';
+    document.querySelector('#title')?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }, [screen]);
+  return <>
+    <a className="skip-link" href="#main">Sari la conținut</a>
+    <main id="main" className={selecting ? 'screen screen--roles' : 'screen screen--login'}>
+      <ThemeToggle />
+      <div className="screen-inner">
+        <header className="brand" aria-label="ama Pilates">
+          <span className="brand-ama" aria-hidden="true">ama</span>
+          <span className="brand-pilates">PILATES</span>
+        </header>
+        {session === undefined ? <section className="panel">
+          {error ? <>
+            <p className="feedback feedback--error" role="alert">{error}</p>
+            <button className="secondary-button" onClick={() => { setError(''); refresh(); }}>Reîncearcă</button>
+          </> : <p className="screen-intro" role="status">Se verifică sesiunea…</p>}
+        </section> : session
+          ? <RolePanel {...{ session, submit, busy, error, choosing, setChoosing }} />
+          : <Login {...{ submit, busy, error }} />}
+      </div>
     </main>
-  );
+  </>;
 }
 
-createRoot(document.querySelector('#root')).render(<Login />);
+createRoot(document.querySelector('#root')).render(<App />);

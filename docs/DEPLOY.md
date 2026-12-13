@@ -88,6 +88,45 @@ fiecăruia dintre cele două conturi de test. A verificat și versiunea integral
 `256bb742fb43069ccc101516985f909b4135737b`. După deploy, verificarea publică
 read-only a confirmat din nou HTTP 200 pentru `/health` și `/login`.
 
+## Etapa 1 · PR #13 · 13 decembrie 2026
+
+[PR #13](https://github.com/AndreeaZiduu/proiect2-web2/pull/13) a fost integrat
+fără bypass după verificarea bazei `7c956195`, a reviziei
+`e0236a5d89aa5224fb9df5374fba6f5075ed06e0` și a [CI pe PR](https://github.com/AndreeaZiduu/proiect2-web2/actions/runs/49133883803).
+Arborele merge commitului `fa9e93a457c23c2feae43434cbccf09462dea036`
+este identic cu revizia verificată.
+
+- Titulara a confirmat integritatea backupului manual
+  `/var/backups/p35-live-20261213T163921Z.dump` (12.514 bytes, mod `600`)
+  și restaurarea în `p35_restore_check_20261213`. Ambele baze aveau
+  2 conturi, 20 de sesiuni și 2 migrări înainte de integrare.
+- După testele locale, Docker și CI, titulara a acceptat riscul unei
+  indisponibilități temporare și a renunțat la proba separată pe Lightsail.
+  Deploy-ul automat a rămas activ. Recuperarea se face prin roll-forward.
+- [Rularea pe main](https://github.com/AndreeaZiduu/proiect2-web2/actions/runs/49135939110)
+  a trecut testele, publicarea și deploy-ul. În producție, Prisma a aplicat
+  `20261213000000_multi_role_auth` la 16:46 UTC. Smoke testul a confirmat
+  versiunea integrală și 5/5 PASS pentru health, login, acces anonim refuzat
+  la /api/me și autentificarea fiecărui cont tehnic.
+- În timpul livrării, /api/me/roles a răspuns 404. După activare, o probă
+  HTTPS independentă a confirmat 200 pentru /health și /login, respectiv
+  401 fără sesiune pentru /api/me și /api/me/roles.
+- Titulara a verificat pe Lightsail că ambele conturi din producție (2/2)
+  folosesc Argon2id. După conversie, repetarea smoke testului a dat 5/5 PASS.
+  Toate cele trei containere au raportat `OOM=false` și `Restarts=0`.
+
+### Resurse raportate pe Lightsail pentru PR #13
+
+| Indicator | Înainte de deploy | După deploy |
+|---|---:|---:|
+| RAM disponibilă din 1.905 MiB | 1.208 MiB | 1.150 MiB |
+| Web | 95,38 MiB | 148,9 MiB |
+| PostgreSQL | 47,4 MiB | 56,7 MiB |
+| Caddy | 12,38 MiB | 13,13 MiB |
+
+Valorile sunt măsurători punctuale. Consumul maxim în timpul autentificărilor
+simultane pe Lightsail nu a fost măsurat.
+
 ## 1. Pregătirea Lightsail
 
 Deschide **Connect → Connect using SSH** în consola Lightsail. În
@@ -156,11 +195,10 @@ starea serviciilor înainte de a încerca din nou.
 
 ### Etapa 1 · Backup și recuperare prin roll-forward
 
-1. Păstrează deploy-ul automat activ pentru proba pre-merge de mai jos.
-   Workflow-ul publică în GHCR și livrează doar la push pe main. Nu integra
-   PR-ul înainte de validarea pe Lightsail, backupul verificat și aprobarea
-   explicită a integrării și livrării. Cu `P35_DEPLOY_ENABLED=true`, merge-ul
-   poate declanșa direct migrarea și activarea.
+1. Pentru PR #13 titulara a aprobat verificarea direct după deploy.
+   Secțiunile 4 și 5 păstrează proba opțională pentru alte livrări.
+   Cu `P35_DEPLOY_ENABLED=true`, integrarea pe main poate declanșa direct
+   migrarea și activarea. Obține aprobarea înainte de integrare.
 2. Înainte de migrare, creează un backup manual actual conform D-011. Verifică
    integritatea și restaurarea în PostgreSQL izolat. Păstrează copia protejată
    și oprește livrarea dacă verificarea eșuează.
@@ -213,7 +251,7 @@ selecției de rol se aplică următoarea procedură separată.
    verifică anularea rolului activ și închide sesiunile. Nu instala scripturi,
    rute sau permisiuni permanente. Comanda de test rămâne exclusiv în app_test.
 
-## 4. Verificări înainte de activare
+## 4. Probă opțională înainte de activare
 
 - Verifică separat configurația de producție după lista din Laboratorul 2.
 - Confirmă în topologia Caddy că doi clienți au cote separate la login.

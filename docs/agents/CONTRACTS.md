@@ -27,8 +27,7 @@ C-001 și D-005 rămân doar pentru istoricul prototipului local.
 ## C-002 · Roluri atribuite și rol activ
 - **Status:** approved
 - **Interface:** GET /api/me/roles întoarce roles și activeRole (rol atribuit sau null). POST /api/me/active-role selectează un rol atribuit. POST /api/logout invalidează sesiunea. [API HTTP](../../API.md) descrie cererile, cookie-urile și răspunsurile.
-- **Evidence:** D-006 și D-008, [server](../../server/app.js), [autorizare](../../server/authorization.js), [teste](../../test/app.test.js). Integrarea React urmează separat.
-- **Confirmed:** 2026-12-13
+- **Evidence:** D-006 și D-008, [server](../../server/app.js), [autorizare](../../server/authorization.js), [teste](../../test/app.test.js). [Consumator React](../../src/main.jsx).
 
 ## C-003 · Autentificare și verificarea disponibilității
 - **Status:** approved

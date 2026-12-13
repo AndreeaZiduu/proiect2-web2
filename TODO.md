@@ -13,7 +13,8 @@ Ordinea aprobată urmează Laboratorul 2, pp. 13 și 20. [Matricea](docs/REQUIRE
 - [x] Model, intervale normalizate, expirare și teste locale pentru limite și concurență.
 - [ ] Confirmă Q-013 și Q-016, integrează regulile în API și UI. Continuă cu pro-rata, pachete, prezențe și plata instructorilor pe baza regulilor confirmate.
 - [x] Machete aprobate pentru login și selectarea rolului. API C-002, deconectare și Q-015 implementate local.
-- [ ] Integrează în React DS-p35-login și DS-p35-role-selection. Planifică separat dashboardul membrului.
+- [x] Integrare locală React pentru DS-p35-login, DS-p35-role-selection și DS-p35-active-role, cu C-002 și C-003.
+- [ ] Planifică separat dashboardul membrului.
 - [ ] Completează accesul D-007 și matricea rol × rută pe operațiile de studio confirmate în Q-014.
 - [ ] Clase recurente, rezervări concurente, promovare automată cu termen, QR, prezențe și penalizări.
 - [ ] Încasări manuale, PDF, restanțe, remindere și rapoarte. Verifică o lună reală cu managerul.

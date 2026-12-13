@@ -9,6 +9,7 @@
 - PATTERN-001 · Test HTTP pe PostgreSQL migrat · candidate
 - PATTERN-003 · Verificarea scrierilor concurente pe PostgreSQL · candidate
 - PATTERN-004 · Testarea rolului activ între taburi și sesiuni · candidate
+- PATTERN-005 · Verificarea vizuală a ecranelor autentificate · candidate
 
 ---
 
@@ -26,3 +27,8 @@
 - **Status:** candidate
 - **How:** Folosește clienți HTTP cu același cookie pentru taburi și autentificări distincte pentru sesiuni independente. Verifică schimbarea rolului, retragerea și reatribuirea fără restaurarea selecției vechi.
 - **Example:** [test/app.test.js](../../test/app.test.js)
+
+## PATTERN-005 · Verificarea vizuală a ecranelor autentificate
+- **Status:** candidate
+- **How:** Rulează buildul React cu Express și PostgreSQL în app_test. Creează conturi sintetice cu rolurile necesare, folosește autentificarea reală și capturează stările fără datele de conectare. Elimină conturile în blocul finally.
+- **Example:** [scripts/check-auth-ui.js](../../scripts/check-auth-ui.js)

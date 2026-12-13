@@ -160,6 +160,25 @@ describe('login and protected API', () => {
     await expect(Promise.all([6, 7, 8, 9].map(attempt))).resolves.toEqual([500, 500, 500, 500]);
   });
 
+  it('allows consecutive successful logins beyond the IP quota', async () => {
+    const state = await csrf();
+    for (let attempt = 1; attempt <= 12; attempt++) {
+      const result = await login(state);
+      expect(result.status, `login ${attempt}`).toBe(200);
+    }
+  }, 15000);
+
+  it('keeps earlier failures counted across a successful login', async () => {
+    const state = await csrf();
+    const wrong = { email, password: randomBytes(24).toString('hex') };
+    for (let attempt = 0; attempt < 9; attempt++) {
+      await login(state, wrong).expect(401);
+    }
+    await login(state).expect(200);
+    await login(state, wrong).expect(401);
+    await login(state, wrong).expect(429);
+  }, 15000);
+
   it('rate limits repeated login attempts', async () => {
     const state = await csrf();
     for (let attempt = 0; attempt < 10; attempt += 1) {

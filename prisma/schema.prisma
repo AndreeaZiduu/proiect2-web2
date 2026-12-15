@@ -48,7 +48,40 @@ enum PlanType {
   OFF_PEAK
 }
 
+enum ServiceType {
+  INDIVIDUAL
+  GROUP
+}
+
+enum ValidityUnit {
+  DAY
+  WEEK
+  MONTH
+}
+
+enum PlanSource {
+  NOR
+  ACADEMIC
+}
+
+model Service {
+  id              String             @id @default(uuid()) @db.Uuid
+  catalogKey      String?            @unique
+  name            String
+  type            ServiceType
+  durationMinutes Int
+  plans           SubscriptionPlan[]
+  subscriptions   Subscription[]
+}
+
 model SubscriptionPlan {
+  catalogKey    String?        @unique
+  source        PlanSource?
+  serviceId     String?        @db.Uuid
+  service       Service?       @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  currency      String?        @db.VarChar(3)
+  validityValue Int?
+  validityUnit  ValidityUnit?
   id            String         @id @default(uuid()) @db.Uuid
   name          String
   type          PlanType
@@ -58,14 +91,23 @@ model SubscriptionPlan {
 }
 
 model Subscription {
-  id                 String               @id @default(uuid()) @db.Uuid
-  accountId          String               @db.Uuid
-  planId             String               @db.Uuid
-  startDate          DateTime             @db.Date
-  originalExpiryDate DateTime             @db.Date
-  account            Account              @relation(fields: [accountId], references: [id], onDelete: Restrict)
-  plan               SubscriptionPlan     @relation(fields: [planId], references: [id], onDelete: Restrict)
-  freezes            SubscriptionFreeze[]
+  id                  String               @id @default(uuid()) @db.Uuid
+  accountId           String               @db.Uuid
+  planId              String               @db.Uuid
+  startDate           DateTime             @db.Date
+  originalExpiryDate  DateTime             @db.Date
+  // Null for historical purchases whose terms cannot be reconstructed.
+  purchasePrice       Decimal?             @db.Decimal
+  currency            String?              @db.VarChar(3)
+  initialSessionLimit Int?
+  planType            PlanType?
+  serviceId           String?              @db.Uuid
+  service             Service?             @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  serviceType         ServiceType?
+  durationMinutes     Int?
+  account             Account              @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  plan                SubscriptionPlan     @relation(fields: [planId], references: [id], onDelete: Restrict)
+  freezes             SubscriptionFreeze[]
 
   @@index([accountId])
 }

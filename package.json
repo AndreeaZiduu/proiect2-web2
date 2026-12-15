@@ -11,6 +11,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "db:migrate": "prisma migrate deploy",
+    "db:seed-catalog": "node scripts/seed-catalog.js",
     "db:create-manager": "node scripts/create-account.js --first-manager",
     "db:assign-test-role": "node scripts/assign-test-role.js",
     "db:create-account": "node scripts/create-account.js"

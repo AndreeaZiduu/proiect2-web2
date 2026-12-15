@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { calculateOriginalExpiry, getSubscriptionState, studioDate } from '../server/subscriptions.js';
 import { calculateEffectiveExpiry, checkRetroactiveFreeze, validateFreeze } from '../server/subscriptions.js';
 
 // Synthetic policy. Dates are normalized boundaries, not raw form inputs.
@@ -83,4 +84,37 @@ it('rejects invalid limits instead of bypassing validation', () => {
 
 it('does not count overlapping history twice', () => {
   expect(() => calculateEffectiveExpiry('2026-03-30', [first, first])).toThrow('OVERLAP');
+});
+
+it.each([
+  ['2027-01-10', 1, 'MONTH', '2027-02-10'],
+  ['2027-01-10', 6, 'WEEK', '2027-02-21'],
+  ['2027-01-10', 2, 'MONTH', '2027-03-10'],
+  ['2027-01-31', 1, 'MONTH', '2027-02-28'],
+  ['2028-01-31', 1, 'MONTH', '2028-02-29'],
+  ['2027-01-31', 2, 'MONTH', '2027-03-31'],
+  ['2026-12-31', 1, 'DAY', '2027-01-01'],
+  ['2026-12-31', 2, 'MONTH', '2027-02-28'],
+])('expires %s + %i %s at the exclusive boundary', (start, value, unit, expected) => {
+  expect(calculateOriginalExpiry(start, value, unit)).toBe(expected);
+});
+
+it.each([[null, null], [0, 'DAY'], [-1, 'WEEK'], [1.5, 'MONTH'], [1, 'YEAR'], [99999999, 'MONTH']])(
+  'rejects invalid validity %s %s', (value, unit) => {
+    expect(() => calculateOriginalExpiry('2027-01-01', value, unit)).toThrow('INVALID_VALIDITY');
+  });
+
+it('uses the Bucharest civil date in summer and winter', () => {
+  expect(studioDate(new Date('2027-01-01T22:00:00Z'))).toBe('2027-01-02');
+  expect(studioDate(new Date('2027-07-01T21:00:00Z'))).toBe('2027-07-02');
+});
+
+it.each([
+  ['2027-01-09', 'NOT_STARTED'], ['2027-01-10', 'ACTIVE'], ['2027-01-20', 'FROZEN'],
+  ['2027-01-22', 'ACTIVE'], ['2027-02-11', 'ACTIVE'], ['2027-02-12', 'EXPIRED'],
+])('reports calendar state at %s', (date, expected) => {
+  expect(getSubscriptionState({
+    startDate: '2027-01-10', originalExpiryDate: '2027-02-10',
+    freezes: [interval('2027-01-20', '2027-01-22')],
+  }, date)).toBe(expected);
 });

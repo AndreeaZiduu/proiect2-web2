@@ -27,6 +27,9 @@
 - D-019 · Administrarea orarului variabil și a capacității
 - D-020 · Lista de așteptare și confirmarea locurilor
 - D-021 · Remunerația instructorilor și anulările târzii
+- D-022 · Servicii și planuri comerciale
+- D-023 · Activarea și valabilitatea calendaristică
+- D-024 · Păstrarea condițiilor de achiziție
 
 ---
 
@@ -168,4 +171,25 @@
 - **Rule:** Pentru plata orară înmulțim orele eligibile cu tariful orar. Evidențiem separat angajarea cu normă întreagă. Păstrăm prezențele efective, raportul lunar și cerința de calcul pentru anulări târzii. Q-014 și Q-017 urmăresc tarifele, eligibilitatea și rolul prezențelor.
 - **Why:** Studioul a plătit unele clase anulate. Exemplul numeric descrie metoda, fără să confirme un tarif real.
 - **Evidence:** INTERVIEW.md, răspunsurile [1](../../INTERVIEW.md#1-abonamente-neprezentări-și-plata-instructorilor--10-decembrie-2026), [4e](../../INTERVIEW.md#4e-plata-instructorului-când-se-anulează-o-clasă), [5d](../../INTERVIEW.md#5d-exemplu-de-calcul-al-plății-lunare). Vezi [datele și sursele](../../PLANS.md).
+- **Confirmed:** 2026-12-15
+
+## D-022 · Servicii și planuri comerciale
+- **Status:** approved
+- **Rule:** Service descrie activitatea și durata ședinței. SubscriptionPlan asociază oferta comercială unui serviciu. Păstrăm UNLIMITED, PACKAGE și OFF_PEAK. Ședința separată este un PACKAGE cu un credit. Separăm produsele NOR de cele academice. Produsele incomplete nu se activează.
+- **Why:** Cele două servicii au prețuri distincte, iar Catalogul P35 cere și produse care lipsesc din oferta studioului.
+- **Evidence:** Aprobarea etapei 1A, D-015, D-016, [oferta reală](../../PLANS.md#22-lista-de-prețuri), [catalog](../../scripts/seed-catalog.js).
+- **Confirmed:** 2026-12-15
+
+## D-023 · Activarea și valabilitatea calendaristică
+- **Status:** approved
+- **Rule:** Valabilitatea începe la activarea explicită, în data civilă din Europe/Bucharest. Începutul este inclusiv, sfârșitul exclusiv. Adunăm zile, săptămâni sau luni. Pentru luni limităm o singură dată ziua la ultima zi existentă a lunii rezultate. Aplicăm ambelor servicii o lună pentru 4 ședințe, 6 săptămâni pentru 8 și 2 luni pentru 12. Valabilitatea unei ședințe separate rămâne în Q-013.
+- **Why:** La activarea pe 31 ianuarie 2027 pentru o lună, 28 februarie este prima zi fără acces. Aplicarea acelorași durate ambelor servicii este o alegere de produs a titularei.
+- **Evidence:** Aprobarea etapei 1A, [interviu, răspunsul 2](../../INTERVIEW.md#2-valabilitatea-și-suspendarea-abonamentelor--11-decembrie-2026), [teste calendaristice](../../test/subscriptions.test.js).
+- **Confirmed:** 2026-12-15
+
+## D-024 · Păstrarea condițiilor de achiziție
+- **Status:** approved
+- **Rule:** La activare păstrăm prețul Decimal, moneda, creditele inițiale, tipul planului, serviciul, tipul și durata ședinței, data activării și expirarea inițială. Modificările catalogului nu recalculează aceste condiții. Drepturile de acces se citesc din achiziție. Pentru achizițiile istorice păstrăm necunoscute condițiile nedocumentate.
+- **Why:** Schimbarea ofertei nu trebuie să afecteze valabilitatea, accesul sau baza financiară pentru calculul pro-rata al unui produs deja cumpărat.
+- **Evidence:** Aprobarea etapei 1A, [motorul de activare](../../server/subscriptions.js), [testele de integrare](../../test/catalog.integration.test.js).
 - **Confirmed:** 2026-12-15

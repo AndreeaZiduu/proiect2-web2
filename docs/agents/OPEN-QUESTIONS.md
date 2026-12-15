@@ -106,8 +106,8 @@
 
 ## Q-013 · Care sunt regulile reale pentru abonamente și pachete?
 - **Status:** investigating
-- **Partial answer:** [Oferta în RON](../../PLANS.md#22-lista-de-prețuri) și valabilitățile sunt documentate (2, 5a). NOR nu practică upgrade în cursul perioadei, off-peak sau produse simultane (4a–4b, D-015, D-016). Vezi [interviul](../../INTERVIEW.md).
-- **Blocks:** Valabilitatea începe la cumpărare, activare sau prima ședință? Este identică pentru ambele servicii? Cum tratăm lunile de lungimi diferite? Ce prețuri, intervale off-peak, ordine de consum, formulă pro-rata și rotunjire folosim pentru scenariile academice? Ce pachete permit înghețări și ce excepții medicale se aprobă?
+- **Partial answer:** [Oferta în RON](../../PLANS.md#22-lista-de-prețuri) și valabilitățile sunt documentate (2, 5a). D-022–D-024 stabilesc pentru aplicație activarea explicită, duratele comune ambelor servicii și păstrarea condițiilor de achiziție. Confirmarea practicii studioului privind activarea și duratele comune rămâne deschisă. NOR nu practică upgrade în cursul perioadei, off-peak sau produse simultane (4a–4b, D-015, D-016). Vezi [interviul](../../INTERVIEW.md).
+- **Blocks:** Ce valabilitate are o ședință cumpărată separat? Ce prețuri, intervale off-peak, ordine de consum, formulă pro-rata și rotunjire folosim pentru scenariile academice? Ce pachete permit înghețări și ce excepții medicale se aprobă?
 - **Who answers:** Titulara proiectului
 
 
@@ -126,8 +126,8 @@
 
 ## Q-016 · Cum normalizăm datele și aplicăm limitele înghețărilor?
 - **Status:** investigating
-- **Partial answer:** Preferința managerului este o lună cumulată anual pe membru, fracționabilă între abonamente (4c, 5b, D-018). Vezi [interviul](../../INTERVIEW.md).
-- **Blocks:** Care sunt N zile pe an și M zile pe suspendare? An calendaristic sau 12 luni mobile? Cum împărțim perioadele peste ani? Ce fus, zi de referință și capete de interval folosim? Cum tratăm intervalele adiacente, ultima zi și depășirea expirării? Cum protejăm limita comună la cereri concurente pe abonamente diferite (D-013)?
+- **Partial answer:** D-023 stabilește Europe/Bucharest și intervalele cu început inclusiv și sfârșit exclusiv. Preferința managerului este o lună cumulată anual pe membru, fracționabilă între abonamente (4c, 5b, D-018). Vezi [interviul](../../INTERVIEW.md).
+- **Blocks:** Care sunt N zile pe an și M zile pe suspendare? An calendaristic sau 12 luni mobile? Cum împărțim perioadele peste ani? Cum transformăm ultima zi introdusă pentru suspendare în sfârșitul exclusiv? Cum tratăm intervalele adiacente, ultima zi și depășirea expirării? Cum protejăm limita comună la cereri concurente pe abonamente diferite (D-013)?
 - **Who answers:** Titulara proiectului
 
 ## Q-017 · Cum demonstrăm plata în funcție de prezenți dacă NOR plătește pe oră?

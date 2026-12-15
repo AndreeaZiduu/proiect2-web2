@@ -34,9 +34,17 @@ authentication and a PostgreSQL-backed health check.
    runs a database query on each request.
 5. Argon2id replaces legacy scrypt on successful login (D-014). AccountRole stores distinct grants. The active role belongs to the session, shared across tabs. Each authenticated request resolves current grants from PostgreSQL. Revocation clears affected selections and disabling deletes all sessions through database triggers. Business routes still need their own permission checks (Q-014).
 
+## Catalog și activare · D-022–D-024
+
+După migrare, comanda `npm run db:seed-catalog` încarcă în baza indicată de DATABASE_URL cele două servicii și cele opt opțiuni NOR din [PLANS.md](../../PLANS.md). Este o operație explicită, într-o singură tranzacție. Cheile stabile previn duplicatele. La repetare se inserează doar pozițiile lipsă. Prețurile modificate rămân intacte. Produsele academice sunt distincte și nu primesc tarife implicite.
+
+Motorul intern primește un instant de activare de la server și o tranzacție Prisma. Verifică titularul activ cu rol MEMBER, apoi salvează condițiile achiziției și expirarea inițială. Duratele comune ambelor servicii sunt o decizie de produs. Valabilitatea necunoscută pentru ședința separată și lipsa ferestrelor off-peak împiedică activarea acestor produse. Datele istorice fără condiții cunoscute rămân citibile cu câmpuri nule.
+
+Listarea pe membru determină starea calendaristică la data cerută (NOT_STARTED, ACTIVE, FROZEN sau EXPIRED). ACTIVE nu garantează soldul sau eligibilitatea pentru o clasă. Aceste verificări și autorizarea HTTP urmează separat.
+
 ## Abonamente · D-012 și D-013
 
-Modulul intern [subscriptions.js](../../server/subscriptions.js) primește zile calendaristice normalizate și plafoane explicite. O zi este reprezentată prin YYYY-MM-DD. Limita exclusivă este prima zi din afara intervalului deja normalizat. Aceasta este o reprezentare internă. Conversia datelor introduse de studio, limitele și regulile de calendar rămân în Q-013 și Q-016. Calculul adună duratele validate la expirarea inițială. Nu reconstruiește încă soldul la o dată istorică.
+Modulul intern [subscriptions.js](../../server/subscriptions.js) primește zile calendaristice normalizate și plafoane explicite. O zi este reprezentată prin YYYY-MM-DD. Limita exclusivă este prima zi din afara intervalului deja normalizat. D-023 fixează data activării în Europe/Bucharest. Limitele și conversia datelor de suspendare introduse în formular rămân în Q-013 și Q-016. Calculul adună duratele validate la expirarea inițială. Nu reconstruiește încă soldul la o dată istorică.
 
 În PostgreSQL folosim DATE pentru zile, TIMESTAMPTZ pentru momentul înregistrării și DECIMAL pentru preț. Cheile externe păstrează legătura cu autorul și abonamentul. Tranzacția READ COMMITTED blochează rândul Subscription prin SELECT FOR UPDATE. Citirea istoricului într-o instrucțiune ulterioară vede scrierile confirmate între timp. Fiecare cale viitoare de scriere trebuie să respecte același protocol. Constrângerile SQL verifică ordinea datelor, dar nu pot preveni singure suprapunerile între rânduri.
 

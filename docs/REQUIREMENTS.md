@@ -68,7 +68,7 @@ TODO indică lipsa implementării sau a dovezii. PARTIAL indică acoperire incom
 | P35-F05 | Prețuri și reguli de înghețare și upgrade per plan | TODO | — | — | Compară oferta cu PLANS.md. |
 | P35-F06 | Abonamente active și istoric pentru membru | PARTIAL | prisma/schema.prisma:33 | keeps a separate expiring package alongside a monthly plan | Consultă un cont cu perioade succesive. |
 | P35-F07 | Card digital QR și check-in prin scanare la intrare | TODO | — | — | Scanează de pe telefon prin fluxul ales, recepție sau membru. |
-| P35-F08 | Clase recurente cu instructor, sală și capacitate | TODO | — | — | Deschide calendarul și o apariție concretă. |
+| P35-F08 | Clase recurente cu instructor, sală și capacitate | TODO | — | — | Verifică adăugarea unei clase, editarea unei instanțe și a seriei, schimbarea instructorului, blocajele și capacitatea configurabilă ([D-019](agents/DECISIONS.md)). |
 | P35-F09 | Rezervări și anulări conform politicii | TODO | — | — | Verifică limita de timp și două cereri pentru ultimul loc. |
 | P35-F10 | Lista de așteptare și promovarea automată | TODO | — | — | Eliberează un loc într-o clasă plină. |
 | P35-F11 | Termen de confirmare a promovării | TODO | — | — | Confirmă în termen și verifică expirarea. |
@@ -120,9 +120,9 @@ TODO indică lipsa implementării sau a dovezii. PARTIAL indică acoperire incom
 
 | ID | Cerință | Status | Cod (fișier:linie) | Test (nume) | Dovadă live sau pas de verificare |
 |---|---|---|---|---|---|
-| P35-I01 | Interviu cu managerul și cu un instructor, inclusiv dificultățile sistemului actual | TODO | — | — | INTERVIEW.md cu acord, roluri, date, canal, răspunsuri reale și decizii legate de sursă. |
-| P35-I02 | Orar și planuri reale ale studioului | TODO | — | — | Documentează proveniența și parametrii în PLANS.md. |
-| P35-I03 | Reguli reale pentru înghețări, absențe, ordinea consumului și plata instructorilor | TODO | — | — | Leagă fiecare variabilă de un răspuns și un caz de calcul. |
+| P35-I01 | Interviu cu managerul și cu un instructor, inclusiv dificultățile sistemului actual | PARTIAL | — | — | [Interviu deschis](../INTERVIEW.md), acord, date și dificultăți. B. M. confirmă ambele roluri în răspunsul 3. |
+| P35-I02 | Orar și planuri reale ale studioului | PARTIAL | — | — | [Oferta și disponibilitatea](../PLANS.md) din 4–17 ianuarie 2027. Orarul complet și capacitatea rămân în Q-011. |
+| P35-I03 | Reguli reale pentru înghețări, absențe, ordinea consumului și plata instructorilor | PARTIAL | — | — | [Cazuri de calcul](../PLANS.md) și [răspunsurile 1, 2, 4 și 5](../INTERVIEW.md). Ordinea consumului, limitele și plata rămân parțial neclarificate (Q-013, Q-014, Q-016, Q-017). |
 
 ### Definition of Done · catalog p. 101
 

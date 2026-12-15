@@ -20,6 +20,13 @@
 - D-012 · Expirarea abonamentului după înghețări
 - D-013 · Serializarea înghețărilor pe abonament
 - D-014 · Argon2id și migrarea progresivă a parolelor
+- D-015 · Oferta și valabilitatea pachetelor
+- D-016 · Oferta reală și scenariile academice
+- D-017 · Rezervări, anulări și neprezentări
+- D-018 · Înghețări cumulate pe membru
+- D-019 · Administrarea orarului variabil și a capacității
+- D-020 · Lista de așteptare și confirmarea locurilor
+- D-021 · Remunerația instructorilor și anulările târzii
 
 ---
 
@@ -113,3 +120,52 @@
 - **Why:** Catalogul, p. 4, cere bcrypt sau Argon2. Conturile existente trebuie să își păstreze accesul.
 - **Evidence:** Aprobare explicită pentru etapa 1, Q-015, [implementare](../../server/credentials.js) și [teste](../../test/app.test.js).
 - **Confirmed:** 2026-12-13
+
+## D-015 · Oferta și valabilitatea pachetelor
+- **Status:** approved
+- **Rule:** Folosim prețurile în RON din [oferta NOR](../../PLANS.md#22-lista-de-prețuri) pentru Reformer 1:1 și grup, la ședință sau în pachete de 4, 8 și 12. Valabilitățile comunicate sunt o lună, șase săptămâni și respectiv două luni. Convențiile rămân în Q-013 și Q-016.
+- **Why:** Lista primită de la manageră clarifică oferta descrisă inițial.
+- **Evidence:** INTERVIEW.md, răspunsurile [1](../../INTERVIEW.md#1-abonamente-neprezentări-și-plata-instructorilor--10-decembrie-2026), [2](../../INTERVIEW.md#2-valabilitatea-și-suspendarea-abonamentelor--11-decembrie-2026), [4a](../../INTERVIEW.md#4a-oferta-și-calendarul-claselor), [5a](../../INTERVIEW.md#5a-prețurile-pachetelor). Vezi [datele și sursele](../../PLANS.md).
+- **Confirmed:** 2026-12-15
+
+## D-016 · Oferta reală și scenariile academice
+- **Status:** approved
+- **Rule:** Separăm oferta NOR de abonamentul lunar nelimitat, pachetul de 10 ședințe, accesul off-peak, produsele simultane, ordinea de consum și schimbarea planului în ambele sensuri cu pro-rata. Păstrăm aceste cerințe P35 și indicăm separat proveniența parametrilor (Q-013).
+- **Why:** Studioul reînnoiește pachetele după consum. Catalogul pp. 100–101 cere și scenarii suplimentare, conform priorităților D-011.
+- **Evidence:** INTERVIEW.md, răspunsurile [4a](../../INTERVIEW.md#4a-oferta-și-calendarul-claselor), [4b](../../INTERVIEW.md#4b-două-abonamente-active-și-trecerea-la-un-pachet-mai-scump). Vezi [datele și sursele](../../PLANS.md).
+- **Confirmed:** 2026-12-15
+
+## D-017 · Rezervări, anulări și neprezentări
+- **Status:** approved
+- **Rule:** Rezervarea dintr-un pachet NOR consumă un credit. Neprezentarea păstrează debitarea unică. Termenul comunicat pentru anulare fără pierdere este de 24 de ore. Penalizarea rămâne configurabilă (P35-F14). Q-012 urmărește cazurile-limită.
+- **Why:** Studioul folosește credite digitale pentru a gestiona neprezentările.
+- **Evidence:** INTERVIEW.md, răspunsurile [1](../../INTERVIEW.md#1-abonamente-neprezentări-și-plata-instructorilor--10-decembrie-2026), [4d](../../INTERVIEW.md#4d-anularea-fără-pierderea-creditului). Vezi [datele și sursele](../../PLANS.md).
+- **Confirmed:** 2026-12-15
+
+## D-018 · Înghețări cumulate pe membru
+- **Status:** approved
+- **Rule:** Pentru politica propusă de manageră cumulăm înghețările anual pe membru, inclusiv fracționat pe abonamente diferite. O lună este reperul propus. Q-013 și Q-016 păstrează deschise N, M, fereastra anuală și excepțiile medicale. Păstrăm D-012, D-013, interdicția suprapunerilor și retroactivitatea exclusiv pentru manager cu motiv.
+- **Why:** Preferința exprimată acoperă mai multe pachete. Aplicarea concurentă între abonamente necesită evaluare separată.
+- **Evidence:** INTERVIEW.md, răspunsurile [2](../../INTERVIEW.md#2-valabilitatea-și-suspendarea-abonamentelor--11-decembrie-2026), [4c](../../INTERVIEW.md#4c-durata-unei-înghețări-și-excepțiile-medicale), [5b](../../INTERVIEW.md#5b-limita-anuală-și-durata-minimă-a-unei-suspendări). Vezi [datele și sursele](../../PLANS.md).
+- **Confirmed:** 2026-12-15
+
+## D-019 · Administrarea orarului variabil și a capacității
+- **Status:** approved
+- **Rule:** Managerul trebuie să poată administra ușor și oricând orarul, adăuga clase, modifica o singură instanță sau o serie recurentă, schimba instructorul, bloca intervale indisponibile și configura capacitatea. Păstrăm regulile recurente, excepțiile și instanțele concrete. În [PLANS.md](../../PLANS.md) consemnăm disponibilitățile Fresha cu data și sursa. Capacitatea reală rămâne în Q-011.
+- **Why:** Programul depinde de instructori. Lista indică 4 persoane, iar vocalul 6 menționează 5. Titulara a aprobat aceste operațiuni ca cerințe de produs.
+- **Evidence:** INTERVIEW.md, răspunsurile [4a](../../INTERVIEW.md#4a-oferta-și-calendarul-claselor), [4e](../../INTERVIEW.md#4e-plata-instructorului-când-se-anulează-o-clasă), [5a](../../INTERVIEW.md#5a-prețurile-pachetelor). Vezi [datele și sursele](../../PLANS.md).
+- **Confirmed:** 2026-12-15
+
+## D-020 · Lista de așteptare și confirmarea locurilor
+- **Status:** approved
+- **Rule:** Documentăm acceptarea sau refuzul manual la NOR. P35 cere promovare automată printr-un job cu termen de confirmare persistat. Ordinea, durata și expirarea rămân în Q-012.
+- **Why:** Captura confirmă înscrierea după preferințe. Interviul nu confirmă ordinea cronologică sau termenul (Catalog p. 100).
+- **Evidence:** INTERVIEW.md, răspunsul [5c](../../INTERVIEW.md#5c-ordinea-și-confirmarea-pe-lista-de-așteptare). Vezi [datele și sursele](../../PLANS.md).
+- **Confirmed:** 2026-12-15
+
+## D-021 · Remunerația instructorilor și anulările târzii
+- **Status:** approved
+- **Rule:** Pentru plata orară înmulțim orele eligibile cu tariful orar. Evidențiem separat angajarea cu normă întreagă. Păstrăm prezențele efective, raportul lunar și cerința de calcul pentru anulări târzii. Q-014 și Q-017 urmăresc tarifele, eligibilitatea și rolul prezențelor.
+- **Why:** Studioul a plătit unele clase anulate. Exemplul numeric descrie metoda, fără să confirme un tarif real.
+- **Evidence:** INTERVIEW.md, răspunsurile [1](../../INTERVIEW.md#1-abonamente-neprezentări-și-plata-instructorilor--10-decembrie-2026), [4e](../../INTERVIEW.md#4e-plata-instructorului-când-se-anulează-o-clasă), [5d](../../INTERVIEW.md#5d-exemplu-de-calcul-al-plății-lunare). Vezi [datele și sursele](../../PLANS.md).
+- **Confirmed:** 2026-12-15

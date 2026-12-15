@@ -19,20 +19,22 @@
 - Q-008 · Există o ierarhie sau moștenire a permisiunilor între roluri? · _answered_
 - Q-009 · Este fezabil un furnizor gratuit de e-mail?
 - Q-010 · Unde se află enunțul și laboratoarele originale? · _answered_
-- Q-011 · Care este orarul real și cum se gestionează excepțiile?
-- Q-012 · Ce politici se aplică rezervărilor, anulărilor și listei de așteptare?
-- Q-013 · Care sunt regulile reale pentru abonamente și pachete?
-- Q-014 · Ce operații revin fiecărui rol în studio?
+- Q-011 · Care este orarul real și cum se gestionează excepțiile? · _investigating_
+- Q-012 · Ce politici se aplică rezervărilor, anulărilor și listei de așteptare? · _investigating_
+- Q-013 · Care sunt regulile reale pentru abonamente și pachete? · _investigating_
+- Q-014 · Ce operații revin fiecărui rol în studio? · _investigating_
 - Q-015 · Cum aliniem scrypt cu bcrypt sau Argon2 din catalog? · _answered_
-- Q-016 · Cum normalizăm datele și aplicăm limitele înghețărilor?
+- Q-016 · Cum normalizăm datele și aplicăm limitele înghețărilor? · _investigating_
+- Q-017 · Cum demonstrăm plata în funcție de prezenți dacă NOR plătește pe oră?
 
 ---
 
 ## Q-001 · What should the application do and who will use it?
 - **Status:** investigating
-- **Partial answer:** P35 gestionează abonamente, clase și prezențe pentru un studio Pilates. Utilizatori conform D-006. Variabilele reale rămân de documentat.
-- **Blocks:** Parametrii și vocabularul studioului.
-- **Who answers:** Project owner
+- **Partial answer:** AMA Pilates gestionează abonamente, clase și prezențe pentru rolurile din D-006. NOR Pilates Sibiu trece de la cartonașe la credite digitale pentru a gestiona neprezentările și expirările (1–3). Vezi [interviul](../../INTERVIEW.md).
+- **Blocks:** Parametrii rămași în Q-011–Q-014 și Q-016.
+- **Who answers:** Titulara proiectului
+
 
 ## Q-002 · What stack and runtime should the application use?
 - **Status:** answered
@@ -89,24 +91,32 @@
 - **Confirmed:** 2026-12-12
 
 ## Q-011 · Care este orarul real și cum se gestionează excepțiile?
-- **Status:** open
-- **Blocks:** Datele claselor, sălile, capacitățile și înlocuirile.
-- **Who answers:** Project owner
+- **Status:** investigating
+- **Partial answer:** Program variabil (4a). [Fresha](../../PLANS.md) afișează 50 de minute pentru ambele servicii. D-019 permite managerului să gestioneze clase, instanțe, serii, instructori, blocaje și capacități. Vezi [interviul](../../INTERVIEW.md).
+- **Blocks:** Limita este 4 persoane conform listei (5a) sau 5 conform vocalului (4e)? Variază după clasă? Care este orarul complet, inclusiv clasele ocupate, cu săli, instructori și reguli de înlocuire?
+- **Who answers:** Titulara proiectului
+
 
 ## Q-012 · Ce politici se aplică rezervărilor, anulărilor și listei de așteptare?
-- **Status:** open
-- **Blocks:** Termene, confirmare, neprezentări și penalizări.
-- **Who answers:** Project owner
+- **Status:** investigating
+- **Partial answer:** Credit consumat la rezervare și păstrat ca debit la neprezentare, anulare fără pierdere cu 24 de ore înainte, acceptare manuală a listei la NOR (1, 4d, 5c, D-017, D-020). Vezi [interviul](../../INTERVIEW.md).
+- **Blocks:** Ce se întâmplă exact la 24 de ore și sub prag? Există excepții medicale? Care sunt ordinea promovării, termenul de confirmare și acțiunea la expirare?
+- **Who answers:** Titulara proiectului
+
 
 ## Q-013 · Care sunt regulile reale pentru abonamente și pachete?
-- **Status:** open
-- **Blocks:** Prețuri, monedă, expirare, limite anuale și minime, calendar, capete de interval, înghețări peste an, pro-rata, rotunjire, off-peak și ordinea consumului.
-- **Who answers:** Project owner
+- **Status:** investigating
+- **Partial answer:** [Oferta în RON](../../PLANS.md#22-lista-de-prețuri) și valabilitățile sunt documentate (2, 5a). NOR nu practică upgrade în cursul perioadei, off-peak sau produse simultane (4a–4b, D-015, D-016). Vezi [interviul](../../INTERVIEW.md).
+- **Blocks:** Valabilitatea începe la cumpărare, activare sau prima ședință? Este identică pentru ambele servicii? Cum tratăm lunile de lungimi diferite? Ce prețuri, intervale off-peak, ordine de consum, formulă pro-rata și rotunjire folosim pentru scenariile academice? Ce pachete permit înghețări și ce excepții medicale se aprobă?
+- **Who answers:** Titulara proiectului
+
 
 ## Q-014 · Ce operații revin fiecărui rol în studio?
-- **Status:** open
-- **Blocks:** Permisiuni operaționale, check-in, plata instructorilor, anulări târzii și validarea calculului lunar.
-- **Who answers:** Project owner
+- **Status:** investigating
+- **Partial answer:** Managerul poate administra orarul (D-019). Plata orară și angajarea cu normă întreagă sunt distincte. Au existat anulări plătite. 20 × 45 RON este un exemplu (1, 4e, 5d, D-021). Vezi [interviul](../../INTERVIEW.md).
+- **Blocks:** Ce operațiuni, inclusiv check-in, revin fiecărui rol? Ce tarife și durate se plătesc pentru 50 de minute? Ce prag și condiții dau drept la plata integrală la anulare sau fără prezenți? Cum validăm o lună reală fără date confidențiale?
+- **Who answers:** Titulara proiectului
+
 
 ## Q-015 · Cum aliniem scrypt cu bcrypt sau Argon2 din catalog?
 - **Status:** answered
@@ -115,6 +125,13 @@
 - **Who answers:** Project owner
 
 ## Q-016 · Cum normalizăm datele și aplicăm limitele înghețărilor?
+- **Status:** investigating
+- **Partial answer:** Preferința managerului este o lună cumulată anual pe membru, fracționabilă între abonamente (4c, 5b, D-018). Vezi [interviul](../../INTERVIEW.md).
+- **Blocks:** Care sunt N zile pe an și M zile pe suspendare? An calendaristic sau 12 luni mobile? Cum împărțim perioadele peste ani? Ce fus, zi de referință și capete de interval folosim? Cum tratăm intervalele adiacente, ultima zi și depășirea expirării? Cum protejăm limita comună la cereri concurente pe abonamente diferite (D-013)?
+- **Who answers:** Titulara proiectului
+
+## Q-017 · Cum demonstrăm plata în funcție de prezenți dacă NOR plătește pe oră?
 - **Status:** open
-- **Blocks:** Transformarea datelor din formular în zile de suspendare, fusul și ziua de referință, includerea ultimei zile, intervalele adiacente, înghețarea în ultima zi sau peste expirare, împărțirea peste ani și fereastra anuală. Trebuie confirmat dacă limita se aplică per abonament sau pe toate produsele unui membru. Q-013 rămâne deschisă pentru valorile și politicile reale.
-- **Who answers:** Project owner
+- **Evidence:** [Interviu](../../INTERVIEW.md), răspunsurile 1, 4e și 5d. Catalog P35, pp. 100–101.
+- **Blocks:** Cum reflectăm prezențele efective în formula academică P35-TW11, validarea P35-F19 și demonstrarea raportului lunar, separat de practica din Q-014?
+- **Who answers:** Titulara proiectului, cu profesorul dacă este necesară interpretarea cerinței academice.

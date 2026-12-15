@@ -23,7 +23,7 @@
 
 **Prezență** — participare efectivă, distinctă de rezervare.
 
-Termenii și parametrii specifici studioului așteaptă interviul (Q-011–Q-014).
+**NOR Pilates Studio Sibiu** — studioul real consultat pentru P35. [Interviul deschis](INTERVIEW.md) și [datele studioului](PLANS.md) disting practica actuală de cerințele academice. Clarificări în Q-011–Q-014, Q-016 și Q-017.
 
 ## Graffino
 

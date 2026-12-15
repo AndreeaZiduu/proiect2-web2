@@ -13,6 +13,10 @@
 
 **Rol activ** — contextul unic în care serverul autorizează acțiunile curente ale contului.
 
+**Serviciu** — activitatea oferită de studio, individuală sau de grup. **Plan** — oferta comercială asociată unui serviciu.
+
+**Activare** — operațiunea explicită care fixează condițiile achiziției și prima zi de valabilitate. Expirarea este prima zi fără acces (D-023, D-024).
+
 **Abonament** — drept de acces pe o perioadă, conform unui plan. **Pachet** — sold de ședințe cu expirare proprie.
 
 **Înghețare** — suspendarea pe un interval care modifică expirarea abonamentului.

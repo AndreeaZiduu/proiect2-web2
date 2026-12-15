@@ -62,11 +62,11 @@ TODO indică lipsa implementării sau a dovezii. PARTIAL indică acoperire incom
 | ID | Cerință | Status | Cod (fișier:linie) | Test (nume) | Dovadă live sau pas de verificare |
 |---|---|---|---|---|---|
 | P35-F01 | Membru, instructor, recepție și manager cu acces distinct | PARTIAL | server/authorization.js | test/authorization.test.js, test/app.test.js | Selecția, schimbarea și revocarea sunt testate și în Chromium prin scripts/check-auth-ui.js. Rămâne matricea pe rutele de studio. |
-| P35-F02 | Abonament lunar nelimitat | PARTIAL | prisma/schema.prisma:33 | keeps a separate expiring package alongside a monthly plan | Consultă drepturile pe o lună reală. |
-| P35-F03 | Pachet de 10 ședințe cu expirare | PARTIAL | prisma/schema.prisma:33 | keeps a separate expiring package alongside a monthly plan | Verifică soldul după participare și la expirare. |
+| P35-F02 | Abonament lunar nelimitat | PARTIAL | server/subscriptions.js:146 | keeps academic unlimited and ten-credit expiries independent | Consultă drepturile pe o lună reală. |
+| P35-F03 | Pachet de 10 ședințe cu expirare | PARTIAL | server/subscriptions.js:146 | keeps academic unlimited and ten-credit expiries independent | Verifică soldul după participare și la expirare. |
 | P35-F04 | Acces off-peak | TODO | — | — | Compară accesul în interval și în afara lui. |
-| P35-F05 | Prețuri și reguli de înghețare și upgrade per plan | TODO | — | — | Compară oferta cu PLANS.md. |
-| P35-F06 | Abonamente active și istoric pentru membru | PARTIAL | prisma/schema.prisma:33 | keeps a separate expiring package alongside a monthly plan | Consultă un cont cu perioade succesive. |
+| P35-F05 | Prețuri și reguli de înghețare și upgrade per plan | PARTIAL | scripts/seed-catalog.js:12 | loads the eight NOR prices once and preserves subsequent edits | Verifică oferta NOR. Lipsesc politicile de înghețare și upgrade per plan. |
+| P35-F06 | Abonamente active și istoric pentru membru | PARTIAL | server/subscriptions.js:185 | snapshots commercial terms and service access independently of later edits | Consultă istoricul prin API și interfață. |
 | P35-F07 | Card digital QR și check-in prin scanare la intrare | TODO | — | — | Scanează de pe telefon prin fluxul ales, recepție sau membru. |
 | P35-F08 | Clase recurente cu instructor, sală și capacitate | TODO | — | — | Verifică adăugarea unei clase, editarea unei instanțe și a seriei, schimbarea instructorului, blocajele și capacitatea configurabilă ([D-019](agents/DECISIONS.md)). |
 | P35-F09 | Rezervări și anulări conform politicii | TODO | — | — | Verifică limita de timp și două cereri pentru ultimul loc. |
@@ -102,15 +102,15 @@ TODO indică lipsa implementării sau a dovezii. PARTIAL indică acoperire incom
 
 | ID | Cerință | Status | Cod (fișier:linie) | Test (nume) | Dovadă live sau pas de verificare |
 |---|---|---|---|---|---|
-| P35-TW01 | Expirare corectă la orice dată după înghețări | PARTIAL | server/subscriptions.js:33 | recomputes expiry from the original after successful writes and preserves history | Verifică înainte, în timpul și după interval. |
+| P35-TW01 | Expirare corectă la orice dată după înghețări | PARTIAL | server/subscriptions.js:130 | reports calendar state at %s | Verifică înainte, în timpul și după interval. |
 | P35-TW02 | Respingerea înghețărilor suprapuse | PARTIAL | server/subscriptions.js:69 | serializes competing writes (%j) with a single winner | Testează suprapunere parțială, incluziune și concurență. |
 | P35-TW03 | Maximum N zile pe an | PARTIAL | server/subscriptions.js:57 | accepts the exact maximum including previous days | Testează pragul și depășirea conform calendarului real. |
 | P35-TW04 | Minimum M zile pe înghețare | PARTIAL | server/subscriptions.js:48 | accepts the exact minimum and counts only the supplied period | Testează imediat sub prag și exact la prag. |
 | P35-TW05 | Retroactiv doar pentru manager cu motiv | PARTIAL | server/subscriptions.js:62, server/subscriptions.js:74 | rejects retroactivity under %s, requires a nonblank reason even for a manager, accepts a manager and reason in the pure rule only, blocks retroactive persistence even with a claimed manager role | Regula pură verifică rolul și motivul. Persistarea retroactivă rămâne blocată până la autorizarea pe server. Verifică și după comutarea rolului. |
 | P35-TW06 | Upgrade în cursul unui abonament înghețat | TODO | — | — | Reconstituie scenariul din fișă și compară cu calculul validat. |
 | P35-TW07 | Suma pro-rata corectă la orice dată | TODO | — | — | Compară rezultatele înainte și după schimbarea planului. |
-| P35-TW08 | Abonament lunar și pachet separat de 10 ședințe simultan | PARTIAL | prisma/schema.prisma:33 | keeps a separate expiring package alongside a monthly plan | Verifică același membru cu ambele produse. |
-| P35-TW09 | Soldul ședințelor și expirarea independentă a pachetului | TODO | — | — | Compară soldul la consum și expirare. |
+| P35-TW08 | Abonament lunar și pachet separat de 10 ședințe simultan | PARTIAL | server/subscriptions.js:146 | keeps academic unlimited and ten-credit expiries independent | Verifică același membru cu ambele produse. |
+| P35-TW09 | Soldul ședințelor și expirarea independentă a pachetului | PARTIAL | server/subscriptions.js:185 | keeps academic unlimited and ten-credit expiries independent | Creditele inițiale și expirarea independentă sunt verificate. Rămâne de verificat soldul după consum, restituire și expirare. |
 | P35-TW10 | Ordinea de consum stabilită de studio | TODO | — | — | Verifică produsul folosit când ambele sunt eligibile. |
 | P35-TW11 | Plata pe baza prezenților, distinct de rezervări | TODO | — | — | Include o rezervare fără prezență. |
 | P35-TW12 | Plata clasei anulate târziu | TODO | — | — | Compară cu politica reală. |
@@ -140,8 +140,8 @@ TODO indică lipsa implementării sau a dovezii. PARTIAL indică acoperire incom
 |---|---|---|---|---|---|
 | P35-G01 | Setup Graffino și registru valid | PARTIAL | AGENTS.md:1 | ledger-lint.py | Rulează ledger-lint pe revizia predată. |
 | P35-G02 | API documentat, exemple și contracte C- | PARTIAL | server/app.js:50 | checks a live PostgreSQL connection | Verifică [API.md](../API.md) după fiecare rută nouă. |
-| P35-G03 | PostgreSQL, migrări și minimum 6 tabele relaționate | PARTIAL | prisma/schema.prisma:9 | checks a live PostgreSQL connection | Reconstruiește schema. Acum 5 modele. |
-| P35-G04 | Seed real cu anonimizare după caz | TODO | — | — | Verifică sursele și excluderea datelor de test. |
+| P35-G03 | PostgreSQL, migrări și minimum 6 tabele relaționate | PARTIAL | prisma/schema.prisma:9 | migrates the seven P35 tables with their foreign keys | Testul verifică în PostgreSQL cele 7 tabele și cele 8 relații. Rămâne verificarea pe live. |
+| P35-G04 | Seed real cu anonimizare după caz | PARTIAL | scripts/seed-catalog.js:12 | loads the eight NOR prices once and preserves subsequent edits | Catalog NOR verificat local. Lipsesc orarul real și verificarea pe live. |
 | P35-G05 | Compose local pentru aplicație și servicii | PARTIAL | compose.yaml:1 | checks a live PostgreSQL connection | docker compose up --build --wait, apoi GET /health pe localhost. Reverifică pe revizia de predare. |
 | P35-G06 | Sesiuni, parole protejate, minimum două roluri distincte aplicate pe server | PARTIAL | server/credentials.js, server/app.js | test/credentials.test.js, test/app.test.js | Argon2id, migrare scrypt, rol activ, 401/403 și logout verificate local. Rămân permisiunile distincte pe rute de business. |
 | P35-G07 | Validare pe server, erori utile, protecții SQL injection și XSS | PARTIAL | server/app.js:40 | validates input on the server | Demonstrează pe toate fluxurile și verifică auditul și secretele. |

@@ -87,3 +87,81 @@ C-006 și C-007 resping parametrii de interogare. Erorile includ 400 pentru
 date invalide, 401 pentru sesiune absentă sau expirată, 403 pentru acces refuzat,
 404 pentru cont sau plan inexistent, 409 pentru membru indisponibil, plan
 incomplet sau conflict de cheie, 413 pentru corp peste 4 KiB și 500 pentru erori interne.
+
+## C-008 · Înregistrarea înghețărilor
+
+`POST /api/subscriptions/:subscriptionId/freezes` cere sesiune, rol activ, origine
+autorizată, protecție CSRF și antet `Idempotency-Key` UUID. Exemplu pentru patru
+zile consecutive, cu reluarea accesului la 4 ianuarie.
+
+```json
+{
+  "startDate": "2026-12-31",
+  "endExclusive": "2027-01-04"
+}
+```
+
+Datele civile YYYY-MM-DD se interpretează în Europe/Bucharest. Serverul
+stabilește autorul, momentul și limitele. Sunt acceptate suplimentar doar
+`reason` (justificare administrativă nevidă) și `overrideAnnualLimit` (boolean,
+implicit false). Nu transmiteți diagnostice sau documente medicale.
+
+| Operație | MEMBER | INSTRUCTOR | RECEPTIONIST | MANAGER |
+|---|---|---|---|---|
+| Istoricul propriu prin /me | Da | Nu | Nu | Nu |
+| Istoricul unui membru prin /members | Nu | Nu | Da | Da |
+| Suspendare obișnuită proprie | Da | Nu | Nu | Nu |
+| Suspendare pentru un membru | Nu | Nu | Da | Da |
+| Început anterior zilei curente | Nu | Nu | Nu | Da, cu motiv |
+| Depășirea plafonului anual | Nu | Nu | Nu | Da, explicit și cu motiv |
+
+O suspendare retroactivă necesită `reason`. Depășirea plafonului cere în plus
+`overrideAnnualLimit: true`, inclusiv la operații retroactive. Exemplu de
+derogare pentru o perioadă de 40 de zile, după discuția directă cu managerul.
+
+```json
+{
+  "startDate": "2027-01-02",
+  "endExclusive": "2027-02-11",
+  "overrideAnnualLimit": true,
+  "reason": "Prelungire individuală convenită cu membrul"
+}
+```
+
+**Reguli de produs D-028–D-032.** Minimum 4 zile consecutive pe interval,
+maximum 30 de zile standard pe membru și an calendaristic. Minimumul se
+verifică o singură dată. În primul exemplu se consumă o zi în 2026 și trei
+în 2027. Pe abonamente diferite, două intervale simultane de 10 zile
+consumă 20. Pe același abonament sunt permise intervalele adiacente.
+Începutul trebuie să fie cel puțin data activării și strict anterior
+expirării efective anterioare. Sfârșitul poate depăși acea expirare.
+O derogare înlătură exclusiv plafonul anual pentru operația respectivă.
+
+Răspunsul 201 cuprinde `freeze`, `originalExpiryDate`, `effectiveExpiry`
+și `annualUsage` în formatul C-009. Refolosirea aceleiași chei de către
+același operator pentru aceeași operație returnează înregistrarea existentă
+cu situația recalculată la citire. Schimbarea abonamentului, datelor,
+justificării sau derogării cu aceeași cheie produce 409. Cheile sunt
+separate de C-006. C-007 afișează starea și expirarea actualizate.
+
+## C-009 · Istoricul înghețărilor
+
+- `GET /api/me/subscriptions/:subscriptionId/freezes` folosește membrul din sesiune.
+- `GET /api/members/:memberId/subscriptions/:subscriptionId/freezes` verifică asocierea abonamentului cu membrul indicat.
+
+Răspunsul 200 cuprinde `asOf`, `freezeEligible`, `originalExpiryDate`,
+`effectiveExpiry`, `freezes` în ordine cronologică și `annualUsage` pentru
+anul curent și anii cu suspendări pe oricare abonament al membrului.
+Fiecare an include `year`, `usedDays` (inclusiv derogări) și
+`remainingDays` (minimum zero). Fiecare interval include `id`, `startDate`,
+`endExclusive`, `days` și `excessDays` (numai zilele noi peste plafon,
+însumate pentru anii afectați). Personalul autorizat vede și `createdAt`,
+`createdById`, `reason` și `overrideAnnualLimit`. Datele istorice necunoscute
+rămân null. Eligibilitatea necunoscută nu permite o nouă suspendare.
+
+Ambele contracte resping parametrii de interogare. Erorile de domeniu
+includ un câmp `code`. Se folosesc 400 pentru date invalide sau motiv lipsă,
+401 pentru sesiune absentă, 403 pentru acces refuzat, 404 pentru abonament
+inexistent sau străin și 409 pentru conflict. Exemple de conflicte sunt
+`FREEZE_OVERLAP`, `MINIMUM_DURATION_NOT_MET`, `ANNUAL_LIMIT_EXCEEDED`,
+`OUTSIDE_VALIDITY`, `INELIGIBLE` și `KEY_CONFLICT`.

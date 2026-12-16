@@ -82,3 +82,23 @@ C-006 impune o cheie UUID pentru fiecare activare. Un blocaj tranzacțional Post
 reîncercările aceluiași operator. ID-ul achiziției derivă din identificatorul
 operatorului și cheie prin SHA-256 în format UUIDv8. Istoricul folosește
 condițiile salvate la cumpărare și expirarea calculată de motorul din etapa 1A.
+
+### Înghețări · D-028–D-032
+
+La activare copiem eligibilitatea planului în abonament. Pentru o singură
+ședință ea este întotdeauna falsă. Migrarea păstrează necunoscute valorile
+istorice fără dovezi, inclusiv numărul de zile acordate peste plafon.
+Politica centrală `freezePolicy` din `server/subscriptions.js` stabilește
+limitele. Administrarea ulterioară a politicii revine exclusiv managerului.
+
+C-008 derivă un UUID din operație, operator și cheia de idempotență.
+În READ COMMITTED, blocările consultative tranzacționale PostgreSQL se iau
+întâi pe cheie, apoi pe membru. Urmează blocarea abonamentului conform
+D-013, reverificarea rolului, sesiunii și titularului, apoi citirea istoricului.
+Astfel, două abonamente diferite ale aceluiași membru folosesc același
+plafon, iar membrii diferiți pot scrie în paralel. Se persistă o singură
+înregistrare per interval. Fiecare an primește zilele sale, iar depășirea
+nouă este suma, pe ani, a zilelor cerute care depășesc soldul standard anterior.
+C-009 verifică drepturile și citește istoricul și consumul anual în aceeași
+tranzacție REPEATABLE READ. C-007 folosește în continuare expirarea inițială
+și istoricul abonamentului.

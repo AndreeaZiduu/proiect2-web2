@@ -43,7 +43,6 @@ it.each([
   ['2026-03-01', '2026-03-05', 'OVERLAP'],
   ['2026-04-01', '2026-04-02', 'MIN_DAYS'],
   ['2026-04-01', '2026-04-08', 'MAX_DAYS'],
-  ['2026-12-30', '2027-01-02', 'UNRESOLVED_PERIOD'],
 ])('rejects %s to %s with %s', (start, end, error) => {
   expect(() => validateFreeze(interval(start, end), [first], policy)).toThrow(error);
 });
@@ -61,9 +60,12 @@ it('accepts the exact maximum including previous days', () => {
   expect(validateFreeze(second, [first], policy)).toBe(10);
 });
 
-it('does not silently allocate historical days across periods', () => {
-  expect(() => validateFreeze(first, [interval('2025-12-31', '2026-01-02')], policy))
-    .toThrow('UNRESOLVED_PERIOD');
+it('applies the minimum once and counts only the days of the starting year', () => {
+  expect(validateFreeze(interval('2026-12-30', '2027-01-02'), [first], policy)).toBe(6);
+});
+
+it('allocates historical days to the appropriate years', () => {
+  expect(validateFreeze(first, [interval('2025-12-31', '2026-01-02')], policy)).toBe(5);
 });
 
 it.each([null, 'MEMBER', 'INSTRUCTOR', 'RECEPTIONIST'])('rejects retroactivity under %s', role => {
@@ -117,4 +119,18 @@ it.each([
     startDate: '2027-01-10', originalExpiryDate: '2027-02-10',
     freezes: [interval('2027-01-20', '2027-01-22')],
   }, date)).toBe(expected);
+});
+
+it('allocates a complete freeze across year boundaries without applying the minimum twice', async () => {
+  const { annualUsage } = await import('../server/subscriptions.js');
+  expect(annualUsage([interval('2027-12-30', '2028-01-03')], 30)).toEqual([
+    { year: 2027, usedDays: 2, remainingDays: 28 }, { year: 2028, usedDays: 2, remainingDays: 28 },
+  ]);
+});
+
+it('adds the interview example across plans, including coincident dates', async () => {
+  const { annualUsage } = await import('../server/subscriptions.js');
+  const week = interval('2028-02-25', '2028-03-03');
+  expect(annualUsage([week, week, interval('2028-02-18', '2028-03-03')], 30))
+    .toEqual([{ year: 2028, usedDays: 28, remainingDays: 2 }]);
 });

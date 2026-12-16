@@ -230,3 +230,193 @@ it('keeps API fixtures invisible to parallel catalog readers in the shared test 
     await reader.$disconnect();
   }
 });
+
+const freezePath = id => '/api/subscriptions/' + id + '/freezes';
+const ownHistory = id => mine + '/' + id + '/freezes';
+const staffHistory = (owner, id) => path(owner.id) + '/' + id + '/freezes';
+const dates = (startDate, endExclusive) => ({ startDate, endExclusive });
+const four = dates('2090-01-02', '2090-01-06');
+const ten = dates('2090-01-02', '2090-01-12');
+const long = dates('2090-01-02', '2090-02-11');
+const exception = { overrideAnnualLimit: true, reason: 'Derogare individuală' };
+
+async function purchase(owner, start = '2090-01-01', eligible = true, credits = 4) {
+  const { activateSubscription } = await import('../server/subscriptions.js');
+  const plan = await db.subscriptionPlan.create({ data: {
+    name: 'Policy', serviceId, source: 'ACADEMIC', type: 'PACKAGE', sessionLimit: credits,
+    price: 250, currency: 'RON', validityUnit: 'MONTH', validityValue: 1, freezeEligible: eligible,
+  } });
+  return activateSubscription(db, owner.id, plan.id, new Date(start + 'T12:00:00Z'));
+}
+
+function freeze(actor, id, key = randomUUID(), app = api) {
+  return app.post(freezePath(id)).set('Cookie', actor.cookie + '; ' + csrf.headers['set-cookie'][0].split(';')[0])
+    .set('Origin', origin).set('X-CSRF-Token', csrf.body.token).set('Idempotency-Key', key);
+}
+
+it('enforces four days, adjacency, overlap and the purchased eligibility snapshot', async () => {
+  const owner = await session('MEMBER');
+  const { id, planId } = await purchase(owner);
+  await db.subscriptionPlan.update({ where: { id: planId }, data: { freezeEligible: false } });
+  await freeze(owner, id).send({ ...four, endExclusive: '2090-01-05' }).expect(409).expect({ code: 'MINIMUM_DURATION_NOT_MET' });
+  const a = await freeze(owner, id).send(four).expect(201);
+  expect(a.body).toMatchObject({ effectiveExpiry: '2090-02-05', originalExpiryDate: '2090-02-01',
+    freeze: { ...four, days: 4 } });
+  await freeze(desk, id).send(ten).expect(409).expect({ code: 'FREEZE_OVERLAP' });
+  await freeze(desk, id).send(dates('2090-01-06', '2090-01-11')).expect(201);
+  const result = await api.get(ownHistory(id)).set('Cookie', owner.cookie).expect(200);
+  expect(result.body.freezes).toHaveLength(2);
+  expect(result.body.effectiveExpiry).toBe('2090-02-10');
+  const list = await api.get(mine).set('Cookie', owner.cookie).expect(200);
+  expect(list.body.subscriptions[0].effectiveExpiry).toBe('2090-02-10');
+});
+
+it('does not disclose or mutate another member’s subscription', async () => {
+  const owner = await session('MEMBER');
+  const { id } = await purchase(owner);
+  await api.post(freezePath(id)).expect(401);
+  await freeze(other, id).send(four).expect(404);
+  await freeze(instructor, id).send(four).expect(403);
+  await api.get(ownHistory(id)).set('Cookie', other.cookie).expect(404);
+  await api.get(staffHistory(other, id)).set('Cookie', desk.cookie).expect(404);
+  await api.get(staffHistory(owner, id)).set('Cookie', instructor.cookie).expect(403);
+  await api.get(staffHistory(owner, id)).set('Cookie', owner.cookie).expect(403);
+  await freeze(owner, id).unset('Origin').send(four).expect(403);
+  await freeze(owner, id).unset('X-CSRF-Token').send(four).expect(403);
+  await freeze(owner, id).unset('Idempotency-Key').send(four).expect(400);
+  await freeze(owner, id, 'bad').send(four).expect(400);
+  for (const bad of [{ createdById: manager.id }, { maxDays: 99 }, { overrideAnnualLimit: 'true' },
+    { startDate: '2090-02-29' }, { endExclusive: four.startDate }]) {
+    await freeze(owner, id).send({ ...four, ...bad }).expect(400);
+  }
+  expect(await db.subscriptionFreeze.count({ where: { subscriptionId: id } })).toBe(0);
+});
+
+it('blocks unknown, ineligible and one-credit terms, even for an annual override', async () => {
+  const owner = await session('MEMBER');
+  for (const eligible of [null, false, true]) {
+    const row = await purchase(owner, '2090-01-01', eligible, eligible ? 1 : 4);
+    await freeze(manager, row.id).send({ ...long, ...exception }).expect(409).expect({ code: 'INELIGIBLE' });
+  }
+});
+
+it('counts parallel subscriptions separately and accepts exactly thirty days', async () => {
+  const owner = await session('MEMBER');
+  const a = await purchase(owner);
+  const b = await purchase(owner);
+  await Promise.all([a, b].map(s => freeze(owner, s.id).send(ten).expect(201)));
+  const last = await freeze(desk, a.id).send(dates('2090-01-12', '2090-01-22')).expect(201);
+  expect(last.body.annualUsage).toContainEqual({ year: 2090, usedDays: 30, remainingDays: 0 });
+  await freeze(manager, b.id).send(dates('2090-01-12', '2090-01-16')).expect(409);
+  expect(last.body.effectiveExpiry).toBe('2090-02-21');
+});
+
+it('allocates the entire four-day minimum across years and rejects a breach in either year', async () => {
+  const owner = await session('MEMBER');
+  const a = await purchase(owner, '2090-12-01');
+  const b = await purchase(owner, '2091-01-01');
+  const split = dates('2090-12-31', '2091-01-04');
+  const result = await freeze(owner, a.id).send(split).expect(201);
+  expect(result.body.annualUsage).toEqual(expect.arrayContaining([
+    { year: 2090, usedDays: 1, remainingDays: 29 }, { year: 2091, usedDays: 3, remainingDays: 27 },
+  ]));
+  expect(result.body.effectiveExpiry).toBe('2091-01-05');
+  await freeze(desk, b.id).send(dates('2091-01-01', '2091-01-29')).expect(409);
+  await freeze(desk, b.id).send(dates('2091-01-01', '2091-01-28')).expect(201);
+  const c = await purchase(owner, '2090-12-01');
+  await freeze(owner, c.id).send(split).expect(409);
+  expect(await db.subscriptionFreeze.count({ where: { subscriptionId: c.id } })).toBe(0);
+});
+
+it('requires explicit manager authority and records only newly exceptional days', async () => {
+  const owner = await session('MEMBER');
+  const a = await purchase(owner);
+  const b = await purchase(owner);
+  await freeze(owner, a.id).send(ten).expect(201);
+  for (const actor of [owner, desk]) await freeze(actor, b.id).send({ ...long, ...exception }).expect(403);
+  await freeze(manager, b.id).send({ ...long, reason: 'test' }).expect(409);
+  await freeze(manager, b.id).send({ ...long, overrideAnnualLimit: true, reason: '  ' }).expect(400);
+  await freeze(manager, b.id).send({ ...four, endExclusive: '2090-01-05', ...exception }).expect(409);
+  const result = await freeze(manager, b.id).send({ ...long, ...exception }).expect(201);
+  expect(result.body.annualUsage).toContainEqual({ year: 2090, usedDays: 50, remainingDays: 0 });
+  const staff = await api.get(staffHistory(owner, b.id)).set('Cookie', manager.cookie).expect(200);
+  expect(staff.body.freezes[0]).toMatchObject({ ...long, ...exception, createdById: manager.id,
+    createdAt: expect.any(String), excessDays: 20 });
+  const personal = await api.get(ownHistory(b.id)).set('Cookie', owner.cookie).expect(200);
+  expect(JSON.stringify(personal.body)).not.toContain(manager.id);
+  expect(JSON.stringify(personal.body)).not.toContain(exception.reason);
+  await freeze(owner, a.id).send(dates('2090-01-12', '2090-01-16')).expect(409);
+  const extra = await freeze(manager, a.id).send({ ...dates('2090-01-12', '2090-01-16'), ...exception }).expect(201);
+  expect(extra.body.freeze.excessDays).toBe(4);
+});
+
+it('requires separate authority for retrospective dates and excess days', async () => {
+  const owner = await session('MEMBER');
+  const a = await purchase(owner, '2020-01-01');
+  const retro = dates('2020-01-01', '2020-01-05');
+  for (const actor of [desk, owner]) await freeze(actor, a.id).send({ ...retro, reason: 'test' }).expect(403);
+  await freeze(manager, a.id).send(retro).expect(400);
+  await freeze(manager, a.id).send({ ...retro, reason: 'Corecție' }).expect(201);
+  const extended = { ...dates('2020-01-05', '2020-02-10'), reason: 'Corecție' };
+  await freeze(manager, a.id).send(extended).expect(409);
+  await freeze(manager, a.id).send({ ...extended, overrideAnnualLimit: true }).expect(201);
+  await freeze(manager, a.id).send({ ...four, ...exception }).expect(409);
+});
+
+it('serializes competing writes on different plans and rejects the second over budget', async () => {
+  const owner = await session('MEMBER');
+  const rows = await Promise.all([purchase(owner), purchase(owner)]);
+  const results = await Promise.all(rows.map(s => freeze(owner, s.id).send(dates('2090-01-01', '2090-01-17'))));
+  expect(results.map(r => r.status).sort()).toEqual([201, 409]);
+  expect(results.find(r => r.status === 409).body.code).toBe('ANNUAL_LIMIT_EXCEEDED');
+  expect(await db.subscriptionFreeze.count({ where: { subscription: { accountId: owner.id } } })).toBe(1);
+});
+
+it('replays concurrent freezes once and binds the key to the operation', async () => {
+  const owner = await session('MEMBER');
+  const { id } = await purchase(owner);
+  const key = randomUUID();
+  const results = await Promise.all([1, 2].map(() => freeze(owner, id, key).send(four).expect(201)));
+  expect(results[0].body).toEqual(results[1].body);
+  await freeze(owner, id, key).send(ten).expect(409).expect({ code: 'KEY_CONFLICT' });
+  await freeze(owner, id, key).send({ ...four, reason: 'changed' }).expect(409);
+  await freeze(owner, (await purchase(owner)).id, key).send(four).expect(409);
+  expect(await db.subscriptionFreeze.count({ where: { subscriptionId: id } })).toBe(1);
+});
+
+it('rechecks permission after authentication before a freeze', async () => {
+  const actor = await session('RECEPTIONIST');
+  const owner = await session('MEMBER');
+  const { id } = await purchase(owner);
+  const guarded = client({ $queryRaw: db.$queryRaw.bind(db), $transaction: async fn => {
+    await db.accountRole.deleteMany({ where: { accountId: actor.id } });
+    return db.$transaction(fn);
+  } });
+  await freeze(actor, id, randomUUID(), guarded).send(four).expect(403);
+  expect(await db.subscriptionFreeze.count({ where: { subscriptionId: id } })).toBe(0);
+});
+
+it('denies access to audit data if staff access is revoked before the history snapshot', async () => {
+  const actor = await session('RECEPTIONIST');
+  const owner = await session('MEMBER');
+  const { id } = await purchase(owner);
+  await freeze(manager, id).send({ ...long, ...exception }).expect(201);
+  const guarded = client({ $queryRaw: db.$queryRaw.bind(db), $transaction: async (fn, options) => {
+    await db.accountRole.deleteMany({ where: { accountId: actor.id } });
+    return db.$transaction(fn, options);
+  } });
+  await guarded.get(staffHistory(owner, id)).set('Cookie', actor.cookie).expect(403);
+});
+
+it('reports the current freeze through C-007 and preserves the original expiry', async () => {
+  const owner = await session('MEMBER');
+  const today = studioDate(new Date());
+  const { id, originalExpiryDate } = await purchase(owner, today);
+  const end = new Date(today);
+  end.setUTCDate(end.getUTCDate() + 4);
+  const result = await freeze(owner, id).send(dates(today, end.toISOString().slice(0, 10))).expect(201);
+  const { body } = await api.get(mine).set('Cookie', owner.cookie).expect(200);
+  expect(body.subscriptions[0]).toMatchObject({ state: 'FROZEN', id,
+    originalExpiryDate: originalExpiryDate.toISOString().slice(0, 10),
+    effectiveExpiry: result.body.effectiveExpiry });
+});

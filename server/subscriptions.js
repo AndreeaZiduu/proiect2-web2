@@ -1,5 +1,5 @@
 // Inputs are already normalized civil dates (YYYY-MM-DD), never local timestamps.
-// endExclusive is the first day outside a freeze. Studio input conventions are pending.
+// endExclusive is the first day outside a freeze. The studio uses civil days in Europe/Bucharest.
 const dayMs = 86400000;
 
 function day(value) {
@@ -11,11 +11,11 @@ function day(value) {
   return date.getTime() / dayMs;
 }
 
-function iso(date) {
+export function iso(date) {
   return date.toISOString().slice(0, 10);
 }
 
-function interval(startDate, endExclusive) {
+export function interval(startDate, endExclusive) {
   const start = day(startDate);
   const end = day(endExclusive);
   if (end <= start) throw new Error('INVALID_INTERVAL');
@@ -37,66 +37,45 @@ export function calculateEffectiveExpiry(originalExpiryDate, freezes) {
   return iso(new Date(expiry * dayMs));
 }
 
-export function validateFreeze(candidate, history, policy) {
-  const { minDays, maxDays, periodStart, periodEndExclusive } = policy ?? {};
-  if (!Number.isSafeInteger(minDays) || minDays < 0 || !Number.isSafeInteger(maxDays) || maxDays < 0) {
-    throw new Error('INVALID_POLICY');
-  }
-  const period = interval(periodStart, periodEndExclusive);
-  const current = interval(candidate.startDate, candidate.endExclusive);
-  if (current.start < period.start || current.end > period.end) throw new Error('UNRESOLVED_PERIOD');
-  if (current.end - current.start < minDays) throw new Error('MIN_DAYS');
+// D-028. Server policy, independent of user input and commercial prices.
+export const freezePolicy = Object.freeze({ minDays: 4, maxDays: 30 });
 
-  let usedDays = 0;
-  for (const range of checkedIntervals([...history, candidate])) {
-    if (range.end <= period.start || range.start >= period.end) continue;
-    // Splitting a freeze across policy periods needs the studio's rule.
-    if (range.start < period.start || range.end > period.end) throw new Error('UNRESOLVED_PERIOD');
-    usedDays += range.end - range.start;
+// Each subscription contributes its own days, even for coincident dates.
+export function annualUsage(ranges, maxDays, currentYear) {
+  const totals = new Map();
+  if (currentYear) totals.set(currentYear, 0);
+  for (const { startDate, endExclusive } of ranges) {
+    const { start, end } = interval(startDate, endExclusive);
+    let cursor = start;
+    for (let year = Number(startDate.slice(0, 4)); cursor < end; year++) {
+      const next = year === 9999 ? end : Math.min(end, day(String(year + 1).padStart(4, '0') + '-01-01'));
+      totals.set(year, (totals.get(year) ?? 0) + next - cursor);
+      cursor = next;
+    }
   }
-  if (usedDays > maxDays) throw new Error('MAX_DAYS');
-  return usedDays;
+  return [...totals].sort(([a], [b]) => a - b).map(([year, usedDays]) =>
+    ({ year, usedDays, remainingDays: Math.max(0, maxDays - usedDays) }));
 }
 
-// Pure domain condition only. This cannot authenticate an actor or grant a write.
+export function validateFreeze(candidate, history, policy, override = false, totals) {
+  const { minDays, maxDays } = policy ?? {};
+  if (!Number.isSafeInteger(minDays) || minDays < 1 || !Number.isSafeInteger(maxDays) || maxDays < 1) {
+    throw new Error('INVALID_POLICY');
+  }
+  const { start, end } = interval(candidate.startDate, candidate.endExclusive);
+  if (end - start < minDays) throw new Error('MIN_DAYS');
+  checkedIntervals([...history, candidate]);
+  const affected = annualUsage([candidate], maxDays);
+  totals ??= annualUsage([...history, candidate], maxDays);
+  const used = new Map(totals.map(row => [row.year, row.usedDays]));
+  if (!override && affected.some(({ year }) => used.get(year) > maxDays)) throw new Error('MAX_DAYS');
+  return used.get(affected[0].year);
+}
+
 export function checkRetroactiveFreeze(activeRole, reason) {
   if (activeRole !== 'MANAGER') throw new Error('MANAGER_REQUIRED');
   if (typeof reason !== 'string' || !reason.trim()) throw new Error('REASON_REQUIRED');
   return true;
-}
-
-// Internal only. Policy and business date must come from the server at integration.
-export async function recordFreeze(db, candidate, policy, today) {
-  const { subscriptionId, startDate, endExclusive, createdById, reason } = candidate;
-  // Snapshot the primitive inputs before waiting for the subscription lock.
-  const requested = { startDate, endExclusive };
-  const limits = { ...policy };
-  if (day(startDate) < day(today)) throw new Error('RETROACTIVE_DISABLED');
-
-  return db.$transaction(async tx => {
-    // All writers must lock this parent first. The next READ COMMITTED statement
-    // sees the history committed by the previous holder, including the first freeze.
-    const [subscription] = await tx.$queryRaw`
-      SELECT "startDate", "originalExpiryDate" FROM "Subscription"
-      WHERE id = ${subscriptionId}::uuid FOR UPDATE`;
-    if (!subscription) throw new Error('SUBSCRIPTION_NOT_FOUND');
-    const rows = await tx.subscriptionFreeze.findMany({
-      where: { subscriptionId }, select: { startDate: true, endExclusive: true },
-    });
-    const history = rows.map(row => ({ startDate: iso(row.startDate), endExclusive: iso(row.endExclusive) }));
-    const usedDays = validateFreeze(requested, history, limits);
-    const original = iso(subscription.originalExpiryDate);
-    const previous = calculateEffectiveExpiry(original, history);
-    // Defer boundary cases that need the expiry-day convention.
-    if (startDate < iso(subscription.startDate) || endExclusive > previous) {
-      throw new Error('UNRESOLVED_COVERAGE');
-    }
-    const effectiveExpiry = calculateEffectiveExpiry(original, [...history, requested]);
-    await tx.subscriptionFreeze.create({ data: {
-      subscriptionId, createdById, reason, startDate: new Date(startDate), endExclusive: new Date(endExclusive),
-    } });
-    return { effectiveExpiry, usedDays };
-  }, { isolationLevel: 'ReadCommitted' });
 }
 
 const bucharest = new Intl.DateTimeFormat('sv-SE', {
@@ -165,7 +144,7 @@ async function activateInTransaction(tx, accountId, planId, startDate, id) {
 
   // One statement keeps the commercial terms and service in the same PostgreSQL snapshot.
   const [plan] = await tx.$queryRaw`
-    SELECT p.source, p.type, p.price, p.currency, p."sessionLimit", p."serviceId",
+    SELECT p."freezeEligible", p.source, p.type, p.price, p.currency, p."sessionLimit", p."serviceId",
            p."validityUnit", p."validityValue", s.type AS "serviceType", s."durationMinutes"
     FROM "SubscriptionPlan" p LEFT JOIN "Service" s ON s.id = p."serviceId"
     WHERE p.id = ${planId}::uuid`;
@@ -176,6 +155,7 @@ async function activateInTransaction(tx, accountId, planId, startDate, id) {
     id, accountId, planId, startDate: new Date(startDate), originalExpiryDate: new Date(expiry),
     purchasePrice: plan.price, currency: plan.currency, initialSessionLimit: plan.sessionLimit,
     planType: plan.type, serviceId: plan.serviceId, serviceType: plan.serviceType,
+    freezeEligible: plan.sessionLimit === 1 ? false : plan.freezeEligible,
     durationMinutes: plan.durationMinutes,
   } });
 }

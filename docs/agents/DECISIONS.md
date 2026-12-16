@@ -33,6 +33,11 @@
 - D-025 · Catalogul public NOR
 - D-026 · Accesul comercial prin rolul activ
 - D-027 · Achiziții simultane în etapa 1B
+- D-028 · Politica standard de înghețare
+- D-029 · Alocarea zilelor pe ani calendaristici
+- D-030 · Intervale și suprapuneri pe abonament
+- D-031 · Eligibilitate și derogări individuale
+- D-032 · Serializarea înghețărilor pe membru
 
 ---
 
@@ -217,3 +222,38 @@
 - **Why:** P35-TW08 cere produse simultane, chiar dacă NOR nu le practică.
 - **Evidence:** Aprobarea etapei 1B și [teste API](../../test/subscriptions.api.test.js).
 - **Confirmed:** 2026-12-15
+
+## D-028 · Politica standard de înghețare
+- **Status:** approved
+- **Rule:** Politica serverului stabilește N = 30 zile standard pe membru pe an și M = 4 zile consecutive pe suspendare. Orice durată de cel puțin M este admisă în limita disponibilă. Configurarea ulterioară din setările studioului va fi rezervată managerului.
+- **Why:** Valori aprobate pentru produs. Interviul 4c și 5b indică o lună orientativă, fără un minim numeric.
+- **Evidence:** Aprobarea etapei 2, [motor](../../server/freezes.js) și [teste HTTP](../../test/subscriptions.api.test.js).
+- **Confirmed:** 2026-12-16
+
+## D-029 · Alocarea zilelor pe ani calendaristici
+- **Status:** approved
+- **Rule:** Cumulăm toate abonamentele membrului pe ani calendaristici în Europe/Bucharest. Împărțim zilele la 1 ianuarie. Verificăm M pe întregul interval și N separat în fiecare an afectat.
+- **Why:** D-018 cere un plafon comun și permite fracționarea.
+- **Evidence:** Aprobarea etapei 2, [motor](../../server/freezes.js) și [teste HTTP](../../test/subscriptions.api.test.js).
+- **Confirmed:** 2026-12-16
+
+## D-030 · Intervale și suprapuneri pe abonament
+- **Status:** approved
+- **Rule:** Început inclusiv, sfârșit exclusiv. Începutul aparține perioadei de la activare până la expirarea efectivă exclusivă. Sfârșitul o poate depăși. Acceptăm adiacența. Respingem suprapunerile pe același abonament. Pe abonamente diferite cumulăm separat fiecare zi coincidentă.
+- **Why:** Două suspendări simultane a câte 10 zile consumă 20. Doar abonamentele vizate se prelungesc.
+- **Evidence:** Aprobarea etapei 2, [motor](../../server/freezes.js) și [teste HTTP](../../test/subscriptions.api.test.js).
+- **Confirmed:** 2026-12-16
+
+## D-031 · Eligibilitate și derogări individuale
+- **Status:** approved
+- **Rule:** Păstrăm eligibilitatea planului la achiziție. Un singur credit sau eligibilitatea necunoscută împiedică înghețarea. Membrul poate suspenda direct abonamentele proprii. Recepția și managerul pot opera pentru membri. Instructorul nu are acces. Doar managerul poate înregistra retroactiv cu justificare. Numai managerul poate depăși explicit N cu justificare, inclusiv într-o singură suspendare. Condițiile sunt cumulative. Păstrăm autorul, momentul, perioada, justificarea administrativă și zilele suplimentare. Nu cerem diagnostice sau documente medicale. Zilele suplimentare intră în total, disponibilul standard rămâne minimum zero.
+- **Why:** Derogarea individuală decisă în afara aplicației nu modifică politica și nu exceptă celelalte validări. Vezi [matricea](../../API.md#c-008--înregistrarea-înghețărilor).
+- **Evidence:** Aprobarea etapei 2, [motor](../../server/freezes.js) și [teste HTTP](../../test/subscriptions.api.test.js).
+- **Confirmed:** 2026-12-16
+
+## D-032 · Serializarea înghețărilor pe membru
+- **Status:** approved
+- **Rule:** Înaintea blocării abonamentului din D-013, blocăm tranzacțional membrul. Reverificăm permisiunile și istoricul înaintea salvării.
+- **Why:** Două scrieri pe abonamente distincte nu pot rezerva simultan aceleași zile disponibile.
+- **Evidence:** Aprobarea etapei 2, [motor](../../server/freezes.js) și [teste HTTP](../../test/subscriptions.api.test.js).
+- **Confirmed:** 2026-12-16

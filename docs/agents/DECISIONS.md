@@ -30,6 +30,9 @@
 - D-022 · Servicii și planuri comerciale
 - D-023 · Activarea și valabilitatea calendaristică
 - D-024 · Păstrarea condițiilor de achiziție
+- D-025 · Catalogul public NOR
+- D-026 · Accesul comercial prin rolul activ
+- D-027 · Achiziții simultane în etapa 1B
 
 ---
 
@@ -192,4 +195,25 @@
 - **Rule:** La activare păstrăm prețul Decimal, moneda, creditele inițiale, tipul planului, serviciul, tipul și durata ședinței, data activării și expirarea inițială. Modificările catalogului nu recalculează aceste condiții. Drepturile de acces se citesc din achiziție. Pentru achizițiile istorice păstrăm necunoscute condițiile nedocumentate.
 - **Why:** Schimbarea ofertei nu trebuie să afecteze valabilitatea, accesul sau baza financiară pentru calculul pro-rata al unui produs deja cumpărat.
 - **Evidence:** Aprobarea etapei 1A, [motorul de activare](../../server/subscriptions.js), [testele de integrare](../../test/catalog.integration.test.js).
+- **Confirmed:** 2026-12-15
+
+## D-025 · Catalogul public NOR
+- **Status:** approved
+- **Rule:** Expunem doar planurile NOR. Cele incomplete rămân vizibile cu activarea dezactivată.
+- **Why:** Separăm oferta studioului de produsele academice obligatorii.
+- **Evidence:** Aprobarea etapei 1B și [teste API](../../test/subscriptions.api.test.js).
+- **Confirmed:** 2026-12-15
+
+## D-026 · Accesul comercial prin rolul activ
+- **Status:** approved
+- **Rule:** Managerul și recepționerul pot activa abonamente și consulta istoricul membrilor. Membrul vede doar istoricul propriu. Instructorul nu are acces comercial.
+- **Why:** Aplicăm D-006 inclusiv conturilor cu mai multe roluri.
+- **Evidence:** Aprobarea etapei 1B și [teste API](../../test/subscriptions.api.test.js).
+- **Confirmed:** 2026-12-15
+
+## D-027 · Achiziții simultane în etapa 1B
+- **Status:** approved
+- **Rule:** Permitem achiziții intenționate multiple. Configurarea acestei posibilități rămâne deschisă în Q-013.
+- **Why:** P35-TW08 cere produse simultane, chiar dacă NOR nu le practică.
+- **Evidence:** Aprobarea etapei 1B și [teste API](../../test/subscriptions.api.test.js).
 - **Confirmed:** 2026-12-15

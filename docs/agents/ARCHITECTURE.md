@@ -73,3 +73,12 @@ Compose file and external volumes. See [verified deployment](../DEPLOY.md).
 ## Boundaries
 
 See [Contracts](CONTRACTS.md) for application interfaces and external services.
+
+### API comercial · C-005–C-007
+
+Catalogul și activarea folosesc aceeași verificare a planului. La activare,
+serverul reverifică rolul și sesiunea în tranzacția de achiziție.
+C-006 impune o cheie UUID pentru fiecare activare. Un blocaj tranzacțional PostgreSQL serializează
+reîncercările aceluiași operator. ID-ul achiziției derivă din identificatorul
+operatorului și cheie prin SHA-256 în format UUIDv8. Istoricul folosește
+condițiile salvate la cumpărare și expirarea calculată de motorul din etapa 1A.

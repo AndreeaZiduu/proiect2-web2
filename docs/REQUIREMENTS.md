@@ -66,7 +66,7 @@ TODO indică lipsa implementării sau a dovezii. PARTIAL indică acoperire incom
 | P35-F03 | Pachet de 10 ședințe cu expirare | PARTIAL | server/subscriptions.js:146 | keeps academic unlimited and ten-credit expiries independent | Verifică soldul după participare și la expirare. |
 | P35-F04 | Acces off-peak | TODO | — | — | Compară accesul în interval și în afara lui. |
 | P35-F05 | Prețuri și reguli de înghețare și upgrade per plan | PARTIAL | scripts/seed-catalog.js:12 | loads the eight NOR prices once and preserves subsequent edits | Verifică oferta NOR. Lipsesc politicile de înghețare și upgrade per plan. |
-| P35-F06 | Abonamente active și istoric pentru membru | PARTIAL | server/subscriptions.js:185 | snapshots commercial terms and service access independently of later edits | Consultă istoricul prin API și interfață. |
+| P35-F06 | Abonamente active și istoric pentru membru | PARTIAL | server/app.js:177 | returns legacy and frozen history without private freeze metadata | Verifică istoricul în interfața membrului. |
 | P35-F07 | Card digital QR și check-in prin scanare la intrare | TODO | — | — | Scanează de pe telefon prin fluxul ales, recepție sau membru. |
 | P35-F08 | Clase recurente cu instructor, sală și capacitate | TODO | — | — | Verifică adăugarea unei clase, editarea unei instanțe și a seriei, schimbarea instructorului, blocajele și capacitatea configurabilă ([D-019](agents/DECISIONS.md)). |
 | P35-F09 | Rezervări și anulări conform politicii | TODO | — | — | Verifică limita de timp și două cereri pentru ultimul loc. |

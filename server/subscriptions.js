@@ -138,26 +138,30 @@ export function getSubscriptionState({ startDate, originalExpiryDate, freezes },
   return calendarState(startDate, calculateEffectiveExpiry(originalExpiryDate, freezes), freezes, date);
 }
 
-function isUuid(value) {
+export function isUuid(value) {
   return typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);
 }
 
 // Accept a Prisma client or a caller-owned transaction. Never release the locks before the insert.
-export async function activateSubscription(db, accountId, planId, instant) {
+export async function activateSubscription(db, accountId, planId, instant, id) {
   if (!isUuid(accountId)) throw new Error('MEMBER_REQUIRED');
   if (!isUuid(planId)) throw new Error('INVALID_PLAN_ID');
   const startDate = studioDate(instant);
-  const activate = tx => activateInTransaction(tx, accountId, planId, startDate);
+  const activate = tx => activateInTransaction(tx, accountId, planId, startDate, id);
   return db.$transaction ? db.$transaction(activate) : activate(db);
 }
 
-async function activateInTransaction(tx, accountId, planId, startDate) {
+export async function requireMember(tx, accountId) {
   const [member] = await tx.$queryRaw`
     SELECT a.id FROM "Account" a
     JOIN "AccountRole" r ON r."accountId" = a.id
     WHERE a.id = ${accountId}::uuid AND a.enabled AND r.role = 'MEMBER'
     FOR SHARE OF a, r`;
   if (!member) throw new Error('MEMBER_REQUIRED');
+}
+
+async function activateInTransaction(tx, accountId, planId, startDate, id) {
+  await requireMember(tx, accountId);
 
   // One statement keeps the commercial terms and service in the same PostgreSQL snapshot.
   const [plan] = await tx.$queryRaw`
@@ -166,15 +170,10 @@ async function activateInTransaction(tx, accountId, planId, startDate) {
     FROM "SubscriptionPlan" p LEFT JOIN "Service" s ON s.id = p."serviceId"
     WHERE p.id = ${planId}::uuid`;
   if (!plan) throw new Error('PLAN_NOT_FOUND');
-  // Off-peak windows and single-session validity are still open in Q-013.
-  if (!plan.source || !plan.serviceId || !plan.validityUnit || !plan.validityValue ||
-      !/^[A-Z]{3}$/.test(plan.currency ?? '') || !plan.price.isFinite() || plan.price.isNegative() ||
-      plan.type === 'OFF_PEAK' || (plan.type === 'PACKAGE') !== (plan.sessionLimit !== null)) {
-    throw new Error('INCOMPLETE_PLAN');
-  }
+  if (!canActivatePlan(plan)) throw new Error('INCOMPLETE_PLAN');
   const expiry = calculateOriginalExpiry(startDate, plan.validityValue, plan.validityUnit);
   return tx.subscription.create({ data: {
-    accountId, planId, startDate: new Date(startDate), originalExpiryDate: new Date(expiry),
+    id, accountId, planId, startDate: new Date(startDate), originalExpiryDate: new Date(expiry),
     purchasePrice: plan.price, currency: plan.currency, initialSessionLimit: plan.sessionLimit,
     planType: plan.type, serviceId: plan.serviceId, serviceType: plan.serviceType,
     durationMinutes: plan.durationMinutes,
@@ -199,4 +198,44 @@ export async function listSubscriptions(db, accountId, date) {
     const state = calendarState(iso(row.startDate), effectiveExpiry, history, date);
     return { ...row, state, effectiveExpiry };
   });
+}
+
+function canActivatePlan(plan) {
+  // Off-peak windows and single-session validity are still open in Q-013.
+  return !(!plan.source || !plan.serviceId || !plan.validityUnit || !plan.validityValue ||
+      !/^[A-Z]{3}$/.test(plan.currency ?? '') || !plan.price.isFinite() || plan.price.isNegative() ||
+      plan.type === 'OFF_PEAK' || (plan.type === 'PACKAGE') !== (plan.sessionLimit !== null));
+}
+
+export async function publicCatalog(db) {
+  const rows = await db.$queryRaw`
+    SELECT s.name AS "serviceName", s.type AS "serviceType", s."durationMinutes",
+           p."serviceId", p.id, p.name, p.type, p.price, p.currency, p."sessionLimit",
+           p."validityUnit", p."validityValue", p.source
+    FROM "Service" s JOIN "SubscriptionPlan" p ON p."serviceId" = s.id
+    WHERE p.source = 'NOR' ORDER BY s.name, s.id, p.price, p.id`;
+  const services = new Map();
+  for (const row of rows) {
+    const { serviceId, serviceName, serviceType, durationMinutes, id, name, type, price,
+      currency, sessionLimit, validityUnit, validityValue } = row;
+    if (!services.has(serviceId)) {
+      services.set(serviceId, { id: serviceId, name: serviceName, type: serviceType, durationMinutes, plans: [] });
+    }
+    services.get(serviceId).plans.push({ id, name, type, price: money(price), currency,
+      sessionLimit, validityUnit, validityValue, canActivate: canActivatePlan(row) });
+  }
+  return [...services.values()];
+}
+
+function money(value) {
+  return value == null ? null : value.toFixed(Math.max(2, value.decimalPlaces()));
+}
+
+// A new purchase (including a replay of its receipt) has no freezes at issue time.
+export function subscriptionView(row) {
+  const { id, planId, serviceId, planType, serviceType, durationMinutes, currency, initialSessionLimit } = row;
+  const originalExpiryDate = iso(row.originalExpiryDate);
+  return { id, planId, serviceId, planType, serviceType, durationMinutes, currency, initialSessionLimit,
+    purchasePrice: money(row.purchasePrice), startDate: iso(row.startDate), originalExpiryDate,
+    effectiveExpiry: row.effectiveExpiry ?? originalExpiryDate, state: row.state ?? 'ACTIVE' };
 }

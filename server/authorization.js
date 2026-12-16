@@ -41,14 +41,14 @@ export async function sessionContext(db, token) {
   if (!/^[a-f0-9]{64}$/.test(token ?? '')) return null;
   const tokenHash = hashToken(token);
   const [row] = await db.$queryRaw`
-    SELECT a.email, s."activeRole",
+    SELECT a.id AS "accountId", a.email, s."activeRole",
       ARRAY(SELECT r.role::text FROM "AccountRole" r
             WHERE r."accountId" = a.id ORDER BY r.role) AS roles
     FROM "Session" s JOIN "Account" a ON s."accountId" = a.id
     WHERE s."tokenHash" = ${tokenHash} AND s."expiresAt" > (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') AND a.enabled`;
   if (!row) return null;
   return {
-    tokenHash, email: row.email, roles: row.roles,
+    tokenHash, accountId: row.accountId, email: row.email, roles: row.roles,
     activeRole: permits(row, Object.values(Role)) ? row.activeRole : null,
   };
 }
@@ -64,4 +64,22 @@ export async function selectRole(db, context, role) {
                   WHERE r."accountId" = s."accountId" AND r.role = ${role}::"Role"
                   FOR SHARE)`;
   return changed ? 200 : 403;
+}
+
+export function canManageSubscriptions(context) {
+  return permits(context, [Role.MANAGER, Role.RECEPTIONIST]);
+}
+
+// Lock the grants before the session, matching the revocation trigger.
+export async function lockOperator(tx, { accountId, activeRole, tokenHash }) {
+  const [grant] = await tx.$queryRaw`
+    SELECT a.id FROM "Account" a JOIN "AccountRole" r ON r."accountId" = a.id
+    WHERE a.id = ${accountId}::uuid AND a.enabled AND r.role = ${activeRole}::"Role"
+    FOR SHARE OF a, r`;
+  if (!grant) return false;
+  const [session] = await tx.$queryRaw`
+    SELECT 1 FROM "Session" WHERE "tokenHash" = ${tokenHash} AND "accountId" = ${accountId}::uuid
+    AND "activeRole" = ${activeRole}::"Role" AND "expiresAt" > (clock_timestamp() AT TIME ZONE 'UTC')
+    FOR SHARE`;
+  return Boolean(session);
 }

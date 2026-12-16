@@ -41,3 +41,49 @@ Toate cererile de mai jos cer sesiunea din cookie. O sesiune absentă, expirată
 Valorile posibile sunt MEMBER, INSTRUCTOR, RECEPTIONIST și MANAGER. La login, un singur rol se activează automat. Cu mai multe roluri se cere o nouă selecție la fiecare login. Fără rol activ nu există acces la operațiile de studio. Identitatea și lista de roluri rămân accesibile.
 
 Taburile cu același cookie folosesc ultima selecție confirmată de server. Recitește GET /api/me/roles când tabul redevine activ. Sesiunile distincte aleg independent. Retragerea anulează selecția rolului respectiv în toate sesiunile. Dezactivarea contului invalidează toate sesiunile.
+
+## C-005 · Catalogul public NOR
+
+`GET /api/catalog` întoarce 200 cu `{ services: [...] }`. Lista poate fi goală.
+Fiecare serviciu include `id, name, type, durationMinutes, plans`. Planurile includ
+`id, name, type, price, currency, sessionLimit, validityValue, validityUnit, canActivate`.
+Prețurile sunt șiruri zecimale cu minimum două zecimale. Ședințele fără valabilitate
+stabilită rămân vizibile cu `canActivate: false`. Produsele academice sunt excluse.
+
+## C-006 · Activarea unui abonament
+
+`POST /api/members/:memberId/subscriptions` acceptă exclusiv corpul JSON
+`{ "planId": "<UUID>" }`. Sunt necesare sesiunea cu rol activ MANAGER sau
+RECEPTIONIST, originea autorizată și protecția CSRF de la autentificare.
+Se pot activa și planuri academice complete prin UUID. Serverul stabilește
+data în Europe/Bucharest și salvează condițiile achiziției. Răspunsul 201
+conține `{ subscription }` în formatul C-007 la momentul activării.
+
+Antetul `Idempotency-Key` este **obligatoriu**. Lipsa lui sau o valoare
+UUID invalidă produce 400, fără activare. Generează un UUID nou pentru fiecare
+achiziție intenționată. La reîncercare, același operator trebuie să reutilizeze
+cheia inițială pentru același membru și același plan. Inclusiv cererile
+concurente primesc aceeași confirmare 201 pentru un singur abonament.
+
+Cheile sunt separate pe conturi de operator. În cadrul aceluiași cont,
+refolosirea cheii pentru alt membru sau alt plan produce 409. Serverul
+reverifică drepturile de acces și la reîncercare.
+
+## C-007 · Istoricul abonamentelor
+
+- `GET /api/me/subscriptions` folosește exclusiv identitatea din sesiunea MEMBER.
+- `GET /api/members/:memberId/subscriptions` cere rol activ MANAGER sau RECEPTIONIST.
+- INSTRUCTOR nu are acces la istoricul comercial.
+
+Răspunsul 200 conține `{ asOf, subscriptions: [...] }` în ordinea descrescătoare
+a datei activării, apoi după ID crescător. Fiecare abonament include
+`id, planId, serviceId, planType, serviceType, durationMinutes, purchasePrice,
+currency, initialSessionLimit, startDate, originalExpiryDate, effectiveExpiry, state`.
+Datele sunt în format YYYY-MM-DD cu expirarea exclusivă. Stările sunt
+NOT_STARTED, ACTIVE, FROZEN și EXPIRED. Condițiile istorice necunoscute rămân
+`null`. Motivele înghețărilor și identitatea operatorului rămân private.
+
+C-006 și C-007 resping parametrii de interogare. Erorile includ 400 pentru
+date invalide, 401 pentru sesiune absentă sau expirată, 403 pentru acces refuzat,
+404 pentru cont sau plan inexistent, 409 pentru membru indisponibil, plan
+incomplet sau conflict de cheie, 413 pentru corp peste 4 KiB și 500 pentru erori interne.

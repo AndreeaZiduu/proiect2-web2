@@ -1,4 +1,5 @@
-import { hashToken, selectRole, sessionContext, startSession } from './authorization.js';
+import { activateSubscription, isUuid, listSubscriptions, publicCatalog, requireMember, studioDate, subscriptionView } from './subscriptions.js';
+import { canManageSubscriptions, lockOperator, permits, hashToken, selectRole, sessionContext, startSession } from './authorization.js';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
@@ -19,6 +20,13 @@ function readCookie(request, name) {
     .map((cookie) => cookie.trim())
     .find((cookie) => cookie.startsWith(name + '='))
     ?.slice(name.length + 1);
+}
+
+// UUIDv8 from a namespaced SHA-256 digest. The raw retry key is never persisted.
+function purchaseId(operatorId, key) {
+  const hex = hashToken('subscription:' + operatorId + ':' + key.toLowerCase());
+  return [hex.slice(0, 8), hex.slice(8, 12), '8' + hex.slice(13, 16),
+    'a' + hex.slice(17, 20), hex.slice(20, 32)].join('-');
 }
 
 export function createApp({ db, origin, authSecret, trustProxy = false }) {
@@ -144,6 +152,81 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
   app.post('/api/logout', authenticated, csrf, async (_request, response) => {
     await db.session.deleteMany({ where: { tokenHash: response.locals.context.tokenHash } });
     response.clearCookie(sessionCookie, cookieOptions).sendStatus(204);
+  });
+
+  app.get('/api/catalog', async (_request, response) => {
+    response.json({ services: await publicCatalog(db) });
+  });
+
+  function staff(request, response, next) {
+    if (!canManageSubscriptions(response.locals.context)) {
+      return response.status(403).json({ error: 'Acces refuzat.' });
+    }
+    if (!isUuid(request.params.memberId) || Object.keys(request.query).length) {
+      return response.status(400).json({ error: 'Cerere invalidă.' });
+    }
+    next();
+  }
+
+  async function history(accountId, response) {
+    const asOf = studioDate(new Date());
+    const rows = await listSubscriptions(db, accountId, asOf);
+    response.json({ asOf, subscriptions: rows.map(subscriptionView) });
+  }
+
+  app.get('/api/me/subscriptions', authenticated, (request, response) => {
+    const context = response.locals.context;
+    if (!permits(context, ['MEMBER'])) return response.status(403).json({ error: 'Acces refuzat.' });
+    if (Object.keys(request.query).length) return response.status(400).json({ error: 'Cerere invalidă.' });
+    return history(context.accountId, response);
+  });
+
+  const memberPath = '/api/members/:memberId/subscriptions';
+  app.get(memberPath, authenticated, staff, async (request, response) => {
+    const id = request.params.memberId;
+    const target = await db.account.findUnique({ where: { id }, select: {
+      enabled: true, roles: { where: { role: 'MEMBER' }, select: { role: true } },
+    } });
+    if (!target) return response.status(404).json({ error: 'Cont inexistent.' });
+    if (!target.enabled || !target.roles.length) return response.status(409).json({ error: 'Membru indisponibil.' });
+    return history(id, response);
+  });
+
+  app.post(memberPath, authenticated, csrf, staff, async (request, response) => {
+    const key = request.get('Idempotency-Key');
+    if (!isUuid(request.body?.planId) || Object.keys(request.body).length !== 1 ||
+        !isUuid(key)) {
+      return response.status(400).json({ error: 'Cerere invalidă.' });
+    }
+    const context = response.locals.context;
+    const memberId = request.params.memberId.toLowerCase();
+    const planId = request.body.planId.toLowerCase();
+    try {
+      const row = await db.$transaction(async tx => {
+        const id = purchaseId(context.accountId, key);
+        // Serialize this operator's retries across processes until the insert commits.
+        await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${id}::text, 0))`;
+        if (!await lockOperator(tx, context)) throw new Error('ACCESS_DENIED');
+        const receipt = await tx.subscription.findUnique({ where: { id } });
+        if (receipt) {
+          if (receipt.accountId !== memberId || receipt.planId !== planId) throw new Error('KEY_CONFLICT');
+          await requireMember(tx, memberId);
+          return receipt;
+        }
+        return activateSubscription(tx, memberId, planId, new Date(), id);
+      });
+      return response.status(201).json({ subscription: subscriptionView(row) });
+    } catch (error) {
+      if (error.message === 'ACCESS_DENIED') return response.status(403).json({ error: 'Acces refuzat.' });
+      if (error.message === 'PLAN_NOT_FOUND' || (error.message === 'MEMBER_REQUIRED' &&
+          !await db.account.count({ where: { id: memberId } }))) {
+        return response.status(404).json({ error: 'Cont sau plan inexistent.' });
+      }
+      if (['MEMBER_REQUIRED', 'INCOMPLETE_PLAN', 'INVALID_VALIDITY', 'KEY_CONFLICT'].includes(error.message)) {
+        return response.status(409).json({ error: 'Activarea nu este posibilă.' });
+      }
+      throw error;
+    }
   });
 
   app.use('/api', (_request, response) => response.sendStatus(404));

@@ -57,7 +57,7 @@
 
 ## Q-005 · Ce operații concrete poate efectua fiecare rol?
 - **Status:** investigating
-- **Partial answer:** D-006–D-010 acoperă conturile și rolurile. Catalogul rezervă înghețările retroactive managerului, cu motiv. Restul permisiunilor operaționale rămân în Q-014.
+- **Partial answer:** D-006–D-010 acoperă conturile și rolurile. Catalogul rezervă înghețările retroactive managerului, cu motiv. D-026 stabilește accesul comercial. Restul permisiunilor operaționale rămân în Q-014.
 - **Blocks:** Permisiunile pe funcționalități operaționale.
 - **Who answers:** Project owner
 
@@ -107,13 +107,13 @@
 ## Q-013 · Care sunt regulile reale pentru abonamente și pachete?
 - **Status:** investigating
 - **Partial answer:** [Oferta în RON](../../PLANS.md#22-lista-de-prețuri) și valabilitățile sunt documentate (2, 5a). D-022–D-024 stabilesc pentru aplicație activarea explicită, duratele comune ambelor servicii și păstrarea condițiilor de achiziție. Confirmarea practicii studioului privind activarea și duratele comune rămâne deschisă. NOR nu practică upgrade în cursul perioadei, off-peak sau produse simultane (4a–4b, D-015, D-016). Vezi [interviul](../../INTERVIEW.md).
-- **Blocks:** Ce valabilitate are o ședință cumpărată separat? Ce prețuri, intervale off-peak, ordine de consum, formulă pro-rata și rotunjire folosim pentru scenariile academice? Ce pachete permit înghețări și ce excepții medicale se aprobă?
+- **Blocks:** Cum configurăm abonamentele simultane după discuția cu profesorul (D-027)? Ce valabilitate are o ședință cumpărată separat? Ce prețuri, intervale off-peak, ordine de consum, formulă pro-rata și rotunjire folosim pentru scenariile academice? Ce pachete permit înghețări și ce excepții medicale se aprobă?
 - **Who answers:** Titulara proiectului
 
 
 ## Q-014 · Ce operații revin fiecărui rol în studio?
 - **Status:** investigating
-- **Partial answer:** Managerul poate administra orarul (D-019). Plata orară și angajarea cu normă întreagă sunt distincte. Au existat anulări plătite. 20 × 45 RON este un exemplu (1, 4e, 5d, D-021). Vezi [interviul](../../INTERVIEW.md).
+- **Partial answer:** În aplicație, D-026 stabilește drepturile comerciale. Managerul poate administra orarul (D-019). Plata orară și angajarea cu normă întreagă sunt distincte. Au existat anulări plătite. 20 × 45 RON este un exemplu (1, 4e, 5d, D-021). Vezi [interviul](../../INTERVIEW.md).
 - **Blocks:** Ce operațiuni, inclusiv check-in, revin fiecărui rol? Ce tarife și durate se plătesc pentru 50 de minute? Ce prag și condiții dau drept la plata integrală la anulare sau fără prezenți? Cum validăm o lună reală fără date confidențiale?
 - **Who answers:** Titulara proiectului
 

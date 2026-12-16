@@ -1,3 +1,5 @@
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from '@prisma/client';
 import { randomBytes, randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, expect, it } from 'vitest';
@@ -10,14 +12,16 @@ import { migrateTestDatabase } from './migrate.js';
 const origin = 'http://localhost:3000';
 const authSecret = randomBytes(32).toString('hex');
 const client = db => request(createApp({ db, origin, authSecret }));
-const accounts = [];
+// The API commits purchases across connections. Keep its catalog private even
+// while other suites seed and count all NOR products in the default schema.
+const schema = 'api_' + randomUUID().replaceAll('-', '');
 const serviceId = randomUUID();
 const planId = randomUUID();
 const single = randomUUID();
 const academic = randomUUID();
 const mine = '/api/me/subscriptions';
 const path = id => '/api/members/' + id + '/subscriptions';
-let db, api, csrf, manager, desk, member, other, instructor;
+let sharedUrl, db, api, csrf, manager, desk, member, other, instructor;
 
 async function session(activeRole, roles = [activeRole], expiresAt = new Date(Date.now() + 600000)) {
   const id = randomUUID();
@@ -27,12 +31,15 @@ async function session(activeRole, roles = [activeRole], expiresAt = new Date(Da
     roles: { create: roles.map(role => ({ role })) },
     sessions: { create: { activeRole, expiresAt, tokenHash: hashToken(token) } },
   } });
-  accounts.push(id);
   return { id, cookie: '__Host-p35-session=' + token };
 }
 
 beforeAll(async () => {
-  db = connectDatabase(migrateTestDatabase());
+  sharedUrl = migrateTestDatabase();
+  const connectionString = migrateTestDatabase(schema);
+  // Prisma qualifies generated queries. Raw SQL also needs the same search path.
+  const adapter = new PrismaPg({ connectionString, options: '-c search_path=' + schema }, { schema });
+  db = new PrismaClient({ adapter });
   api = client(db);
   csrf = await api.get('/api/csrf').expect(200);
   manager = await session('MANAGER');
@@ -54,13 +61,12 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (!db) return;
-  const accountId = { in: accounts };
-  await db.subscriptionFreeze.deleteMany({ where: { subscription: { accountId } } });
-  await db.subscription.deleteMany({ where: { accountId } });
-  await db.subscriptionPlan.deleteMany({ where: { serviceId } });
-  await db.service.deleteMany({ where: { id: serviceId } });
-  await db.account.deleteMany({ where: { id: accountId } });
-  await db.$disconnect();
+  try {
+    // The identifier is generated locally from a UUID, never from user input.
+    await db.$executeRawUnsafe(`DROP SCHEMA "${schema}" CASCADE`);
+  } finally {
+    await db.$disconnect();
+  }
 });
 
 function post(actor, id = member.id, key = randomUUID(), app = api) {
@@ -212,4 +218,15 @@ it('commits only one of two concurrent operations sharing an operator key', asyn
   expect(results.map(r => r.status).sort()).toEqual([201, 409]);
   expect(results.find(r => r.status === 409).body).not.toHaveProperty('subscription');
   expect(await db.subscription.count({ where: { accountId: owner.id } })).toBe(1);
+});
+
+it('keeps API fixtures invisible to parallel catalog readers in the shared test schema', async () => {
+  const reader = connectDatabase(sharedUrl);
+  try {
+    const where = { source: 'NOR', id: { in: [planId, single] } };
+    expect(await db.subscriptionPlan.count({ where })).toBe(2);
+    expect(await reader.subscriptionPlan.count({ where })).toBe(0);
+  } finally {
+    await reader.$disconnect();
+  }
 });

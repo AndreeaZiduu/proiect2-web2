@@ -115,6 +115,7 @@ model Subscription {
 }
 
 model SubscriptionFreeze {
+  overrideMinimumDuration Boolean @default(false)
   overrideAnnualLimit Boolean?
   excessDays          Int?
   id             String       @id @default(uuid()) @db.Uuid

@@ -245,16 +245,16 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
     async (request, response) => {
       const key = request.get('Idempotency-Key');
       const body = request.body ?? {};
-      const { startDate, endExclusive, reason, overrideAnnualLimit = false } = body;
-      if (!isUuid(key) || typeof overrideAnnualLimit !== 'boolean' ||
+      const { startDate, endExclusive, reason, overrideAnnualLimit = false, overrideMinimumDuration = false } = body;
+      if (!isUuid(key) || typeof overrideAnnualLimit !== 'boolean' || typeof overrideMinimumDuration !== 'boolean' ||
           (reason !== undefined && (typeof reason !== 'string' || !reason.trim())) ||
-          Object.keys(body).some(k => !['startDate', 'endExclusive', 'reason', 'overrideAnnualLimit'].includes(k))) {
+          Object.keys(body).some(k => !['startDate', 'endExclusive', 'reason', 'overrideAnnualLimit', 'overrideMinimumDuration'].includes(k))) {
         return response.status(400).json({ code: 'INVALID_REQUEST' });
       }
       const context = response.locals.context;
       const result = await recordFreeze(db, context, {
         id: operationId('freeze', context.accountId, key), subscriptionId: request.params.subscriptionId.toLowerCase(),
-        startDate, endExclusive, reason: reason?.trim(), overrideAnnualLimit,
+        startDate, endExclusive, reason: reason?.trim(), overrideAnnualLimit, overrideMinimumDuration,
       });
       const { freeze, originalExpiryDate, effectiveExpiry, annualUsage } = result;
       response.status(201).json({ freeze, originalExpiryDate, effectiveExpiry, annualUsage });

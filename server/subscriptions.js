@@ -57,18 +57,18 @@ export function annualUsage(ranges, maxDays, currentYear) {
     ({ year, usedDays, remainingDays: Math.max(0, maxDays - usedDays) }));
 }
 
-export function validateFreeze(candidate, history, policy, override = false, totals) {
+export function validateFreeze(candidate, history, policy, { overrideAnnualLimit, overrideMinimumDuration } = {}, totals) {
   const { minDays, maxDays } = policy ?? {};
   if (!Number.isSafeInteger(minDays) || minDays < 1 || !Number.isSafeInteger(maxDays) || maxDays < 1) {
     throw new Error('INVALID_POLICY');
   }
   const { start, end } = interval(candidate.startDate, candidate.endExclusive);
-  if (end - start < minDays) throw new Error('MIN_DAYS');
+  if (!overrideMinimumDuration && end - start < minDays) throw new Error('MIN_DAYS');
   checkedIntervals([...history, candidate]);
   const affected = annualUsage([candidate], maxDays);
   totals ??= annualUsage([...history, candidate], maxDays);
   const used = new Map(totals.map(row => [row.year, row.usedDays]));
-  if (!override && affected.some(({ year }) => used.get(year) > maxDays)) throw new Error('MAX_DAYS');
+  if (!overrideAnnualLimit && affected.some(({ year }) => used.get(year) > maxDays)) throw new Error('MAX_DAYS');
   return used.get(affected[0].year);
 }
 

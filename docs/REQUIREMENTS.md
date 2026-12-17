@@ -53,6 +53,8 @@ Statusul `neimplementat` indică o regulă generală pentru care lipsește înc�
 
 ## Matrice P35
 
+**Clarificări academice din 17.12.2026.** Potrivit profesorului, cerințele obligatorii și twist-ul trebuie implementate integral și active implicit. Particularitățile NOR pot fi configurabile. Sursa acestor reguli este răspunsul profesorului, separat de interviul cu managera NOR. [Registrul Q-018](agents/OPEN-QUESTIONS.md) detaliază aplicarea, inclusiv permisiunea de a folosi adresa facultății pentru Brevo și restricția de a trimite exclusiv către adrese de test.
+
 Surse: Catalog Web Avansat, Anul 3, pp. 3–11 și fișa P35 pp. 99–101. Laboratorul 2, pp. 12–17 și 20–21. Referință locală: feat/subscription-freezes la 12 decembrie 2026. [Dovezile de pe main](DEPLOY.md) sunt pentru 75ddcfa.
 
 TODO indică lipsa implementării sau a dovezii. PARTIAL indică acoperire incompletă. OK cere fișier și linie, test identificabil și verificarea fluxului conectat la API, interfață și live unde se aplică. Coloana finală indică o probă de executat, cu excepția rezultatelor legate explicit de o rulare. Înlocuiește pașii cu dovezi la verificare. Testele propuse nu se numără ca trecute.
@@ -104,15 +106,15 @@ TODO indică lipsa implementării sau a dovezii. PARTIAL indică acoperire incom
 |---|---|---|---|---|---|
 | P35-TW01 | Expirare corectă la orice dată după înghețări | PARTIAL | server/subscriptions.js:33, server/subscriptions.js:116 | reports the current freeze through C-007 and preserves the original expiry | Expirarea se recalculează din istoricul abonamentului. De demonstrat live. |
 | P35-TW02 | Respingerea înghețărilor suprapuse | PARTIAL | server/subscriptions.js:25, server/freezes.js:69 | serializes competing writes (%j) with a single winner | Suprapunerile pe același abonament sunt respinse. Pe abonamente diferite zilele se adună. Repetă în CI. |
-| P35-TW03 | Maximum N zile pe an | PARTIAL | server/subscriptions.js:44, server/freezes.js:69 | serializes competing writes on different plans and rejects the second over budget | N = 30 pe membru și an. Teste locale pentru repartizare, concurență și derogări explicite. Confirmă în CI. |
-| P35-TW04 | Minimum M zile pe înghețare | PARTIAL | server/subscriptions.js:60 | enforces four days, adjacency, overlap and the purchased eligibility snapshot | Trei zile respinse și patru acceptate, inclusiv peste Anul Nou. Confirmă în CI. |
+| P35-TW03 | Maximum N zile pe an | PARTIAL | server/subscriptions.js:44, server/freezes.js:69 | serializes competing writes on different plans and rejects the second over budget | N = 30 pe membru și an. Teste locale pentru repartizare, concurență și derogare anuală independentă. Dacă se încalcă și M, ambele autorizări sunt obligatorii. Confirmă în CI. |
+| P35-TW04 | Minimum M zile pe înghețare | PARTIAL | server/subscriptions.js:60 | enforces four days, adjacency, overlap and the purchased eligibility snapshot | M = 4 implicit. Pentru 1–3 zile, doar managerul cu justificare și autorizare explicită. Audit și idempotență verificate local în test/subscriptions.api.test.js. Confirmă în CI. |
 | P35-TW05 | Retroactiv doar pentru manager cu motiv | PARTIAL | server/subscriptions.js:75, server/freezes.js:69 | requires separate authority for retrospective dates and excess days | Retroactivitatea necesită manager și justificare. Depășirea N necesită și opțiunea explicită. De demonstrat live. |
 | P35-TW06 | Upgrade în cursul unui abonament înghețat | TODO | — | — | Reconstituie scenariul din fișă și compară cu calculul validat. |
 | P35-TW07 | Suma pro-rata corectă la orice dată | TODO | — | — | Compară rezultatele înainte și după schimbarea planului. |
-| P35-TW08 | Abonament lunar și pachet separat de 10 ședințe simultan | PARTIAL | server/subscriptions.js:125 | keeps academic unlimited and ten-credit expiries independent | Verifică același membru cu ambele produse. |
+| P35-TW08 | Abonament lunar și pachet separat de 10 ședințe simultan | PARTIAL | server/subscriptions.js:125 | keeps academic unlimited and ten-credit expiries independent | Verifică și activarea/dezactivarea din setări, implicit activă la evaluare. |
 | P35-TW09 | Soldul ședințelor și expirarea independentă a pachetului | PARTIAL | server/subscriptions.js:164 | keeps academic unlimited and ten-credit expiries independent | Creditele inițiale și expirarea independentă sunt verificate. Rămâne de verificat soldul după consum, restituire și expirare. |
-| P35-TW10 | Ordinea de consum stabilită de studio | TODO | — | — | Verifică produsul folosit când ambele sunt eligibile. |
-| P35-TW11 | Plata pe baza prezenților, distinct de rezervări | TODO | — | — | Include o rezervare fără prezență. |
+| P35-TW10 | Ordinea de consum stabilită de studio | TODO | — | — | Selecție automată după regula managerului, cu schimbare de către clientă la rezervare. Testează ambele politici. |
+| P35-TW11 | Plata pe baza prezenților, distinct de rezervări | TODO | — | — | Ambele metode sunt configurabile. Calculul după participanți trebuie să funcționeze integral și implicit. Include o rezervare fără prezență. |
 | P35-TW12 | Plata clasei anulate târziu | TODO | — | — | Compară cu politica reală. |
 | P35-TW13 | Scenariu combinat cu înghețare de 10 zile, upgrade și pachet separat | PARTIAL | server/freezes.js:69 | counts parallel subscriptions separately and accepts exactly thirty days | Suspendarea de 10 zile și expirările sunt acoperite separat. Lipsesc scenariul integrat cu upgrade, pro-rata, soldul și ordinea de consum. |
 
@@ -122,7 +124,7 @@ TODO indică lipsa implementării sau a dovezii. PARTIAL indică acoperire incom
 |---|---|---|---|---|---|
 | P35-I01 | Interviu cu managerul și cu un instructor, inclusiv dificultățile sistemului actual | PARTIAL | — | — | [Interviu deschis](../INTERVIEW.md), acord, date și dificultăți. B. M. confirmă ambele roluri în răspunsul 3. |
 | P35-I02 | Orar și planuri reale ale studioului | PARTIAL | — | — | [Oferta și disponibilitatea](../PLANS.md) din 4–17 ianuarie 2027. Orarul complet și capacitatea rămân în Q-011. |
-| P35-I03 | Reguli reale pentru înghețări, absențe, ordinea consumului și plata instructorilor | PARTIAL | — | — | [Cazuri de calcul](../PLANS.md) și [răspunsurile 1, 2, 4 și 5](../INTERVIEW.md). Ordinea consumului, limitele și plata rămân parțial neclarificate (Q-013, Q-014, Q-016, Q-017). |
+| P35-I03 | Reguli reale pentru înghețări, absențe, ordinea consumului și plata instructorilor | PARTIAL | — | — | [Cazuri de calcul](../PLANS.md) și [răspunsurile 1, 2, 4 și 5](../INTERVIEW.md). Separă practicile studioului (Q-013, Q-014) de clarificările academice (Q-018). |
 
 ### Definition of Done · catalog p. 101
 

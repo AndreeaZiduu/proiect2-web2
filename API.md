@@ -103,7 +103,8 @@ zile consecutive, cu reluarea accesului la 4 ianuarie.
 
 Datele civile YYYY-MM-DD se interpretează în Europe/Bucharest. Serverul
 stabilește autorul, momentul și limitele. Sunt acceptate suplimentar doar
-`reason` (justificare administrativă nevidă) și `overrideAnnualLimit` (boolean,
+`reason` (justificare administrativă nevidă) și două câmpuri booleene,
+`overrideMinimumDuration` și `overrideAnnualLimit` (ambele
 implicit false). Nu transmiteți diagnostice sau documente medicale.
 
 | Operație | MEMBER | INSTRUCTOR | RECEPTIONIST | MANAGER |
@@ -113,6 +114,7 @@ implicit false). Nu transmiteți diagnostice sau documente medicale.
 | Suspendare obișnuită proprie | Da | Nu | Nu | Nu |
 | Suspendare pentru un membru | Nu | Nu | Da | Da |
 | Început anterior zilei curente | Nu | Nu | Nu | Da, cu motiv |
+| Interval de 1–3 zile | Nu | Nu | Nu | Da, explicit și cu motiv |
 | Depășirea plafonului anual | Nu | Nu | Nu | Da, explicit și cu motiv |
 
 O suspendare retroactivă necesită `reason`. Depășirea plafonului cere în plus
@@ -135,7 +137,10 @@ verifică o singură dată. În primul exemplu se consumă o zi în 2026 și tre
 consumă 20. Pe același abonament sunt permise intervalele adiacente.
 Începutul trebuie să fie cel puțin data activării și strict anterior
 expirării efective anterioare. Sfârșitul poate depăși acea expirare.
-O derogare înlătură exclusiv plafonul anual pentru operația respectivă.
+Pentru 1–3 zile managerul trebuie să trimită `overrideMinimumDuration: true`
+și `reason`. Dacă intervalul depășește și plafonul anual, sunt obligatorii
+ambele autorizări explicite. Nicio derogare nu permite intervale sub o zi
+sau suprapuneri pe același abonament.
 
 Răspunsul 201 cuprinde `freeze`, `originalExpiryDate`, `effectiveExpiry`
 și `annualUsage` în formatul C-009. Refolosirea aceleiași chei de către
@@ -156,7 +161,8 @@ Fiecare an include `year`, `usedDays` (inclusiv derogări) și
 `remainingDays` (minimum zero). Fiecare interval include `id`, `startDate`,
 `endExclusive`, `days` și `excessDays` (numai zilele noi peste plafon,
 însumate pentru anii afectați). Personalul autorizat vede și `createdAt`,
-`createdById`, `reason` și `overrideAnnualLimit`. Datele istorice necunoscute
+`createdById`, `reason`, `overrideAnnualLimit` și `overrideMinimumDuration`.
+Ultimul câmp este false pentru operațiile anterioare introducerii derogării. Datele istorice necunoscute
 rămân null. Eligibilitatea necunoscută nu permite o nouă suspendare.
 
 Ambele contracte resping parametrii de interogare. Erorile de domeniu

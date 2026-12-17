@@ -8,8 +8,8 @@ function view(row, staff) {
   const startDate = iso(row.startDate);
   const endExclusive = iso(row.endExclusive);
   const { start, end } = interval(startDate, endExclusive);
-  const { id, excessDays, overrideAnnualLimit, reason, createdById, createdAt } = row;
-  const audit = staff ? { overrideAnnualLimit, reason, createdById, createdAt } : {};
+  const { id, excessDays, overrideAnnualLimit, overrideMinimumDuration, reason, createdById, createdAt } = row;
+  const audit = staff ? { overrideAnnualLimit, overrideMinimumDuration, reason, createdById, createdAt } : {};
   return { id, startDate, endExclusive, days: end - start, excessDays, ...audit };
 }
 
@@ -68,7 +68,7 @@ async function lockSubscription(tx, context, subscriptionId, id) {
 }
 
 export async function recordFreeze(db, context, candidate, policy = freezePolicy, today = () => studioDate(new Date())) {
-  const { id, subscriptionId, startDate, endExclusive, reason = null, overrideAnnualLimit = false } = candidate;
+  const { id, subscriptionId, startDate, endExclusive, reason = null, overrideAnnualLimit = false, overrideMinimumDuration = false } = candidate;
   const limits = { ...policy };
   const { maxDays } = limits;
   const requested = { startDate, endExclusive };
@@ -77,12 +77,13 @@ export async function recordFreeze(db, context, candidate, policy = freezePolicy
   return db.$transaction(async tx => {
     const sub = await lockSubscription(tx, context, subscriptionId, id);
     const asOf = today();
-    if (overrideAnnualLimit) checkRetroactiveFreeze(context.activeRole, reason);
+    if (overrideAnnualLimit || overrideMinimumDuration) checkRetroactiveFreeze(context.activeRole, reason);
     if (!sub.freezeEligible || sub.initialSessionLimit === 1) throw new Error('INELIGIBLE');
     const existing = await tx.subscriptionFreeze.findUnique({ where: { id } });
     if (existing && (existing.createdById !== context.accountId || existing.subscriptionId !== subscriptionId ||
         iso(existing.startDate) !== startDate || iso(existing.endExclusive) !== endExclusive ||
-        existing.reason !== reason || existing.overrideAnnualLimit !== overrideAnnualLimit)) {
+        existing.reason !== reason || existing.overrideAnnualLimit !== overrideAnnualLimit ||
+        existing.overrideMinimumDuration !== overrideMinimumDuration)) {
       throw new Error('KEY_CONFLICT');
     }
     const originalExpiryDate = iso(sub.originalExpiryDate);
@@ -96,14 +97,14 @@ export async function recordFreeze(db, context, candidate, policy = freezePolicy
       if (startDate < asOf) checkRetroactiveFreeze(context.activeRole, reason);
       const previous = calculateEffectiveExpiry(originalExpiryDate, own);
       if (startDate < iso(sub.startDate) || startDate >= previous) throw new Error('OUTSIDE_VALIDITY');
-      validateFreeze(requested, own, limits, overrideAnnualLimit, usage);
+      validateFreeze(requested, own, limits, { overrideAnnualLimit, overrideMinimumDuration }, usage);
       // Attribute only the excess introduced by this operation in each affected year.
       const totals = new Map(usage.map(r => [r.year, r.usedDays]));
       const excessDays = annualUsage([requested], maxDays).reduce((total, { year, usedDays }) =>
         total + Math.min(usedDays, Math.max(0, totals.get(year) - maxDays)), 0);
       row = await tx.subscriptionFreeze.create({ data: {
         id, subscriptionId, startDate: new Date(startDate), endExclusive: new Date(endExclusive),
-        createdById: context.accountId, reason, overrideAnnualLimit, excessDays,
+        createdById: context.accountId, reason, overrideAnnualLimit, overrideMinimumDuration, excessDays,
       } });
       own.push(requested);
     }

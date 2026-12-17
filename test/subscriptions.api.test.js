@@ -420,3 +420,44 @@ it('reports the current freeze through C-007 and preserves the original expiry',
     originalExpiryDate: originalExpiryDate.toISOString().slice(0, 10),
     effectiveExpiry: result.body.effectiveExpiry });
 });
+
+it('requires explicit manager approval for short freezes and audits retries once', async () => {
+  const owner = await session('MEMBER');
+  const { id } = await purchase(owner);
+  const key = randomUUID();
+  const short = { ...dates('2090-01-02', '2090-01-03'), overrideMinimumDuration: true, reason: 'Excepție' };
+  for (const actor of [owner, desk, instructor]) await freeze(actor, id).send(short).expect(403);
+  for (const reason of [undefined, '  ']) await freeze(manager, id).send({ ...short, reason }).expect(400);
+  await freeze(manager, id).send({ ...short, overrideMinimumDuration: 'true' }).expect(400);
+  await freeze(manager, id).send({ ...short, endExclusive: short.startDate }).expect(400);
+  const standard = { ...short, overrideMinimumDuration: false };
+  await freeze(manager, id).send(standard).expect(409).expect({ code: 'MINIMUM_DURATION_NOT_MET' });
+  const first = await freeze(manager, id, key).send(short).expect(201);
+  const retry = await freeze(manager, id, key).send(short).expect(201);
+  expect(retry.body).toEqual(first.body);
+  await freeze(manager, id, key).send(standard).expect(409).expect({ code: 'KEY_CONFLICT' });
+  await freeze(manager, id).send(short).expect(409).expect({ code: 'FREEZE_OVERLAP' });
+  const staff = await api.get(staffHistory(owner, id)).set('Cookie', desk.cookie).expect(200);
+  expect(staff.body.freezes).toMatchObject([{ ...short, days: 1, excessDays: 0, overrideAnnualLimit: false,
+    createdById: manager.id, createdAt: expect.any(String) }]);
+  const personal = await api.get(ownHistory(id)).set('Cookie', owner.cookie).expect(200);
+  for (const field of ['overrideMinimumDuration', 'reason', 'createdAt', 'createdById']) {
+    expect(personal.body.freezes[0]).not.toHaveProperty(field);
+  }
+});
+
+it('requires both overrides when three days exceed the annual budget', async () => {
+  const owner = await session('MEMBER');
+  const a = await purchase(owner);
+  const b = await purchase(owner);
+  await freeze(owner, a.id).send(dates('2090-01-01', '2090-01-30')).expect(201);
+  const short = { ...dates('2090-01-02', '2090-01-05'), reason: exception.reason };
+  await freeze(manager, b.id).send({ ...short, ...exception }).expect(409).expect({ code: 'MINIMUM_DURATION_NOT_MET' });
+  const minimum = { ...short, overrideMinimumDuration: true };
+  await freeze(manager, b.id).send(minimum).expect(409).expect({ code: 'ANNUAL_LIMIT_EXCEEDED' });
+  const both = { ...minimum, ...exception };
+  const result = await freeze(manager, b.id).send(both).expect(201);
+  expect(result.body.annualUsage).toContainEqual({ year: 2090, usedDays: 32, remainingDays: 0 });
+  const staff = await api.get(staffHistory(owner, b.id)).set('Cookie', manager.cookie).expect(200);
+  expect(staff.body.freezes).toMatchObject([{ ...both, excessDays: 2 }]);
+});

@@ -246,10 +246,10 @@
 
 ## D-031 · Eligibilitate și derogări individuale
 - **Status:** approved
-- **Rule:** Păstrăm eligibilitatea planului la achiziție. Un singur credit sau eligibilitatea necunoscută împiedică înghețarea. Membrul poate suspenda direct abonamentele proprii. Recepția și managerul pot opera pentru membri. Instructorul nu are acces. Doar managerul poate înregistra retroactiv cu justificare. Numai managerul poate depăși explicit N cu justificare, inclusiv într-o singură suspendare. Condițiile sunt cumulative. Păstrăm autorul, momentul, perioada, justificarea administrativă și zilele suplimentare. Nu cerem diagnostice sau documente medicale. Zilele suplimentare intră în total, disponibilul standard rămâne minimum zero.
+- **Rule:** Păstrăm eligibilitatea planului la achiziție. Un singur credit sau eligibilitatea necunoscută împiedică înghețarea. Membrul poate suspenda direct abonamentele proprii. Recepția și managerul pot opera pentru membri. Instructorul nu are acces. Doar managerul poate înregistra retroactiv cu justificare. Numai managerul poate autoriza explicit, cu justificare, un interval sub M (cel puțin o zi) sau depășirea lui N, inclusiv într-o singură suspendare. Pentru încălcarea ambelor limite sunt necesare ambele autorizări independente. Păstrăm tipul fiecărei derogări conform clarificării profesorului din 17.12.2026 (Q-016). Condițiile sunt cumulative. Păstrăm autorul, momentul, perioada, justificarea administrativă și zilele suplimentare. Nu cerem diagnostice sau documente medicale. Zilele suplimentare intră în total, disponibilul standard rămâne minimum zero.
 - **Why:** Derogarea individuală decisă în afara aplicației nu modifică politica și nu exceptă celelalte validări. Vezi [matricea](../../API.md#c-008--înregistrarea-înghețărilor).
 - **Evidence:** Aprobarea etapei 2, [motor](../../server/freezes.js) și [teste HTTP](../../test/subscriptions.api.test.js).
-- **Confirmed:** 2026-12-16
+- **Confirmed:** 2026-12-17
 
 ## D-032 · Serializarea înghețărilor pe membru
 - **Status:** approved

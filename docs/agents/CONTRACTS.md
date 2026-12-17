@@ -67,15 +67,15 @@ C-001 și D-005 rămân doar pentru istoricul prototipului local.
 
 ## C-008 · Înregistrarea înghețărilor
 - **Status:** approved
-- **Interface:** POST /api/subscriptions/:subscriptionId/freezes cere Idempotency-Key UUID, startDate și endExclusive. Se aplică D-028–D-032. Numai managerul poate autoriza explicit depășirea prin overrideAnnualLimit. Vezi [contractul și matricea](../../API.md#c-008--înregistrarea-înghețărilor).
+- **Interface:** POST /api/subscriptions/:subscriptionId/freezes cere Idempotency-Key UUID, startDate și endExclusive. Se aplică D-028–D-032. Numai managerul cu justificare poate autoriza explicit 1–3 zile prin overrideMinimumDuration sau depășirea plafonului prin overrideAnnualLimit. Ambele câmpuri sunt booleene, implicit false, independente și verificate la reutilizarea cheii. Ambele sunt necesare când se încalcă ambele limite. Vezi [contractul și matricea](../../API.md#c-008--înregistrarea-înghețărilor).
 - **Evidence:** [Rute](../../server/app.js), [tranzacție](../../server/freezes.js), [teste](../../test/subscriptions.api.test.js).
-- **Confirmed:** 2026-12-16
+- **Confirmed:** 2026-12-17
 
 ## C-009 · Istoricul înghețărilor
 - **Status:** approved
-- **Interface:** GET /api/me/subscriptions/:subscriptionId/freezes pentru titular și GET /api/members/:memberId/subscriptions/:subscriptionId/freezes pentru recepție și manager. Returnăm perioadele, expirarea și consumul anual. Auditul intern rămâne rezervat personalului autorizat. Vezi [API](../../API.md#c-009--istoricul-înghețărilor).
+- **Interface:** GET /api/me/subscriptions/:subscriptionId/freezes pentru titular și GET /api/members/:memberId/subscriptions/:subscriptionId/freezes pentru recepție și manager. Returnăm perioadele, expirarea și consumul anual. Doar personalul autorizat vede auditul intern (overrideMinimumDuration, overrideAnnualLimit, createdById, createdAt și reason). Vezi [API](../../API.md#c-009--istoricul-înghețărilor).
 - **Evidence:** [Istoric](../../server/freezes.js) și [teste](../../test/subscriptions.api.test.js). C-007 reflectă starea și expirarea actualizate.
-- **Confirmed:** 2026-12-16
+- **Confirmed:** 2026-12-17
 
 ## Consumed
 

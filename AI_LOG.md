@@ -35,3 +35,21 @@
 - Am primit: O soluție care verifică perioadele de înghețare și recalculează data expirării abonamentului.
 - Ce am respins sau corectat și de ce: Am cerut verificări suplimentare pentru a evita suprapunerea perioadelor și problemelor cauzate de cereri simultane.
 - Ce am învățat: Testele trebuie să verifice toate posibilitățile care se pot întâmpla, chiar și cele mai neobișnuite, deoarece pot produce erori care nu apar în utilizarea normală a aplicației.
+
+## 2026-12-13 · Dezvoltarea interfeței AMA Pilates
+- Am cerut: Implementarea în React a mockup-urilor aprobate și proiectarea paginii de înregistrare.
+- Am primit: O interfață funcțională pentru autentificare și selectarea rolurilor, precum și mockup-ul paginii de înregistrare.
+- Ce am respins sau corectat și de ce: Am observat că aplicația bloca autentificările după mai multe conectări reușite și am cerut corectarea acestei probleme.
+- Ce am învățat: Că este importantă testarea manuală a aplicației, chiar dacă testele automate au trecut.
+
+## 2026-12-15 · Documentarea interviului și implementarea catalogului
+- Am cerut: Organizarea informațiilor obținute din interviu și implementarea catalogului de servicii pe baza ofertei reale a studioului.
+- Am primit: Documentele INTERVIEW.md și PLANS.md completate, și implementarea serviciilor și abonamentelor.
+- Ce am respins sau corectat și de ce: Separarea ofertei reale a studioului de produsele obligatorii din cerințele proiectului, deorecea acestea nu coincid în totalitate.
+- Ce am învățat: Importanța stabilirii regulilor de business înainte de implementare.
+
+## 2026-12-16 · Implementarea API-ului și a regulilor de înghțare a abonamentelor
+- Am cerut: Implementarea API-ului pentru gestionarea abonamentelor și a regulilor de înghețare, conform cerințelor twist-ului.
+- Am primit: Un backend funcțional pentru gestionarea abonamentelor, cu verificarea permisiunilor utilizatorilor și a limitelor de înghețare.
+- Ce am respins sau corectat și de ce: Am modificat durata minimă de înghțare propusă de agent de la 7 la 4 zile și am decis să amân integrarea unor modificări și funcționalități până la clarificarea unor cerințe cu profesorul.
+- Ce am învățat: Faptul că toate testele automate trec nu garantează respectarea integrală a cerințelor și este importantă verificarea conformității implementării cu cerințele obligatorii.

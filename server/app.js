@@ -1,6 +1,8 @@
+import { managerSettings } from './consumption-settings.js';
+import { creditHistory } from './session-credits.js';
 import { freezeHistory, recordFreeze } from './freezes.js';
-import { activateSubscription, isUuid, listSubscriptions, publicCatalog, requireMember, studioDate, subscriptionView } from './subscriptions.js';
-import { canManageSubscriptions, lockOperator, permits, hashToken, selectRole, sessionContext, startSession } from './authorization.js';
+import { activateSubscription, isUuid, listSubscriptions, publicCatalog, studioDate, subscriptionView } from './subscriptions.js';
+import { canManageSubscriptions, permits, hashToken, selectRole, sessionContext, startSession } from './authorization.js';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
@@ -203,19 +205,8 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
     const memberId = request.params.memberId.toLowerCase();
     const planId = request.body.planId.toLowerCase();
     try {
-      const row = await db.$transaction(async tx => {
-        const id = operationId('subscription', context.accountId, key);
-        // Serialize this operator's retries across processes until the insert commits.
-        await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${id}::text, 0))`;
-        if (!await lockOperator(tx, context)) throw new Error('ACCESS_DENIED');
-        const receipt = await tx.subscription.findUnique({ where: { id } });
-        if (receipt) {
-          if (receipt.accountId !== memberId || receipt.planId !== planId) throw new Error('KEY_CONFLICT');
-          await requireMember(tx, memberId);
-          return receipt;
-        }
-        return activateSubscription(tx, memberId, planId, new Date(), id);
-      });
+      const id = operationId('subscription', context.accountId, key);
+      const row = await activateSubscription(db, memberId, planId, new Date(), id, context);
       return response.status(201).json({ subscription: subscriptionView(row) });
     } catch (error) {
       if (error.message === 'ACCESS_DENIED') return response.status(403).json({ error: 'Acces refuzat.' });
@@ -223,14 +214,14 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
           !await db.account.count({ where: { id: memberId } }))) {
         return response.status(404).json({ error: 'Cont sau plan inexistent.' });
       }
-      if (['MEMBER_REQUIRED', 'INCOMPLETE_PLAN', 'INVALID_VALIDITY', 'KEY_CONFLICT'].includes(error.message)) {
+      if (['SIMULTANEOUS_DISABLED', 'UNKNOWN_TERMS', 'MEMBER_REQUIRED', 'INCOMPLETE_PLAN', 'INVALID_VALIDITY', 'KEY_CONFLICT'].includes(error.message)) {
         return response.status(409).json({ error: 'Activarea nu este posibilă.' });
       }
       throw error;
     }
   });
 
-  function freezeAccess(roles) {
+  function subscriptionAccess(roles) {
     return (request, response, next) => {
       if (!permits(response.locals.context, roles)) return response.status(403).json({ code: 'ACCESS_DENIED' });
       if (Object.keys(request.query).length || !Object.values(request.params).every(isUuid)) {
@@ -240,8 +231,19 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
     };
   }
 
+  const settingsPath = '/api/settings/consumption';
+  app.get(settingsPath, authenticated, subscriptionAccess(['MANAGER']), async (_request, response) => {
+    response.json(await managerSettings(db, response.locals.context));
+  });
+  app.put(settingsPath, authenticated, csrf, subscriptionAccess(['MANAGER']), async (request, response) => {
+    const { policy, simultaneous } = request.body ?? {};
+    if (!['UNLIMITED_FIRST', 'PACKAGE_FIRST'].includes(policy) || typeof simultaneous !== 'boolean' ||
+        Object.keys(request.body).length !== 2) return response.status(400).json({ code: 'INVALID_REQUEST' });
+    response.json(await managerSettings(db, response.locals.context, { policy, simultaneous }));
+  });
+
   const writeFreeze = '/api/subscriptions/:subscriptionId/freezes';
-  app.post(writeFreeze, authenticated, csrf, freezeAccess(['MEMBER', 'RECEPTIONIST', 'MANAGER']),
+  app.post(writeFreeze, authenticated, csrf, subscriptionAccess(['MEMBER', 'RECEPTIONIST', 'MANAGER']),
     async (request, response) => {
       const key = request.get('Idempotency-Key');
       const body = request.body ?? {};
@@ -260,20 +262,32 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
       response.status(201).json({ freeze, originalExpiryDate, effectiveExpiry, annualUsage });
     });
 
-  app.get('/api/me/subscriptions/:subscriptionId/freezes', authenticated, freezeAccess(['MEMBER']),
+  app.get('/api/me/subscriptions/:subscriptionId/freezes', authenticated, subscriptionAccess(['MEMBER']),
     async (request, response) => {
       response.json(await freezeHistory(db, response.locals.context, response.locals.context.accountId,
         request.params.subscriptionId.toLowerCase(), false));
     });
 
-  app.get(memberPath + '/:subscriptionId/freezes', authenticated, freezeAccess(['RECEPTIONIST', 'MANAGER']),
+  app.get(memberPath + '/:subscriptionId/freezes', authenticated, subscriptionAccess(['RECEPTIONIST', 'MANAGER']),
     async (request, response) => {
       response.json(await freezeHistory(db, response.locals.context, request.params.memberId.toLowerCase(),
         request.params.subscriptionId.toLowerCase(), true));
     });
 
+  app.get('/api/me/subscriptions/:subscriptionId/credits', authenticated, subscriptionAccess(['MEMBER']),
+    async (request, response) => {
+      response.json(await creditHistory(db, response.locals.context, response.locals.context.accountId,
+        request.params.subscriptionId.toLowerCase(), false));
+    });
+
+  app.get(memberPath + '/:subscriptionId/credits', authenticated, subscriptionAccess(['RECEPTIONIST', 'MANAGER']),
+    async (request, response) => {
+      response.json(await creditHistory(db, response.locals.context, request.params.memberId.toLowerCase(),
+        request.params.subscriptionId.toLowerCase(), true));
+    });
+
   app.use('/api', (error, request, response, next) => {
-    if (!request.route?.path?.endsWith('/freezes')) return next(error);
+    if (request.route?.path !== settingsPath && !/\/(freezes|credits)$/.test(request.route?.path)) return next(error);
     const errors = {
       INVALID_DATE: [400], INVALID_INTERVAL: [400], REASON_REQUIRED: [400],
       ACCESS_DENIED: [403], MANAGER_REQUIRED: [403], SUBSCRIPTION_NOT_FOUND: [404],

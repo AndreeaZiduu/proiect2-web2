@@ -32,12 +32,19 @@
 - D-024 · Păstrarea condițiilor de achiziție
 - D-025 · Catalogul public NOR
 - D-026 · Accesul comercial prin rolul activ
-- D-027 · Achiziții simultane în etapa 1B
 - D-028 · Politica standard de înghețare
 - D-029 · Alocarea zilelor pe ani calendaristici
 - D-030 · Intervale și suprapuneri pe abonament
 - D-031 · Eligibilitate și derogări individuale
 - D-032 · Serializarea înghețărilor pe membru
+- D-033 · Registrul ședințelor
+- D-034 · Restituirea la anulare
+- D-035 · Politica managerului
+- D-036 · Departajarea achizițiilor
+- D-037 · Eligibilitatea la momentul clasei
+- D-038 · Serializarea utilizărilor
+- D-039 · Configurarea simultaneității
+- D-040 · Alegerea manuală
 
 ---
 
@@ -53,7 +60,7 @@
 - **Rule:** P35 folosește React și Vite, Node.js 22 și Express, PostgreSQL 16 și Prisma cu migrări versionate, Vitest și Supertest. Testele de integrare din CI folosesc PostgreSQL real.
 - **Why:** Stack-ul acoperă buildul de producție, reutilizează PostgreSQL 16 și permite testarea fluxurilor HTTP cu o bază reală.
 - **Evidence:** Stack confirmat de titulara proiectului în planul pentru Laboratorul 2, secțiunile A și B.
-- **Confirmed:** 2026-12-12
+- **Confirmed:** 2026-12-17
 
 ## D-003 · GitHub Container Registry pentru imaginea aplicației
 - **Status:** approved
@@ -74,7 +81,7 @@
 - **Rule:** Un cont poate avea mai multe roluri distincte din MEMBER, INSTRUCTOR, RECEPTIONIST și MANAGER. Serverul verifică la fiecare operație apartenența și permisiunea rolului activ, fără moștenire sau cumul. Lipsa autentificării produce 401, lipsa permisiunii 403. Retragerea se aplică și sesiunilor existente. Fără roluri nu există acces operațional.
 - **Why:** O persoană poate lucra în studio și participa ca membru cu același cont.
 - **Evidence:** Confirmarea titularei proiectului pentru alegerea B pentru contexte separate, Q-006 și Q-008. Vezi [matricea](../REQUIREMENTS.md).
-- **Confirmed:** 2026-12-12
+- **Confirmed:** 2026-12-17
 
 ## D-007 · Înregistrare publică și profil
 - **Status:** approved
@@ -109,21 +116,21 @@
 - **Rule:** Păstrăm D-001–D-003, DuckDNS și backupul manual verificat. Nu automatizăm backupul. Prioritizăm twist-ul și cerințele obligatorii. Înregistrăm încasările manual, fără Stripe. Domeniu propriu, servicii și dependențe suplimentare doar cu necesitate demonstrată și aprobare.
 - **Why:** Catalogul permite încasări manuale. Limităm costurile și complexitatea pentru examen.
 - **Evidence:** Confirmarea titularei proiectului pentru aprobarea explicită a încasărilor manuale și a limitelor de infrastructură, Catalog p. 100. Vezi [matricea](../REQUIREMENTS.md).
-- **Confirmed:** 2026-12-12
+- **Confirmed:** 2026-12-17
 
 ## D-012 · Expirarea abonamentului după înghețări
 - **Status:** approved
 - **Rule:** Păstrăm expirarea inițială și intervalele de înghețare. Recalculăm determinist expirarea efectivă din istoric, conform politicii validate.
 - **Why:** Repetarea calculului trebuie să ofere același rezultat. Istoricul explică prelungirile.
 - **Evidence:** Aprobare explicită a planului pentru twist. [Calcul și teste](../../test/subscriptions.test.js). Convențiile reale sunt deschise în Q-013.
-- **Confirmed:** 2026-12-12
+- **Confirmed:** 2026-12-17
 
 ## D-013 · Serializarea înghețărilor pe abonament
 - **Status:** approved
 - **Rule:** În tranzacție blocăm abonamentul înainte de citirea istoricului, apoi reverificăm limitele și suprapunerile înainte de salvare.
 - **Why:** Cererile concurente pot altfel valida același istoric și accepta două intervale incompatibile.
 - **Evidence:** Aprobare explicită a planului pentru twist. [Concurență PostgreSQL](../../test/subscriptions.integration.test.js).
-- **Confirmed:** 2026-12-12
+- **Confirmed:** 2026-12-17
 
 ## D-014 · Argon2id și migrarea progresivă a parolelor
 - **Status:** approved
@@ -137,28 +144,28 @@
 - **Rule:** Folosim prețurile în RON din [oferta NOR](../../PLANS.md#22-lista-de-prețuri) pentru Reformer 1:1 și grup, la ședință sau în pachete de 4, 8 și 12. Valabilitățile comunicate sunt o lună, șase săptămâni și respectiv două luni. Convențiile rămân în Q-013 și Q-016.
 - **Why:** Lista primită de la manageră clarifică oferta descrisă inițial.
 - **Evidence:** INTERVIEW.md, răspunsurile [1](../../INTERVIEW.md#1-abonamente-neprezentări-și-plata-instructorilor--10-decembrie-2026), [2](../../INTERVIEW.md#2-valabilitatea-și-suspendarea-abonamentelor--11-decembrie-2026), [4a](../../INTERVIEW.md#4a-oferta-și-calendarul-claselor), [5a](../../INTERVIEW.md#5a-prețurile-pachetelor). Vezi [datele și sursele](../../PLANS.md).
-- **Confirmed:** 2026-12-15
+- **Confirmed:** 2026-12-17
 
 ## D-016 · Oferta reală și scenariile academice
 - **Status:** approved
 - **Rule:** Separăm oferta NOR de abonamentul lunar nelimitat, pachetul de 10 ședințe, accesul off-peak, produsele simultane, ordinea de consum și schimbarea planului în ambele sensuri cu pro-rata. Păstrăm aceste cerințe P35 și indicăm separat proveniența parametrilor (Q-013).
 - **Why:** Studioul reînnoiește pachetele după consum. Catalogul pp. 100–101 cere și scenarii suplimentare, conform priorităților D-011.
 - **Evidence:** INTERVIEW.md, răspunsurile [4a](../../INTERVIEW.md#4a-oferta-și-calendarul-claselor), [4b](../../INTERVIEW.md#4b-două-abonamente-active-și-trecerea-la-un-pachet-mai-scump). Vezi [datele și sursele](../../PLANS.md).
-- **Confirmed:** 2026-12-15
+- **Confirmed:** 2026-12-17
 
 ## D-017 · Rezervări, anulări și neprezentări
 - **Status:** approved
 - **Rule:** Rezervarea dintr-un pachet NOR consumă un credit. Neprezentarea păstrează debitarea unică. Termenul comunicat pentru anulare fără pierdere este de 24 de ore. Penalizarea rămâne configurabilă (P35-F14). Q-012 urmărește cazurile-limită.
 - **Why:** Studioul folosește credite digitale pentru a gestiona neprezentările.
 - **Evidence:** INTERVIEW.md, răspunsurile [1](../../INTERVIEW.md#1-abonamente-neprezentări-și-plata-instructorilor--10-decembrie-2026), [4d](../../INTERVIEW.md#4d-anularea-fără-pierderea-creditului). Vezi [datele și sursele](../../PLANS.md).
-- **Confirmed:** 2026-12-15
+- **Confirmed:** 2026-12-17
 
 ## D-018 · Înghețări cumulate pe membru
 - **Status:** approved
 - **Rule:** Pentru politica propusă de manageră cumulăm înghețările anual pe membru, inclusiv fracționat pe abonamente diferite. O lună este reperul propus. Q-013 și Q-016 păstrează deschise N, M, fereastra anuală și excepțiile medicale. Păstrăm D-012, D-013, interdicția suprapunerilor și retroactivitatea exclusiv pentru manager cu motiv.
 - **Why:** Preferința exprimată acoperă mai multe pachete. Aplicarea concurentă între abonamente necesită evaluare separată.
 - **Evidence:** INTERVIEW.md, răspunsurile [2](../../INTERVIEW.md#2-valabilitatea-și-suspendarea-abonamentelor--11-decembrie-2026), [4c](../../INTERVIEW.md#4c-durata-unei-înghețări-și-excepțiile-medicale), [5b](../../INTERVIEW.md#5b-limita-anuală-și-durata-minimă-a-unei-suspendări). Vezi [datele și sursele](../../PLANS.md).
-- **Confirmed:** 2026-12-15
+- **Confirmed:** 2026-12-17
 
 ## D-019 · Administrarea orarului variabil și a capacității
 - **Status:** approved
@@ -186,63 +193,56 @@
 - **Rule:** Service descrie activitatea și durata ședinței. SubscriptionPlan asociază oferta comercială unui serviciu. Păstrăm UNLIMITED, PACKAGE și OFF_PEAK. Ședința separată este un PACKAGE cu un credit. Separăm produsele NOR de cele academice. Produsele incomplete nu se activează.
 - **Why:** Cele două servicii au prețuri distincte, iar Catalogul P35 cere și produse care lipsesc din oferta studioului.
 - **Evidence:** Aprobarea etapei 1A, D-015, D-016, [oferta reală](../../PLANS.md#22-lista-de-prețuri), [catalog](../../scripts/seed-catalog.js).
-- **Confirmed:** 2026-12-15
+- **Confirmed:** 2026-12-17
 
 ## D-023 · Activarea și valabilitatea calendaristică
 - **Status:** approved
 - **Rule:** Valabilitatea începe la activarea explicită, în data civilă din Europe/Bucharest. Începutul este inclusiv, sfârșitul exclusiv. Adunăm zile, săptămâni sau luni. Pentru luni limităm o singură dată ziua la ultima zi existentă a lunii rezultate. Aplicăm ambelor servicii o lună pentru 4 ședințe, 6 săptămâni pentru 8 și 2 luni pentru 12. Valabilitatea unei ședințe separate rămâne în Q-013.
 - **Why:** La activarea pe 31 ianuarie 2027 pentru o lună, 28 februarie este prima zi fără acces. Aplicarea acelorași durate ambelor servicii este o alegere de produs a titularei.
 - **Evidence:** Aprobarea etapei 1A, [interviu, răspunsul 2](../../INTERVIEW.md#2-valabilitatea-și-suspendarea-abonamentelor--11-decembrie-2026), [teste calendaristice](../../test/subscriptions.test.js).
-- **Confirmed:** 2026-12-15
+- **Confirmed:** 2026-12-17
 
 ## D-024 · Păstrarea condițiilor de achiziție
 - **Status:** approved
 - **Rule:** La activare păstrăm prețul Decimal, moneda, creditele inițiale, tipul planului, serviciul, tipul și durata ședinței, data activării și expirarea inițială. Modificările catalogului nu recalculează aceste condiții. Drepturile de acces se citesc din achiziție. Pentru achizițiile istorice păstrăm necunoscute condițiile nedocumentate.
 - **Why:** Schimbarea ofertei nu trebuie să afecteze valabilitatea, accesul sau baza financiară pentru calculul pro-rata al unui produs deja cumpărat.
 - **Evidence:** Aprobarea etapei 1A, [motorul de activare](../../server/subscriptions.js), [testele de integrare](../../test/catalog.integration.test.js).
-- **Confirmed:** 2026-12-15
+- **Confirmed:** 2026-12-17
 
 ## D-025 · Catalogul public NOR
 - **Status:** approved
 - **Rule:** Expunem doar planurile NOR. Cele incomplete rămân vizibile cu activarea dezactivată.
 - **Why:** Separăm oferta studioului de produsele academice obligatorii.
 - **Evidence:** Aprobarea etapei 1B și [teste API](../../test/subscriptions.api.test.js).
-- **Confirmed:** 2026-12-15
+- **Confirmed:** 2026-12-17
 
 ## D-026 · Accesul comercial prin rolul activ
 - **Status:** approved
 - **Rule:** Managerul și recepționerul pot activa abonamente și consulta istoricul membrilor. Membrul vede doar istoricul propriu. Instructorul nu are acces comercial.
 - **Why:** Aplicăm D-006 inclusiv conturilor cu mai multe roluri.
 - **Evidence:** Aprobarea etapei 1B și [teste API](../../test/subscriptions.api.test.js).
-- **Confirmed:** 2026-12-15
-
-## D-027 · Achiziții simultane în etapa 1B
-- **Status:** approved
-- **Rule:** Permitem achiziții intenționate multiple. Configurarea acestei posibilități rămâne deschisă în Q-013.
-- **Why:** P35-TW08 cere produse simultane, chiar dacă NOR nu le practică.
-- **Evidence:** Aprobarea etapei 1B și [teste API](../../test/subscriptions.api.test.js).
-- **Confirmed:** 2026-12-15
+- **Confirmed:** 2026-12-17
 
 ## D-028 · Politica standard de înghețare
 - **Status:** approved
 - **Rule:** Politica serverului stabilește N = 30 zile standard pe membru pe an și M = 4 zile consecutive pe suspendare. Orice durată de cel puțin M este admisă în limita disponibilă. Configurarea ulterioară din setările studioului va fi rezervată managerului.
 - **Why:** Valori aprobate pentru produs. Interviul 4c și 5b indică o lună orientativă, fără un minim numeric.
 - **Evidence:** Aprobarea etapei 2, [motor](../../server/freezes.js) și [teste HTTP](../../test/subscriptions.api.test.js).
-- **Confirmed:** 2026-12-16
+- **Confirmed:** 2026-12-17
 
 ## D-029 · Alocarea zilelor pe ani calendaristici
 - **Status:** approved
 - **Rule:** Cumulăm toate abonamentele membrului pe ani calendaristici în Europe/Bucharest. Împărțim zilele la 1 ianuarie. Verificăm M pe întregul interval și N separat în fiecare an afectat.
 - **Why:** D-018 cere un plafon comun și permite fracționarea.
 - **Evidence:** Aprobarea etapei 2, [motor](../../server/freezes.js) și [teste HTTP](../../test/subscriptions.api.test.js).
-- **Confirmed:** 2026-12-16
+- **Confirmed:** 2026-12-17
 
 ## D-030 · Intervale și suprapuneri pe abonament
 - **Status:** approved
 - **Rule:** Început inclusiv, sfârșit exclusiv. Începutul aparține perioadei de la activare până la expirarea efectivă exclusivă. Sfârșitul o poate depăși. Acceptăm adiacența. Respingem suprapunerile pe același abonament. Pe abonamente diferite cumulăm separat fiecare zi coincidentă.
 - **Why:** Două suspendări simultane a câte 10 zile consumă 20. Doar abonamentele vizate se prelungesc.
 - **Evidence:** Aprobarea etapei 2, [motor](../../server/freezes.js) și [teste HTTP](../../test/subscriptions.api.test.js).
-- **Confirmed:** 2026-12-16
+- **Confirmed:** 2026-12-17
 
 ## D-031 · Eligibilitate și derogări individuale
 - **Status:** approved
@@ -256,4 +256,60 @@
 - **Rule:** Înaintea blocării abonamentului din D-013, blocăm tranzacțional membrul. Reverificăm permisiunile și istoricul înaintea salvării.
 - **Why:** Două scrieri pe abonamente distincte nu pot rezerva simultan aceleași zile disponibile.
 - **Evidence:** Aprobarea etapei 2, [motor](../../server/freezes.js) și [teste HTTP](../../test/subscriptions.api.test.js).
-- **Confirmed:** 2026-12-16
+- **Confirmed:** 2026-12-17
+
+## D-033 · Registrul ședințelor
+- **Status:** approved
+- **Rule:** Păstrăm utilizările și restituirile în SessionCreditEntry. Soldul pachetului este limita cumpărată minus utilizările nete. Separăm soldul rămas de cel disponibil. Numărăm utilizările nelimitate fără sold numeric. Nu generăm operații istorice.
+- **Why:** P35-TW09 cere istoricul fiecărei achiziții și expirarea independentă.
+- **Evidence:** Aprobarea titularei pentru 3A și 3B din 17.12.2026. [Contracte](CONTRACTS.md) și [teste](../../test/subscriptions.api.test.js).
+- **Confirmed:** 2026-12-17
+
+## D-034 · Restituirea la anulare
+- **Status:** approved
+- **Rule:** O rezervare confirmată consumă o ședință. La minimum 24 de ore efective înainte de clasă, inclusiv la limită, restituim o singură dată. Sub prag debitarea rămâne. Check-in-ul și neprezentarea nu mai debitează.
+- **Why:** Titulara a precizat limita din D-017 pentru aplicație.
+- **Evidence:** Aprobarea titularei pentru 3A și 3B din 17.12.2026. [Contracte](CONTRACTS.md) și [teste](../../test/subscriptions.api.test.js).
+- **Confirmed:** 2026-12-17
+
+## D-035 · Politica managerului
+- **Status:** approved
+- **Rule:** Managerul configurează UNLIMITED_FIRST (implicit) sau PACKAGE_FIRST. Prioritatea se aplică între produse eligibile.
+- **Why:** Q-018 cere ambele politici. Titulara a ales valoarea implicită.
+- **Evidence:** Aprobarea titularei pentru 3A și 3B din 17.12.2026. [Contracte](CONTRACTS.md) și [teste](../../test/subscriptions.api.test.js).
+- **Confirmed:** 2026-12-17
+
+## D-036 · Departajarea achizițiilor
+- **Status:** approved
+- **Rule:** Pentru același tip, inclusiv UNLIMITED, alegem expirarea efectivă cea mai apropiată, apoi activarea cea mai veche, apoi ID-ul crescător.
+- **Why:** Rezultatul trebuie să fie determinist indiferent de ordinea istoricului.
+- **Evidence:** Aprobarea titularei pentru 3A și 3B din 17.12.2026. [Contracte](CONTRACTS.md) și [teste](../../test/subscriptions.api.test.js).
+- **Confirmed:** 2026-12-17
+
+## D-037 · Eligibilitatea la momentul clasei
+- **Status:** approved
+- **Rule:** Verificăm titularul, serviciul cumpărat, starea la data clasei și soldul. Restituirea se face pe achiziția originală fără prelungire. Pentru off-peak managerul va configura intervale cu început inclusiv și sfârșit exclusiv. Întreaga clasă trebuie să încapă. Fără configurare produsul este neeligibil.
+- **Why:** D-012 și D-024 protejează accesul după înghețări și modificări ale ofertei. Q-013 păstrează parametrii deschiși.
+- **Evidence:** Aprobarea titularei pentru 3A și 3B din 17.12.2026. [Contracte](CONTRACTS.md) și [teste](../../test/subscriptions.api.test.js).
+- **Confirmed:** 2026-12-17
+
+## D-038 · Serializarea utilizărilor
+- **Status:** approved
+- **Rule:** Blocăm tranzacțional operația, membrul și abonamentele relevante în ordine stabilă. Reverificăm permisiunile și eligibilitatea după așteptare. Impunem unicitatea efectului pe rezervare și a restituirii pe debit. Serializăm modificarea setărilor cu activările și consumul.
+- **Why:** Ultimul credit nu poate fi alocat de două ori. Păstrăm compatibilitatea cu D-032.
+- **Evidence:** Aprobarea titularei pentru 3A și 3B din 17.12.2026. [Contracte](CONTRACTS.md) și [teste](../../test/subscriptions.api.test.js).
+- **Confirmed:** 2026-12-17
+
+## D-039 · Configurarea simultaneității
+- **Status:** approved
+- **Rule:** Managerul poate dezactiva simultaneitatea, activă implicit. Păstrăm drepturile existente. Un abonament valabil neepuizat, inclusiv înghețat, împiedică o activare nouă când opțiunea este oprită. Produsele expirate și pachetele epuizate nu o împiedică. Nu deducem condiții istorice necunoscute.
+- **Why:** Înlocuiește D-027 conform Q-018 și precizărilor titularei.
+- **Evidence:** Aprobarea titularei pentru 3A și 3B din 17.12.2026. [Contracte](CONTRACTS.md) și [teste](../../test/subscriptions.api.test.js).
+- **Confirmed:** 2026-12-17
+
+## D-040 · Alegerea manuală
+- **Status:** approved
+- **Rule:** Clienta poate selecta orice abonament propriu eligibil în locul selecției automate. Reverificăm alegerea la confirmare și refuzăm un produs devenit neeligibil fără înlocuire automată.
+- **Why:** Q-013 și Q-018 cer posibilitatea schimbării la rezervare.
+- **Evidence:** Aprobarea titularei pentru 3A și 3B din 17.12.2026. [Contracte](CONTRACTS.md) și [teste](../../test/subscriptions.api.test.js).
+- **Confirmed:** 2026-12-17

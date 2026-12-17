@@ -64,17 +64,17 @@ TODO indică lipsa implementării sau a dovezii. PARTIAL indică acoperire incom
 | ID | Cerință | Status | Cod (fișier:linie) | Test (nume) | Dovadă live sau pas de verificare |
 |---|---|---|---|---|---|
 | P35-F01 | Membru, instructor, recepție și manager cu acces distinct | PARTIAL | server/authorization.js | test/authorization.test.js, test/app.test.js | Selecția, schimbarea și revocarea sunt testate și în Chromium prin scripts/check-auth-ui.js. Rămâne matricea pe rutele de studio. |
-| P35-F02 | Abonament lunar nelimitat | PARTIAL | server/subscriptions.js:125 | keeps academic unlimited and ten-credit expiries independent | Consultă drepturile pe o lună reală. |
-| P35-F03 | Pachet de 10 ședințe cu expirare | PARTIAL | server/subscriptions.js:125 | keeps academic unlimited and ten-credit expiries independent | Verifică soldul după participare și la expirare. |
+| P35-F02 | Abonament lunar nelimitat | PARTIAL | server/subscriptions.js:127 | keeps academic unlimited and ten-credit expiries independent | Consultă drepturile pe o lună reală. |
+| P35-F03 | Pachet de 10 ședințe cu expirare | PARTIAL | server/session-credits.js:6 | integrates both policies, ten frozen days, manual choice and independent expiry | Verifică în interfață și live soldul după rezervare. |
 | P35-F04 | Acces off-peak | TODO | — | — | Compară accesul în interval și în afara lui. |
-| P35-F05 | Prețuri și reguli de înghețare și upgrade per plan | PARTIAL | scripts/seed-catalog.js:24, server/subscriptions.js:158 | enforces four days, adjacency, overlap and the purchased eligibility snapshot | Prețurile și eligibilitatea per plan sunt acoperite local. Rămân regulile de upgrade. |
-| P35-F06 | Abonamente active și istoric pentru membru | PARTIAL | server/app.js:178 | returns legacy and frozen history without private freeze metadata | Verifică istoricul în interfața membrului. |
+| P35-F05 | Prețuri și reguli de înghețare și upgrade per plan | PARTIAL | scripts/seed-catalog.js:24, server/subscriptions.js:193 | enforces four days, adjacency, overlap and the purchased eligibility snapshot | Prețurile și eligibilitatea per plan sunt acoperite local. Rămân regulile de upgrade. |
+| P35-F06 | Abonamente active și istoric pentru membru | PARTIAL | server/session-credits.js:14 | reads purchased credits without reconstructing operations and protects staff metadata | C-007 și C-010 verificate local. Rămâne interfața. |
 | P35-F07 | Card digital QR și check-in prin scanare la intrare | TODO | — | — | Scanează de pe telefon prin fluxul ales, recepție sau membru. |
 | P35-F08 | Clase recurente cu instructor, sală și capacitate | TODO | — | — | Verifică adăugarea unei clase, editarea unei instanțe și a seriei, schimbarea instructorului, blocajele și capacitatea configurabilă ([D-019](agents/DECISIONS.md)). |
-| P35-F09 | Rezervări și anulări conform politicii | TODO | — | — | Verifică limita de timp și două cereri pentru ultimul loc. |
+| P35-F09 | Rezervări și anulări conform politicii | PARTIAL | server/session-credits.js:55 | protects the last credit, retry identity, cancellation boundary and unique refund | Efecte interne. Rămân rezervările reale și capacitatea. |
 | P35-F10 | Lista de așteptare și promovarea automată | TODO | — | — | Eliberează un loc într-o clasă plină. |
 | P35-F11 | Termen de confirmare a promovării | TODO | — | — | Confirmă în termen și verifică expirarea. |
-| P35-F12 | Înghețare pe interval cu prelungirea expirării | PARTIAL | server/freezes.js:69, server/app.js:244 | reports the current freeze through C-007 and preserves the original expiry | C-008 și C-009 verificate local. Rămân interfața și demonstrația live. |
+| P35-F12 | Înghețare pe interval cu prelungirea expirării | PARTIAL | server/freezes.js:70, server/app.js:246 | reports the current freeze through C-007 and preserves the original expiry | C-008 și C-009 verificate local. Rămân interfața și demonstrația live. |
 | P35-F13 | Upgrade și downgrade în cursul perioadei cu pro-rata | TODO | — | — | Verifică ambele sensuri și diferența de plată. |
 | P35-F14 | Penalizare configurabilă la neprezentare | TODO | — | — | Verifică regula confirmată. Catalogul exemplifică pierderea ședinței sau blocarea rezervării în avans după trei absențe. |
 | P35-F15 | Încasări manuale conform D-011 | TODO | — | — | Înregistrează o încasare și compară soldul. |
@@ -98,25 +98,25 @@ TODO indică lipsa implementării sau a dovezii. PARTIAL indică acoperire incom
 | P35-T05 | Promovare prin job | TODO | — | — | Demonstrează execuția fără intervenție manuală. |
 | P35-T06 | Termen de confirmare persistat | TODO | — | — | Verifică păstrarea după repornire. |
 | P35-T07 | QR semnat | TODO | — | — | Compară un cod valid cu unul modificat. |
-| P35-T08 | Validare pe server a abonamentului activ și ferestrei off-peak | TODO | — | — | Respinge abonamentul expirat și accesul în afara intervalului. |
+| P35-T08 | Validare pe server a abonamentului activ și ferestrei off-peak | PARTIAL | server/subscription-selection.js:1, server/subscription-selection.js:9 | requires a whole class inside a configured half-open interval | Filtrarea produselor este internă. Rămân configurarea off-peak, ferestrele achiziției și verificarea la check-in. |
 
 ### Twist · catalog p. 101
 
 | ID | Cerință | Status | Cod (fișier:linie) | Test (nume) | Dovadă live sau pas de verificare |
 |---|---|---|---|---|---|
-| P35-TW01 | Expirare corectă la orice dată după înghețări | PARTIAL | server/subscriptions.js:33, server/subscriptions.js:116 | reports the current freeze through C-007 and preserves the original expiry | Expirarea se recalculează din istoricul abonamentului. De demonstrat live. |
-| P35-TW02 | Respingerea înghețărilor suprapuse | PARTIAL | server/subscriptions.js:25, server/freezes.js:69 | serializes competing writes (%j) with a single winner | Suprapunerile pe același abonament sunt respinse. Pe abonamente diferite zilele se adună. Repetă în CI. |
-| P35-TW03 | Maximum N zile pe an | PARTIAL | server/subscriptions.js:44, server/freezes.js:69 | serializes competing writes on different plans and rejects the second over budget | N = 30 pe membru și an. Teste locale pentru repartizare, concurență și derogare anuală independentă. Dacă se încalcă și M, ambele autorizări sunt obligatorii. Confirmă în CI. |
-| P35-TW04 | Minimum M zile pe înghețare | PARTIAL | server/subscriptions.js:60 | enforces four days, adjacency, overlap and the purchased eligibility snapshot | M = 4 implicit. Pentru 1–3 zile, doar managerul cu justificare și autorizare explicită. Audit și idempotență verificate local în test/subscriptions.api.test.js. Confirmă în CI. |
-| P35-TW05 | Retroactiv doar pentru manager cu motiv | PARTIAL | server/subscriptions.js:75, server/freezes.js:69 | requires separate authority for retrospective dates and excess days | Retroactivitatea necesită manager și justificare. Depășirea N necesită și opțiunea explicită. De demonstrat live. |
+| P35-TW01 | Expirare corectă la orice dată după înghețări | PARTIAL | server/subscriptions.js:35, server/subscriptions.js:118 | reports the current freeze through C-007 and preserves the original expiry | Expirarea se recalculează din istoricul abonamentului. De demonstrat live. |
+| P35-TW02 | Respingerea înghețărilor suprapuse | PARTIAL | server/subscriptions.js:27, server/freezes.js:70 | serializes competing writes (%j) with a single winner | Suprapunerile pe același abonament sunt respinse. Pe abonamente diferite zilele se adună. Repetă în CI. |
+| P35-TW03 | Maximum N zile pe an | PARTIAL | server/subscriptions.js:46, server/freezes.js:70 | serializes competing writes on different plans and rejects the second over budget | N = 30 pe membru și an. Teste locale pentru repartizare, concurență și derogare anuală independentă. Dacă se încalcă și M, ambele autorizări sunt obligatorii. Confirmă în CI. |
+| P35-TW04 | Minimum M zile pe înghețare | PARTIAL | server/subscriptions.js:62 | enforces four days, adjacency, overlap and the purchased eligibility snapshot | M = 4 implicit. Pentru 1–3 zile, doar managerul cu justificare și autorizare explicită. Audit și idempotență verificate local în test/subscriptions.api.test.js. Confirmă în CI. |
+| P35-TW05 | Retroactiv doar pentru manager cu motiv | PARTIAL | server/subscriptions.js:77, server/freezes.js:70 | requires separate authority for retrospective dates and excess days | Retroactivitatea necesită manager și justificare. Depășirea N necesită și opțiunea explicită. De demonstrat live. |
 | P35-TW06 | Upgrade în cursul unui abonament înghețat | TODO | — | — | Reconstituie scenariul din fișă și compară cu calculul validat. |
 | P35-TW07 | Suma pro-rata corectă la orice dată | TODO | — | — | Compară rezultatele înainte și după schimbarea planului. |
-| P35-TW08 | Abonament lunar și pachet separat de 10 ședințe simultan | PARTIAL | server/subscriptions.js:125 | keeps academic unlimited and ten-credit expiries independent | Verifică și activarea/dezactivarea din setări, implicit activă la evaluare. |
-| P35-TW09 | Soldul ședințelor și expirarea independentă a pachetului | PARTIAL | server/subscriptions.js:164 | keeps academic unlimited and ten-credit expiries independent | Creditele inițiale și expirarea independentă sunt verificate. Rămâne de verificat soldul după consum, restituire și expirare. |
-| P35-TW10 | Ordinea de consum stabilită de studio | TODO | — | — | Selecție automată după regula managerului, cu schimbare de către clientă la rezervare. Testează ambele politici. |
+| P35-TW08 | Abonament lunar și pachet separat de 10 ședințe simultan | PARTIAL | server/subscriptions.js:162 | serializes competing purchases, preserves receipts and existing rights when disabled | C-012 verificat local. De demonstrat în interfață și live. |
+| P35-TW09 | Soldul ședințelor și expirarea independentă a pachetului | PARTIAL | server/session-credits.js:6 | protects the last credit, retry identity, cancellation boundary and unique refund | Sold și restituire verificate local. Rămâne demonstrația cu rezervări reale. |
+| P35-TW10 | Ordinea de consum stabilită de studio | PARTIAL | server/subscription-selection.js:9 | integrates both policies, ten frozen days, manual choice and independent expiry | Ambele politici și alegerea manuală funcționează intern. Rămâne integrarea la rezervare. |
 | P35-TW11 | Plata pe baza prezenților, distinct de rezervări | TODO | — | — | Ambele metode sunt configurabile. Calculul după participanți trebuie să funcționeze integral și implicit. Include o rezervare fără prezență. |
 | P35-TW12 | Plata clasei anulate târziu | TODO | — | — | Compară cu politica reală. |
-| P35-TW13 | Scenariu combinat cu înghețare de 10 zile, upgrade și pachet separat | PARTIAL | server/freezes.js:69 | counts parallel subscriptions separately and accepts exactly thirty days | Suspendarea de 10 zile și expirările sunt acoperite separat. Lipsesc scenariul integrat cu upgrade, pro-rata, soldul și ordinea de consum. |
+| P35-TW13 | Scenariu combinat cu înghețare de 10 zile, upgrade și pachet separat | PARTIAL | server/session-credits.js:55 | integrates both policies, ten frozen days, manual choice and independent expiry | Înghețare, selecție, consum și expirări verificate împreună. Rămân upgrade, pro-rata și demonstrația live. |
 
 ### Input uman și variabile · catalog pp. 99–101
 
@@ -131,7 +131,7 @@ TODO indică lipsa implementării sau a dovezii. PARTIAL indică acoperire incom
 | ID | Cerință | Status | Cod (fișier:linie) | Test (nume) | Dovadă live sau pas de verificare |
 |---|---|---|---|---|---|
 | P35-DOD01 | Orar și abonamente reale live, rezervare și check-in QR de pe telefon | TODO | — | — | Parcurge fluxul integral pe URL-ul public. |
-| P35-DOD02 | Cel puțin 8 teste pro-rata și înghețări, inclusiv suprapuneri respinse și lună de 28 zile | PARTIAL | server/subscriptions.js:33 | recomputes expiry from the original after successful writes and preserves history | Testele locale de înghețare există. Lipsesc testele pro-rata și confirmarea în CI pentru revizia predată. Identifică testele în CI. |
+| P35-DOD02 | Cel puțin 8 teste pro-rata și înghețări, inclusiv suprapuneri respinse și lună de 28 zile | PARTIAL | server/subscriptions.js:35 | recomputes expiry from the original after successful writes and preserves history | Testele locale de înghețare există. Lipsesc testele pro-rata și confirmarea în CI pentru revizia predată. Identifică testele în CI. |
 | P35-DOD03 | Promovare automată cu termen | TODO | — | — | Test cu timp simulat și verificare live. |
 | P35-DOD04 | Plata unei luni reale coincide cu calculul manual al managerului sau diferența este explicată | TODO | — | — | Atașează comparația verificabilă. |
 | P35-DOD05 | Validarea regulilor de către manager | TODO | — | — | Înregistrează feedbackul după demo în INTERVIEW.md. |
@@ -141,15 +141,15 @@ TODO indică lipsa implementării sau a dovezii. PARTIAL indică acoperire incom
 | ID | Cerință | Status | Cod (fișier:linie) | Test (nume) | Dovadă live sau pas de verificare |
 |---|---|---|---|---|---|
 | P35-G01 | Setup Graffino și registru valid | PARTIAL | AGENTS.md:1 | ledger-lint.py | Rulează ledger-lint pe revizia predată. |
-| P35-G02 | API documentat, exemple și contracte C- | PARTIAL | server/app.js:58 | checks a live PostgreSQL connection | Verifică [API.md](../API.md) după fiecare rută nouă. |
+| P35-G02 | API documentat, exemple și contracte C- | PARTIAL | server/app.js:60 | checks a live PostgreSQL connection | Verifică [API.md](../API.md) după fiecare rută nouă. |
 | P35-G03 | PostgreSQL, migrări și minimum 6 tabele relaționate | PARTIAL | prisma/schema.prisma:9 | migrates the seven P35 tables with their foreign keys | Testul verifică în PostgreSQL cele 7 tabele și cele 8 relații. Rămâne verificarea pe live. |
 | P35-G04 | Seed real cu anonimizare după caz | PARTIAL | scripts/seed-catalog.js:12 | loads the eight NOR prices once and preserves subsequent edits | Catalog NOR verificat local. Lipsesc orarul real și verificarea pe live. |
 | P35-G05 | Compose local pentru aplicație și servicii | PARTIAL | compose.yaml:1 | checks a live PostgreSQL connection | docker compose up --build --wait, apoi GET /health pe localhost. Reverifică pe revizia de predare. |
 | P35-G06 | Sesiuni, parole protejate, minimum două roluri distincte aplicate pe server | PARTIAL | server/credentials.js, server/app.js | test/credentials.test.js, test/app.test.js | Argon2id, migrare scrypt, rol activ, 401/403 și logout verificate local. C-006–C-009 verifică rolul activ. Rămâne demonstrația live. |
-| P35-G07 | Validare pe server, erori utile, protecții SQL injection și XSS | PARTIAL | server/app.js:48 | validates input on the server | Demonstrează pe toate fluxurile și verifică auditul și secretele. |
+| P35-G07 | Validare pe server, erori utile, protecții SQL injection și XSS | PARTIAL | server/app.js:50 | validates input on the server | Demonstrează pe toate fluxurile și verifică auditul și secretele. |
 | P35-G08 | Minimum 10 teste unitare și de integrare relevante, CI și ledger lint la fiecare push | PARTIAL | .github/workflows/ci.yml:36 | checks a live PostgreSQL connection | [16 în CI pe 75ddcfa](DEPLOY.md). Reverifică ultimul SHA. |
-| P35-G09 | Minimum 4 teste de business sau twist | PARTIAL | server/freezes.js:69 | serializes competing writes (%j) with a single winner | Verifică acoperirea prin DOD02. |
-| P35-G10 | Deploy stabil HTTPS, automat la integrare și demonstrație live | PARTIAL | server/app.js:58 | checks a live PostgreSQL connection | [Deploy 75ddcfa](DEPLOY.md), verifică din nou la susținere. |
+| P35-G09 | Minimum 4 teste de business sau twist | PARTIAL | server/freezes.js:70 | serializes competing writes (%j) with a single winner | Verifică acoperirea prin DOD02. |
+| P35-G10 | Deploy stabil HTTPS, automat la integrare și demonstrație live | PARTIAL | server/app.js:60 | checks a live PostgreSQL connection | [Deploy 75ddcfa](DEPLOY.md), verifică din nou la susținere. |
 | P35-G11 | Repo public creat prin gh, minimum 25 de commituri pe 8 zile | PARTIAL | — | — | Verifică istoricul real. La 75ddcfa există 19 commituri pe 3 zile. |
 | P35-G12 | README cu scope, variabile, pornire în 5 minute, .env.example, diagramă și limitări | PARTIAL | README.md:1 | — | Completează datele reale și verifică din clonă curată. |
 | P35-G13 | Minimum 8 decizii aprobate și arhitectură actualizată | PARTIAL | docs/agents/DECISIONS.md:1 | ledger-lint.py | Verifică registrul și o decizie bazată pe interviu. |

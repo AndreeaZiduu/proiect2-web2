@@ -11,6 +11,7 @@
 - PATTERN-004 · Testarea rolului activ între taburi și sesiuni · candidate
 - PATTERN-005 · Verificarea vizuală a ecranelor autentificate · candidate
 - PATTERN-006 · Reverificarea permisiunilor în tranzacția de business · candidate
+- PATTERN-007 · Verificarea așteptării unei scrieri concurente · candidate
 
 ---
 
@@ -38,3 +39,8 @@
 - **Status:** candidate
 - **How:** Verifică sesiunea și rolul activ în tranzacția care citește auditul sau înregistrează operația. Pentru o scriere, repetă verificarea după așteptarea blocărilor. Testează retragerea drepturilor între autentificarea HTTP și tranzacție.
 - **Example:** [Înghețări](../../server/freezes.js) și [teste de retragere a rolului](../../test/subscriptions.api.test.js).
+
+## PATTERN-007 · Verificarea așteptării unei scrieri concurente
+- **Status:** candidate
+- **How:** Menține o modificare neconfirmată, pornește operația concurentă și verifică prin pg_blocking_pids că așteaptă tranzacția curentă înainte de commit. Verifică rezultatul după eliberarea blocării.
+- **Example:** [Schimbarea politicii în timpul activării](../../test/subscriptions.api.test.js).

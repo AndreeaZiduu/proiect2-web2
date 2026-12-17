@@ -7,6 +7,7 @@ datasource db {
 }
 
 model Account {
+  creditEntries SessionCreditEntry[]
   id              String               @id @default(uuid()) @db.Uuid
   email           String               @unique
   passwordHash    String
@@ -92,6 +93,7 @@ model SubscriptionPlan {
 }
 
 model Subscription {
+  creditEntries SessionCreditEntry[]
   freezeEligible      Boolean?
   id                  String               @id @default(uuid()) @db.Uuid
   accountId           String               @db.Uuid
@@ -129,4 +131,33 @@ model SubscriptionFreeze {
   createdBy      Account      @relation(fields: [createdById], references: [id], onDelete: Restrict)
 
   @@index([subscriptionId, startDate])
+}
+
+model SessionCreditEntry {
+  id             String   @id @db.Uuid
+  reservationId  String   @db.Uuid
+  subscriptionId String   @db.Uuid
+  kind           String
+  serviceId      String   @db.Uuid
+  classStart     DateTime @db.Timestamptz(3)
+  cancelledAt    DateTime? @db.Timestamptz(3)
+  selectedId     String?  @db.Uuid
+  reversalOfId   String?  @unique @db.Uuid
+  originalKind   String?
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  createdById    String   @db.Uuid
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  createdBy      Account @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  original       SessionCreditEntry? @relation("Reversal", fields: [reversalOfId, reservationId, subscriptionId, originalKind], references: [id, reservationId, subscriptionId, kind], onDelete: Restrict, onUpdate: Restrict)
+  reversals      SessionCreditEntry[] @relation("Reversal")
+
+  @@unique([reservationId, kind])
+  @@unique([id, reservationId, subscriptionId, kind])
+  @@index([subscriptionId, createdAt])
+}
+
+model ConsumptionSettings {
+  id           Int @id
+  simultaneous Boolean @default(true)
+  policy       String @default("UNLIMITED_FIRST")
 }

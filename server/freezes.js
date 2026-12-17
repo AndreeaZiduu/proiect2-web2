@@ -1,7 +1,7 @@
 import { lockOperator, permits } from './authorization.js';
 import {
   annualUsage, calculateEffectiveExpiry, checkRetroactiveFreeze, freezePolicy, interval,
-  iso, requireMember, studioDate, validateFreeze,
+  iso, lockMember, requireMember, studioDate, validateFreeze,
 } from './subscriptions.js';
 
 function view(row, staff) {
@@ -57,7 +57,7 @@ async function lockSubscription(tx, context, subscriptionId, id) {
     throw new Error('SUBSCRIPTION_NOT_FOUND');
   }
   await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${id}::text, 0))`;
-  await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${target.accountId}::text, 1))`;
+  await lockMember(tx, target.accountId);
   const [sub] = await tx.$queryRaw`
     SELECT "accountId", "startDate", "originalExpiryDate", "freezeEligible", "initialSessionLimit"
     FROM "Subscription" WHERE id = ${subscriptionId}::uuid AND "accountId" = ${target.accountId}::uuid FOR UPDATE`;

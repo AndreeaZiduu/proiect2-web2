@@ -90,7 +90,7 @@
 - **Status:** answered
 - **Answer:** Titulara a furnizat cele patru PDF-uri din ProiectWEB2-lab. Fișa P35 se află la paginile 99–101 din Catalog.
 - **Who answers:** Project owner
-- **Confirmed:** 2026-12-12
+- **Confirmed:** 2026-12-17
 
 ## Q-011 · Care este orarul real și cum se gestionează excepțiile?
 - **Status:** investigating
@@ -102,15 +102,17 @@
 ## Q-012 · Ce politici se aplică rezervărilor, anulărilor și listei de așteptare?
 - **Status:** investigating
 - **Partial answer:** Credit consumat la rezervare și păstrat ca debit la neprezentare, anulare fără pierdere cu 24 de ore înainte, acceptare manuală a listei la NOR (1, 4d, 5c, D-017, D-020). Vezi [interviul](../../INTERVIEW.md).
-- **Blocks:** Ce se întâmplă exact la 24 de ore și sub prag? Există excepții medicale? Care sunt ordinea promovării, termenul de confirmare și acțiunea la expirare?
+- **Produs:** D-034 stabilește restituirea unică la minimum 24 de ore efective și păstrarea debitării sub prag.
+- **Blocks:** Cum reconciliem rezervările viitoare după o înghețare nouă? Ce tratament confirmă NOR la limită și sub prag? Există excepții medicale? Care sunt ordinea promovării, termenul de confirmare și acțiunea la expirare?
 - **Who answers:** Titulara proiectului
 
 
 ## Q-013 · Care sunt regulile reale pentru abonamente și pachete?
 - **Status:** investigating
 - **Partial answer:** [Oferta în RON](../../PLANS.md#22-lista-de-prețuri) și valabilitățile sunt documentate (2, 5a). D-022–D-024 stabilesc pentru aplicație activarea explicită, duratele comune ambelor servicii și păstrarea condițiilor de achiziție. Confirmarea practicii studioului privind activarea și duratele comune rămâne deschisă. NOR nu practică upgrade în cursul perioadei, off-peak sau produse simultane (4a–4b, D-015, D-016). Vezi [interviul](../../INTERVIEW.md).
-- **Clarificare academică (Q-018):** Abonamentele simultane (D-027) trebuie implementate integral, cu activare și dezactivare din setări, implicit active la evaluare. La rezervare, aplicația selectează automat abonamentul conform regulii managerului. Clienta poate schimba selecția. Testăm ambele politici de consum.
-- **Blocks:** Ce valabilitate are o ședință cumpărată separat? Ce prețuri, intervale off-peak, priorități concrete de consum, formulă pro-rata și rotunjire folosim pentru scenariile academice? D-031 stabilește politica aplicației. Ce pachete și excepții confirmă studioul în practică?
+- **Clarificare academică (Q-018):** Abonamentele simultane (D-039) trebuie implementate integral, cu activare și dezactivare din setări, implicit active la evaluare. La rezervare, aplicația selectează automat abonamentul conform regulii managerului. Clienta poate schimba selecția. Testăm ambele politici de consum.
+- **Produs:** D-035–D-040 stabilesc ordinea, eligibilitatea și configurarea. Off-peak rămâne obligatoriu ulterior. Managerul va configura ferestrele [început, sfârșit) care trebuie să cuprindă întreaga clasă.
+- **Blocks:** Ce valabilitate are o ședință cumpărată separat? Cum clarificăm achizițiile istorice cu drepturi necunoscute la dezactivarea simultaneității? Ce prețuri, intervale off-peak, prioritate off-peak față de celelalte produse, formulă pro-rata și rotunjire folosim pentru scenariile academice? D-031 stabilește politica aplicației. Ce pachete și excepții confirmă studioul în practică?
 - **Who answers:** Titulara proiectului
 
 
@@ -148,3 +150,4 @@
 - **Answer:** Cerințele obligatorii și twist-ul se implementează integral și sunt active implicit. Particularitățile studioului pot fi oferite ca opțiuni configurabile. Aplicarea este detaliată în Q-009 (Brevo), Q-013 (abonamente simultane și consum), Q-016 (limite și suprapuneri) și Q-017 (plata instructorilor).
 - **Evidence:** Clarificările profesorului din 17.12.2026, comunicate în rezumat de titulara proiectului. Aceste reguli academice nu provin din interviul cu managera NOR.
 - **Who answers:** Profesorul, prin titulara proiectului
+- **Confirmed:** 2026-12-17

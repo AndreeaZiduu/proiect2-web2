@@ -69,6 +69,8 @@ Cheile sunt separate pe conturi de operator. În cadrul aceluiași cont,
 refolosirea cheii pentru alt membru sau alt plan produce 409. Serverul
 reverifică drepturile de acces și la reîncercare.
 
+Cu simultaneitatea dezactivată, un produs valabil neepuizat, inclusiv înghețat, împiedică o nouă activare (409). Expirarea sau epuizarea eliberează această restricție. În lipsa condițiilor istorice necesare, verificarea rămâne nedeterminată și operația se oprește cu 409. Reluarea unei activări confirmate păstrează răspunsul inițial.
+
 ## C-007 · Istoricul abonamentelor
 
 - `GET /api/me/subscriptions` folosește exclusiv identitatea din sesiunea MEMBER.
@@ -171,3 +173,22 @@ includ un câmp `code`. Se folosesc 400 pentru date invalide sau motiv lipsă,
 inexistent sau străin și 409 pentru conflict. Exemple de conflicte sunt
 `FREEZE_OVERLAP`, `MINIMUM_DURATION_NOT_MET`, `ANNUAL_LIMIT_EXCEEDED`,
 `OUTSIDE_VALIDITY`, `INELIGIBLE` și `KEY_CONFLICT`.
+
+## C-010 · Sold și istoric de utilizări
+
+- `GET /api/me/subscriptions/:subscriptionId/credits` cere rolul activ MEMBER și abonamentul propriu.
+- `GET /api/members/:memberId/subscriptions/:subscriptionId/credits` cere MANAGER sau RECEPTIONIST.
+- Răspunsul 200 conține `asOf, planType, state, effectiveExpiry, history`. Pentru condiții cunoscute include și `purchased, debited, refunded, consumed, remaining, available`. Pentru condiții istorice necunoscute, `planType` este null și câmpurile de calcul sunt omise.
+- La pachete, `consumed = debited - refunded`, iar `remaining = purchased - consumed`. În afara stării ACTIVE, disponibilul este zero. La UNLIMITED numărăm utilizările, cu purchased și remaining null, iar available este null cât timp accesul este activ. Eligibilitatea unei clase se verifică separat.
+- Istoricul conține `kind` (USE sau REFUND), `reservationId, classStart, createdAt`. Numai personalul autorizat vede `createdById`. Nu expunem identificatorii interni ai operațiilor sau ai compensărilor.
+- UUID sau parametri de interogare invalizi produc 400, sesiunea absentă 401, rolul nepermis 403, abonamentul inexistent sau străin 404 și membrul indisponibil 409.
+
+## C-011 · Operații interne
+
+Vezi [contractul motorului](docs/agents/CONTRACTS.md#c-011--selecție-utilizare-și-restituire). Nu există rute HTTP de debitare sau restituire. Calendarul și rezervările vor furniza datele verificate ale instanței.
+
+## C-012 · Politica de consum
+
+`GET /api/settings/consumption` citește configurația. `PUT /api/settings/consumption` o înlocuiește cu exact două câmpuri JSON, `simultaneous` boolean și `policy` din UNLIMITED_FIRST sau PACKAGE_FIRST. Ambele răspund 200 cu obiectul salvat. Implicit simultaneitatea este activă și prioritatea este UNLIMITED_FIRST.
+
+Ambele cer rolul activ MANAGER. PUT cere originea autorizată și protecția CSRF. Parametrii de interogare și datele invalide produc 400, lipsa sesiunii 401, iar lipsa autorizării 403. Limita corpului JSON este 4 KiB (413). Politica se aplică selecțiilor viitoare. Dezactivarea simultaneității păstrează drepturile existente.

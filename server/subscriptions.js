@@ -1,3 +1,5 @@
+import { canManageSubscriptions, lockOperator } from './authorization.js';
+import { lockSettings } from './consumption-settings.js';
 // Inputs are already normalized civil dates (YYYY-MM-DD), never local timestamps.
 // endExclusive is the first day outside a freeze. The studio uses civil days in Europe/Bucharest.
 const dayMs = 86400000;
@@ -122,11 +124,10 @@ export function isUuid(value) {
 }
 
 // Accept a Prisma client or a caller-owned transaction. Never release the locks before the insert.
-export async function activateSubscription(db, accountId, planId, instant, id) {
+export async function activateSubscription(db, accountId, planId, instant, id, context) {
   if (!isUuid(accountId)) throw new Error('MEMBER_REQUIRED');
   if (!isUuid(planId)) throw new Error('INVALID_PLAN_ID');
-  const startDate = studioDate(instant);
-  const activate = tx => activateInTransaction(tx, accountId, planId, startDate, id);
+  const activate = tx => activateInTransaction(tx, accountId, planId, instant, id, context);
   return db.$transaction ? db.$transaction(activate) : activate(db);
 }
 
@@ -139,8 +140,47 @@ export async function requireMember(tx, accountId) {
   if (!member) throw new Error('MEMBER_REQUIRED');
 }
 
-async function activateInTransaction(tx, accountId, planId, startDate, id) {
+export async function lockMember(tx, accountId) {
+  // A fixed snapshot taken before waiting could miss a committed debit.
+  const [row] = await tx.$queryRaw`SELECT current_setting('transaction_isolation') AS level
+    FROM pg_advisory_xact_lock(hashtextextended(${accountId.toLowerCase()}::text, 1))`;
+  if (row.level !== 'read committed') throw new Error('READ_COMMITTED_REQUIRED');
+}
+
+// Call under the member lock so the purchases and their uses belong to one logical snapshot.
+export async function portfolio(tx, accountId, date) {
+  const rows = await listSubscriptions(tx, accountId, date);
+  const totals = await tx.sessionCreditEntry.groupBy({
+    by: ['subscriptionId', 'kind'], where: { subscriptionId: { in: rows.map(row => row.id) } }, _count: true,
+  });
+  const counts = new Map(totals.map(row => [row.subscriptionId + row.kind, row._count]));
+  return rows.map(row => {
+    const used = (counts.get(row.id + 'USE') ?? 0) - (counts.get(row.id + 'REFUND') ?? 0);
+    return { ...row, remaining: row.initialSessionLimit === null ? null : row.initialSessionLimit - used };
+  });
+}
+
+async function activateInTransaction(tx, accountId, planId, instant, id, context) {
+  if (context) await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${id}::text, 0))`;
+  await lockMember(tx, accountId);
+  const settings = await lockSettings(tx);
+  if (context) {
+    if (!canManageSubscriptions(context) || !await lockOperator(tx, context)) throw new Error('ACCESS_DENIED');
+    const receipt = await tx.subscription.findUnique({ where: { id } });
+    if (receipt) {
+      if (receipt.accountId !== accountId || receipt.planId !== planId) throw new Error('KEY_CONFLICT');
+      await requireMember(tx, accountId);
+      return receipt;
+    }
+  }
   await requireMember(tx, accountId);
+  const startDate = studioDate(context ? new Date() : instant);
+  if (!settings.simultaneous) {
+    const current = (await portfolio(tx, accountId, startDate))
+      .filter(row => ['ACTIVE', 'FROZEN'].includes(row.state));
+    if (current.some(row => row.planType === 'UNLIMITED' || row.remaining > 0)) throw new Error('SIMULTANEOUS_DISABLED');
+    if (current.some(row => !row.planType)) throw new Error('UNKNOWN_TERMS');
+  }
 
   // One statement keeps the commercial terms and service in the same PostgreSQL snapshot.
   const [plan] = await tx.$queryRaw`
@@ -161,7 +201,7 @@ async function activateInTransaction(tx, accountId, planId, startDate, id) {
 }
 
 // Never substitute current catalog values for unknown legacy purchase terms.
-export async function listSubscriptions(db, accountId, date) {
+export async function listSubscriptions(db, accountId, date, subscriptionId = null) {
   if (!isUuid(accountId)) throw new Error('MEMBER_REQUIRED');
   day(date);
   // A concurrent purchase and freeze must appear together or neither should appear.
@@ -171,7 +211,7 @@ export async function listSubscriptions(db, accountId, date) {
       FROM "SubscriptionFreeze" f WHERE f."subscriptionId" = s.id
     ), '[]'::json) AS history
     FROM "Subscription" s
-    WHERE s."accountId" = ${accountId}::uuid
+    WHERE s."accountId" = ${accountId}::uuid AND (${subscriptionId}::uuid IS NULL OR s.id = ${subscriptionId}::uuid)
     ORDER BY s."startDate" DESC, s.id ASC`;
   return rows.map(({ history, ...row }) => {
     const effectiveExpiry = calculateEffectiveExpiry(iso(row.originalExpiryDate), history);

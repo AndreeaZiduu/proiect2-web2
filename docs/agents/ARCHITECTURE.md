@@ -102,3 +102,11 @@ nouă este suma, pe ani, a zilelor cerute care depășesc soldul standard anteri
 C-009 verifică drepturile și citește istoricul și consumul anual în aceeași
 tranzacție REPEATABLE READ. C-007 folosește în continuare expirarea inițială
 și istoricul abonamentului.
+
+### Sold, selecție și setări · D-033–D-040
+
+C-010 citește într-o tranzacție REPEATABLE READ achiziția, înghețările și operațiile acesteia. Migrarea creează un registru gol. Limita inițială din achiziție rămâne sursa numărului cumpărat. C-011 agregă operațiile pe abonament și tip. O constrângere unică limitează utilizarea și restituirea la câte una pe rezervare. Cheia externă compusă impune ca restituirea să indice utilizarea aceleiași rezervări și aceluiași abonament.
+
+Scrierile folosesc READ COMMITTED pentru ca recitirea după așteptare să vadă modificările confirmate. Ordinea comună este cheia operației, membrul, setările unde se aplică, abonamentele vizate în ordinea ID și reverificarea permisiunilor. C-006 și C-011 țin un blocaj partajat pe rândul unic al politicii. C-012 îl blochează exclusiv înaintea scrierii. Activările membrilor diferiți pot rula simultan. C-006 verifică întâi dacă există deja confirmarea pentru acea cheie. C-008 continuă să blocheze doar abonamentul vizat după membru.
+
+C-011 primește tranzacția apelantului pentru ca rezervarea și utilizarea să aibă același rezultat la rollback. Identificatorul rezervării este momentan o referință internă. Legătura cu instanța, rezervarea reală și reconcilierea rezervărilor după o înghețare ulterioară aparțin etapei calendarului. Nu există rute de modificare manuală a soldului.

@@ -461,3 +461,246 @@ it('requires both overrides when three days exceed the annual budget', async () 
   const staff = await api.get(staffHistory(owner, b.id)).set('Cookie', manager.cookie).expect(200);
   expect(staff.body.freezes).toMatchObject([{ ...both, excessDays: 2 }]);
 });
+
+// 3A uses persisted fixtures only, independently of selection and consumption.
+it('reads purchased credits without reconstructing operations and protects staff metadata', async () => {
+  const owner = await session('MEMBER');
+  const { body: { subscription } } = await post(manager, owner.id).send({ planId }).expect(201);
+  const suffix = '/' + subscription.id + '/credits';
+  const read = actor => api.get(mine + suffix).set('Cookie', actor.cookie);
+  const initial = await read(owner).expect(200);
+  expect(initial.body).toMatchObject({ purchased: 4, available: 4, history: [] });
+  await read(other).expect(404);
+  await read(instructor).expect(403);
+  await api.get(mine + suffix).expect(401);
+  const entry = { id: randomUUID(), subscriptionId: subscription.id, reservationId: randomUUID(),
+    kind: 'USE', createdById: manager.id, classStart: new Date(), serviceId, selectedId: null };
+  await db.sessionCreditEntry.create({ data: entry });
+  const result = await read(owner).expect(200);
+  expect(result.body).toMatchObject({ remaining: 3, history: [{ kind: 'USE' }] });
+  for (const hidden of [entry.id, manager.id, 'createdById', 'reversalOfId']) {
+    expect(JSON.stringify(result.body)).not.toContain(hidden);
+  }
+  for (const actor of [manager, desk]) {
+    const { body } = await api.get(path(owner.id) + suffix).set('Cookie', actor.cookie).expect(200);
+    expect(body.history[0].createdById).toBe(manager.id);
+  }
+  await api.get(path(owner.id) + suffix).set('Cookie', instructor.cookie).expect(403);
+  for (const change of [{ reservationId: randomUUID() }, { subscriptionId: randomUUID() }]) {
+    await expect(db.sessionCreditEntry.create({ data: { ...entry, ...change, id: randomUUID(),
+      kind: 'REFUND', cancelledAt: new Date(), originalKind: 'USE', reversalOfId: entry.id } })).rejects.toThrow();
+  }
+});
+
+// 3B uses the same isolated HTTP schema as C-006 and C-008.
+const settingsPath = '/api/settings/consumption';
+function configure(actor, simultaneous, policy = 'UNLIMITED_FIRST') {
+  return api.put(settingsPath).set('Cookie', actor.cookie + '; ' + csrf.headers['set-cookie'][0].split(';')[0])
+    .set('Origin', origin).set('X-CSRF-Token', csrf.body.token).send({ simultaneous, policy });
+}
+
+it('limits persistent settings to the active manager role', async () => {
+  await api.get(settingsPath).set('Cookie', manager.cookie).expect(200)
+    .expect({ simultaneous: true, policy: 'UNLIMITED_FIRST' });
+  for (const actor of [other, instructor, desk]) {
+    await configure(actor, false).expect(403);
+    await api.get(settingsPath).set('Cookie', actor.cookie).expect(403);
+  }
+  await configure(manager, true, 'unknown').expect(400);
+  await configure(manager, 'false').expect(400);
+  await configure(manager, true).unset('Origin').expect(403);
+  await configure(manager, true).unset('X-CSRF-Token').expect(403);
+});
+
+it('serializes competing purchases, preserves receipts and existing rights when disabled', async () => {
+  const owner = await session('MEMBER');
+  const key = randomUUID();
+  await post(manager, owner.id, key).send({ planId }).expect(201);
+  await post(manager, owner.id).send({ planId }).expect(201);
+  await configure(manager, false).expect(200);
+  try {
+    await post(manager, owner.id, key).send({ planId }).expect(201);
+    await post(manager, owner.id).send({ planId }).expect(409);
+    expect(await db.subscription.count({ where: { accountId: owner.id } })).toBe(2);
+    const fresh = await session('MEMBER');
+    await purchase(fresh, '2020-01-01');
+    const results = await Promise.all([desk, manager].map(actor => post(actor, fresh.id).send({ planId })));
+    expect(results.map(r => r.status).sort()).toEqual([201, 409]);
+  } finally { await configure(manager, true).expect(200); }
+});
+
+it('waits for a concurrent setting change before deciding on a new activation', async () => {
+  const owner = await session('MEMBER');
+  await post(manager, owner.id).send({ planId }).expect(201);
+  let activation;
+  try {
+    await db.$transaction(async tx => {
+      await tx.$executeRaw`UPDATE "ConsumptionSettings" SET simultaneous = false`;
+      activation = post(desk, owner.id).send({ planId }).then(r => r.status);
+      await expect.poll(async () => {
+        const [row] = await tx.$queryRaw`SELECT count(*)::int AS n FROM pg_stat_activity
+          WHERE pid <> pg_backend_pid() AND pg_backend_pid() = ANY(pg_blocking_pids(pid))`;
+        return row.n;
+      }).toBeGreaterThan(0);
+    });
+    expect(await activation).toBe(409);
+  } finally { await configure(manager, true).expect(200); }
+});
+
+async function operations(owner) {
+  const { sessionContext } = await import('../server/authorization.js');
+  const { consumeSession, refundSession } = await import('../server/session-credits.js');
+  const context = await sessionContext(db, owner.cookie.split('=')[1]);
+  const run = (fn, input) => db.$transaction(tx => fn(tx, context, input));
+  const booking = { id: randomUUID(), reservationId: randomUUID(), serviceId,
+    classStart: new Date('2090-01-05T12:00:00Z') };
+  return { booking, use: input => run(consumeSession, input),
+    refund: input => run(refundSession, input), context, consumeSession };
+}
+
+it('protects the last credit, retry identity, cancellation boundary and unique refund', async () => {
+  const owner = await session('MEMBER');
+  const sub = await purchase(owner, '2090-01-01', false, 1);
+  const { booking, use, refund } = await operations(owner);
+  const requests = [booking, { ...booking, id: randomUUID(), reservationId: randomUUID() }];
+  const results = await Promise.allSettled(requests.map(use));
+  expect(results.filter(r => r.status === 'fulfilled')).toHaveLength(1);
+  expect(results.find(r => r.status === 'rejected').reason.message).toBe('INELIGIBLE');
+  const won = requests[results.findIndex(r => r.status === 'fulfilled')];
+  const retry = await use(won);
+  expect((await use({ ...won, id: randomUUID() })).id).toBe(retry.id);
+  await expect(use({ ...won, reservationId: randomUUID() })).rejects.toThrow('KEY_CONFLICT');
+  const cancel = { id: randomUUID(), reservationId: won.reservationId, cancelledAt: new Date('2090-01-04T12:00:00Z') };
+  await expect(refund({ ...cancel, reservationId: randomUUID() })).rejects.toThrow('USE_NOT_FOUND');
+  await purchase(owner);
+  const refunds = await Promise.all([refund(cancel), refund({ ...cancel, id: randomUUID() })]);
+  expect(refunds[0].id).toBe(refunds[1].id);
+  expect(refunds[0]).toMatchObject({ subscriptionId: sub.id, reversalOfId: retry.id });
+  expect(await db.sessionCreditEntry.count({ where: { subscriptionId: sub.id } })).toBe(2);
+});
+
+it('integrates both policies, ten frozen days, manual choice and independent expiry', async () => {
+  const owner = await session('MEMBER');
+  const pack = await purchase(owner, '2090-01-01', true, 10);
+  const { activateSubscription } = await import('../server/subscriptions.js');
+  await db.subscriptionPlan.update({ where: { id: academic }, data: { freezeEligible: true } });
+  const monthly = await activateSubscription(db, owner.id, academic, new Date('2090-01-01'));
+  const { use, booking, refund } = await operations(owner);
+  await freeze(owner, monthly.id).send(ten).expect(201);
+  await expect(use({ ...booking, selectedId: monthly.id })).rejects.toThrow('INELIGIBLE');
+  expect((await use(booking)).subscriptionId).toBe(pack.id);
+  expect(await refund({ reservationId: booking.reservationId, id: randomUUID(),
+    cancelledAt: new Date('2090-01-04T12:00:01Z') })).toBeNull();
+  const next = day => ({ ...booking, id: randomUUID(), reservationId: randomUUID(), classStart: new Date(day) });
+  expect((await use(next('2090-01-12'))).subscriptionId).toBe(monthly.id);
+  await configure(manager, true, 'PACKAGE_FIRST').expect(200);
+  try {
+    expect((await use(next('2090-01-13'))).subscriptionId).toBe(pack.id);
+    expect((await use({ ...next('2090-01-14'), selectedId: monthly.id })).subscriptionId).toBe(monthly.id);
+    expect((await use(next('2090-02-01'))).subscriptionId).toBe(monthly.id);
+    await expect(use(next('2090-02-11'))).rejects.toThrow('INELIGIBLE');
+    const { body } = await api.get(mine + '/' + pack.id + '/credits').set('Cookie', owner.cookie).expect(200);
+    expect(body).toMatchObject({ remaining: 8, effectiveExpiry: '2090-02-01' });
+  } finally { await configure(manager, true).expect(200); }
+});
+
+it('rolls back together with the caller and serializes repeated requests', async () => {
+  const owner = await session('MEMBER');
+  const sub = await purchase(owner);
+  const { consumeSession, booking, context, use } = await operations(owner);
+  await expect(db.$transaction(async tx => {
+    await consumeSession(tx, context, booking);
+    throw new Error('ROLLBACK');
+  })).rejects.toThrow('ROLLBACK');
+  expect(await db.sessionCreditEntry.count({ where: { subscriptionId: sub.id } })).toBe(0);
+  await Promise.all([use(booking), use(booking), use({ ...booking, id: randomUUID() })]);
+  expect(await db.sessionCreditEntry.count({ where: { subscriptionId: sub.id } })).toBe(1);
+  await db.accountRole.deleteMany({ where: { accountId: owner.id } });
+  await expect(use(booking)).rejects.toThrow('ACCESS_DENIED');
+});
+
+it('rejects autocommit and stale snapshots before using credits or checking simultaneous activation', async () => {
+  const owner = await session('MEMBER');
+  await purchase(owner);
+  const { consumeSession, booking, context } = await operations(owner);
+  await expect(consumeSession(db, context, booking)).rejects.toThrow('TRANSACTION_REQUIRED');
+  const { activateSubscription } = await import('../server/subscriptions.js');
+  for (const action of [tx => consumeSession(tx, context, booking),
+    tx => activateSubscription(tx, owner.id, planId, new Date())]) {
+    await expect(db.$transaction(action, { isolationLevel: 'RepeatableRead' })).rejects.toThrow('READ_COMMITTED_REQUIRED');
+  }
+});
+
+it('blocks activation while frozen but allows a new purchase after exhaustion', async () => {
+  const owner = await session('MEMBER');
+  const today = studioDate(new Date());
+  const sub = await purchase(owner, today);
+  const end = new Date(today);
+  end.setUTCDate(end.getUTCDate() + 4);
+  await freeze(owner, sub.id).send(dates(today, end.toISOString().slice(0, 10))).expect(201);
+  const exhausted = await session('MEMBER');
+  await purchase(exhausted, today, false, 1);
+  const { use, booking } = await operations(exhausted);
+  await use({ ...booking, classStart: new Date() });
+  await configure(manager, false).expect(200);
+  try {
+    await post(manager, owner.id).send({ planId }).expect(409);
+    await post(manager, exhausted.id).send({ planId }).expect(201);
+    const { body } = await api.get(mine + '/' + sub.id + '/credits').set('Cookie', owner.cookie).expect(200);
+    expect(body).toMatchObject({ remaining: 4, available: 0, state: 'FROZEN' });
+  } finally { await configure(manager, true).expect(200); }
+});
+
+it('rechecks the freeze committed while consumption was waiting for the member', async () => {
+  const owner = await session('MEMBER');
+  const sub = await purchase(owner);
+  const { use, booking } = await operations(owner);
+  let result;
+  await db.$transaction(async tx => {
+    await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${owner.id}::text, 1))`;
+    result = use(booking).catch(error => error.message);
+    await tx.subscriptionFreeze.create({ data: { subscriptionId: sub.id, createdById: owner.id,
+      startDate: new Date(ten.startDate), endExclusive: new Date(ten.endExclusive) } });
+  });
+  expect(await result).toBe('INELIGIBLE');
+});
+
+it('keeps concurrent refund and use consistent, including a manual package override', async () => {
+  const owner = await session('MEMBER');
+  const pack = await purchase(owner);
+  const { activateSubscription } = await import('../server/subscriptions.js');
+  await activateSubscription(db, owner.id, academic, new Date('2090-01-01'));
+  const { use, refund, booking } = await operations(owner);
+  const selected = { ...booking, selectedId: pack.id };
+  expect((await use(selected)).subscriptionId).toBe(pack.id);
+  await Promise.all([use({ ...selected, id: randomUUID(), reservationId: randomUUID() }),
+    refund({ id: randomUUID(), reservationId: booking.reservationId, cancelledAt: new Date('2090-01-02') })]);
+  const { body } = await api.get(mine + '/' + pack.id + '/credits').set('Cookie', owner.cookie).expect(200);
+  expect(body).toMatchObject({ remaining: 3, debited: 2, refunded: 1 });
+});
+
+it('rejects a changed cancellation instant and a debit belonging to another member', async () => {
+  const owner = await session('MEMBER');
+  const pack = await purchase(owner, '2020-01-01');
+  const { booking, use, refund } = await operations(owner);
+  await use({ ...booking, classStart: new Date('2020-01-05') });
+  const input = { id: randomUUID(), reservationId: booking.reservationId, cancelledAt: new Date('2020-01-02') };
+  await expect((await operations(other)).refund(input)).rejects.toThrow('KEY_CONFLICT');
+  await refund(input);
+  await expect(refund({ ...input, cancelledAt: new Date('2020-01-03') })).rejects.toThrow('KEY_CONFLICT');
+  const { body } = await api.get(mine + '/' + pack.id + '/credits').set('Cookie', owner.cookie).expect(200);
+  expect(body).toMatchObject({ remaining: 4, available: 0, state: 'EXPIRED' });
+});
+
+it('checks the composite reference with otherwise valid reservation and subscription IDs', async () => {
+  const owner = await session('MEMBER');
+  const original = await purchase(owner);
+  const second = await purchase(owner);
+  const { booking, use } = await operations(owner);
+  const debit = await use({ ...booking, selectedId: original.id });
+  for (const change of [{ reservationId: randomUUID() }, { subscriptionId: second.id }]) {
+    const data = { ...booking, id: randomUUID(), createdById: owner.id, kind: 'REFUND', originalKind: 'USE',
+      reversalOfId: debit.id, subscriptionId: original.id, cancelledAt: new Date('2090-01-01'), ...change };
+    await expect(db.sessionCreditEntry.create({ data })).rejects.toMatchObject({ code: 'P2003' });
+  }
+});

@@ -18,6 +18,9 @@
 - C-007 · Istoricul abonamentelor · provided
 - C-008 · Înregistrarea înghețărilor · provided
 - C-009 · Istoricul înghețărilor · provided
+- C-010 · Sold și istoric de utilizări · provided
+- C-011 · Selecție, utilizare și restituire · provided
+- C-012 · Politica de consum · provided
 
 ---
 
@@ -34,6 +37,7 @@ C-001 și D-005 rămân doar pentru istoricul prototipului local.
 - **Status:** approved
 - **Interface:** GET /api/me/roles întoarce roles și activeRole (rol atribuit sau null). POST /api/me/active-role selectează un rol atribuit. POST /api/logout invalidează sesiunea. [API HTTP](../../API.md) descrie cererile, cookie-urile și răspunsurile.
 - **Evidence:** D-006 și D-008, [server](../../server/app.js), [autorizare](../../server/authorization.js), [teste](../../test/app.test.js). [Consumator React](../../src/main.jsx).
+- **Confirmed:** 2026-12-17
 
 ## C-003 · Autentificare și verificarea disponibilității
 - **Status:** approved
@@ -51,19 +55,19 @@ C-001 și D-005 rămân doar pentru istoricul prototipului local.
 - **Status:** approved
 - **Interface:** GET /api/catalog expune serviciile cu planuri NOR și disponibilitatea activării. Vezi [API](../../API.md).
 - **Evidence:** Etapa 1B, [rute](../../server/app.js) și [teste HTTP](../../test/subscriptions.api.test.js).
-- **Confirmed:** 2026-12-15
+- **Confirmed:** 2026-12-17
 
 ## C-006 · Activarea unui abonament
 - **Status:** approved
-- **Interface:** POST /api/members/:memberId/subscriptions activează planul identificat prin planId pentru un membru eligibil. Antetul Idempotency-Key (UUID) este obligatoriu (400 dacă lipsește sau este invalid). Pentru același operator, cheia identifică o singură achiziție inclusiv la cereri concurente. Schimbarea membrului sau a planului cu aceeași cheie produce 409. Vezi [API](../../API.md).
+- **Interface:** POST /api/members/:memberId/subscriptions activează planul identificat prin planId pentru un membru eligibil. Antetul Idempotency-Key (UUID) este obligatoriu (400 dacă lipsește sau este invalid). Pentru același operator, cheia identifică o singură achiziție inclusiv la cereri concurente. Schimbarea membrului sau a planului cu aceeași cheie produce 409. D-039 limitează activările noi la dezactivarea simultaneității (409), păstrând confirmările anterioare. Vezi [API](../../API.md).
 - **Evidence:** Etapa 1B, [rute](../../server/app.js) și [teste HTTP](../../test/subscriptions.api.test.js).
-- **Confirmed:** 2026-12-16
+- **Confirmed:** 2026-12-17
 
 ## C-007 · Istoricul abonamentelor
 - **Status:** approved
 - **Interface:** GET /api/me/subscriptions și GET /api/members/:memberId/subscriptions separă accesul propriu de cel al personalului. Vezi [API](../../API.md).
 - **Evidence:** Etapa 1B, [rute](../../server/app.js) și [teste HTTP](../../test/subscriptions.api.test.js).
-- **Confirmed:** 2026-12-15
+- **Confirmed:** 2026-12-17
 
 ## C-008 · Înregistrarea înghețărilor
 - **Status:** approved
@@ -75,6 +79,24 @@ C-001 și D-005 rămân doar pentru istoricul prototipului local.
 - **Status:** approved
 - **Interface:** GET /api/me/subscriptions/:subscriptionId/freezes pentru titular și GET /api/members/:memberId/subscriptions/:subscriptionId/freezes pentru recepție și manager. Returnăm perioadele, expirarea și consumul anual. Doar personalul autorizat vede auditul intern (overrideMinimumDuration, overrideAnnualLimit, createdById, createdAt și reason). Vezi [API](../../API.md#c-009--istoricul-înghețărilor).
 - **Evidence:** [Istoric](../../server/freezes.js) și [teste](../../test/subscriptions.api.test.js). C-007 reflectă starea și expirarea actualizate.
+- **Confirmed:** 2026-12-17
+
+## C-010 · Sold și istoric de utilizări
+- **Status:** approved
+- **Interface:** GET /api/me/subscriptions/:subscriptionId/credits pentru titular și GET /api/members/:memberId/subscriptions/:subscriptionId/credits pentru manager și recepție. Expunem soldul, disponibilitatea, expirarea și istoricul. Autorul este vizibil doar personalului autorizat.
+- **Evidence:** Aprobarea etapei 3, [API](../../API.md), [motor](../../server/session-credits.js) și [teste](../../test/subscriptions.api.test.js).
+- **Confirmed:** 2026-12-17
+
+## C-011 · Selecție, utilizare și restituire
+- **Status:** approved
+- **Interface:** selectEligibleSubscription aplică D-035–D-037 și D-040. consumeSession și refundSession primesc o tranzacție Prisma READ COMMITTED, contextul MEMBER propriu și identificatori UUID de operație și rezervare generați de server. Consumul primește serviceId, classStart și opțional selectedId. Restituirea primește cancelledAt și folosește datele utilizării. Momentele sunt Date verificate de apelant. Returnăm operația internă sau null pentru anularea tardivă. O reluare compatibilă întoarce operația existentă. Datele incompatibile produc conflict. Fără rute HTTP.
+- **Evidence:** Aprobarea etapei 3, [API](../../API.md), [motor](../../server/session-credits.js) și [teste](../../test/subscriptions.api.test.js).
+- **Confirmed:** 2026-12-17
+
+## C-012 · Politica de consum
+- **Status:** approved
+- **Interface:** GET și PUT /api/settings/consumption exclusiv pentru rolul activ MANAGER. Corpul complet și răspunsul conțin simultaneous (boolean) și policy (UNLIMITED_FIRST sau PACKAGE_FIRST). D-035 și D-039 stabilesc valorile inițiale.
+- **Evidence:** Aprobarea etapei 3, [API](../../API.md), [motor](../../server/session-credits.js) și [teste](../../test/subscriptions.api.test.js).
 - **Confirmed:** 2026-12-17
 
 ## Consumed

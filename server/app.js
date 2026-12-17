@@ -1,3 +1,4 @@
+import { freezeHistory, recordFreeze } from './freezes.js';
 import { activateSubscription, isUuid, listSubscriptions, publicCatalog, requireMember, studioDate, subscriptionView } from './subscriptions.js';
 import { canManageSubscriptions, lockOperator, permits, hashToken, selectRole, sessionContext, startSession } from './authorization.js';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
@@ -23,8 +24,8 @@ function readCookie(request, name) {
 }
 
 // UUIDv8 from a namespaced SHA-256 digest. The raw retry key is never persisted.
-function purchaseId(operatorId, key) {
-  const hex = hashToken('subscription:' + operatorId + ':' + key.toLowerCase());
+function operationId(kind, operatorId, key) {
+  const hex = hashToken(kind + ':' + operatorId + ':' + key.toLowerCase());
   return [hex.slice(0, 8), hex.slice(8, 12), '8' + hex.slice(13, 16),
     'a' + hex.slice(17, 20), hex.slice(20, 32)].join('-');
 }
@@ -203,7 +204,7 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
     const planId = request.body.planId.toLowerCase();
     try {
       const row = await db.$transaction(async tx => {
-        const id = purchaseId(context.accountId, key);
+        const id = operationId('subscription', context.accountId, key);
         // Serialize this operator's retries across processes until the insert commits.
         await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${id}::text, 0))`;
         if (!await lockOperator(tx, context)) throw new Error('ACCESS_DENIED');
@@ -227,6 +228,62 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
       }
       throw error;
     }
+  });
+
+  function freezeAccess(roles) {
+    return (request, response, next) => {
+      if (!permits(response.locals.context, roles)) return response.status(403).json({ code: 'ACCESS_DENIED' });
+      if (Object.keys(request.query).length || !Object.values(request.params).every(isUuid)) {
+        return response.status(400).json({ code: 'INVALID_REQUEST' });
+      }
+      next();
+    };
+  }
+
+  const writeFreeze = '/api/subscriptions/:subscriptionId/freezes';
+  app.post(writeFreeze, authenticated, csrf, freezeAccess(['MEMBER', 'RECEPTIONIST', 'MANAGER']),
+    async (request, response) => {
+      const key = request.get('Idempotency-Key');
+      const body = request.body ?? {};
+      const { startDate, endExclusive, reason, overrideAnnualLimit = false, overrideMinimumDuration = false } = body;
+      if (!isUuid(key) || typeof overrideAnnualLimit !== 'boolean' || typeof overrideMinimumDuration !== 'boolean' ||
+          (reason !== undefined && (typeof reason !== 'string' || !reason.trim())) ||
+          Object.keys(body).some(k => !['startDate', 'endExclusive', 'reason', 'overrideAnnualLimit', 'overrideMinimumDuration'].includes(k))) {
+        return response.status(400).json({ code: 'INVALID_REQUEST' });
+      }
+      const context = response.locals.context;
+      const result = await recordFreeze(db, context, {
+        id: operationId('freeze', context.accountId, key), subscriptionId: request.params.subscriptionId.toLowerCase(),
+        startDate, endExclusive, reason: reason?.trim(), overrideAnnualLimit, overrideMinimumDuration,
+      });
+      const { freeze, originalExpiryDate, effectiveExpiry, annualUsage } = result;
+      response.status(201).json({ freeze, originalExpiryDate, effectiveExpiry, annualUsage });
+    });
+
+  app.get('/api/me/subscriptions/:subscriptionId/freezes', authenticated, freezeAccess(['MEMBER']),
+    async (request, response) => {
+      response.json(await freezeHistory(db, response.locals.context, response.locals.context.accountId,
+        request.params.subscriptionId.toLowerCase(), false));
+    });
+
+  app.get(memberPath + '/:subscriptionId/freezes', authenticated, freezeAccess(['RECEPTIONIST', 'MANAGER']),
+    async (request, response) => {
+      response.json(await freezeHistory(db, response.locals.context, request.params.memberId.toLowerCase(),
+        request.params.subscriptionId.toLowerCase(), true));
+    });
+
+  app.use('/api', (error, request, response, next) => {
+    if (!request.route?.path?.endsWith('/freezes')) return next(error);
+    const errors = {
+      INVALID_DATE: [400], INVALID_INTERVAL: [400], REASON_REQUIRED: [400],
+      ACCESS_DENIED: [403], MANAGER_REQUIRED: [403], SUBSCRIPTION_NOT_FOUND: [404],
+      MEMBER_REQUIRED: [409], INELIGIBLE: [409], OUTSIDE_VALIDITY: [409], KEY_CONFLICT: [409],
+      OVERLAP: [409, 'FREEZE_OVERLAP'], MIN_DAYS: [409, 'MINIMUM_DURATION_NOT_MET'],
+      MAX_DAYS: [409, 'ANNUAL_LIMIT_EXCEEDED'],
+    };
+    if (!Object.hasOwn(errors, error.message)) return next(error);
+    const [status, code = error.message] = errors[error.message];
+    response.status(status).json({ code });
   });
 
   app.use('/api', (_request, response) => response.sendStatus(404));

@@ -21,7 +21,7 @@ export async function seedCatalog(tx) {
     const service = await tx.service.findUniqueOrThrow({ where: { catalogKey } });
     await tx.subscriptionPlan.createMany({
       data: packages.map((pack, i) => ({
-        ...pack, serviceId: service.id, source: 'NOR', type: 'PACKAGE',
+        ...pack, freezeEligible: pack.sessionLimit > 1, serviceId: service.id, source: 'NOR', type: 'PACKAGE',
         catalogKey: catalogKey + '-' + pack.sessionLimit,
         name: name + ' · ' + (pack.sessionLimit === 1 ? 'o ședință' : pack.sessionLimit + ' ședințe'),
         price: prices[i], currency: 'RON',

@@ -10,6 +10,7 @@
 - PATTERN-003 · Verificarea scrierilor concurente pe PostgreSQL · candidate
 - PATTERN-004 · Testarea rolului activ între taburi și sesiuni · candidate
 - PATTERN-005 · Verificarea vizuală a ecranelor autentificate · candidate
+- PATTERN-006 · Reverificarea permisiunilor în tranzacția de business · candidate
 
 ---
 
@@ -32,3 +33,8 @@
 - **Status:** candidate
 - **How:** Rulează buildul React cu Express și PostgreSQL în app_test. Creează conturi sintetice cu rolurile necesare, folosește autentificarea reală și capturează stările fără datele de conectare. Elimină conturile în blocul finally.
 - **Example:** [scripts/check-auth-ui.js](../../scripts/check-auth-ui.js)
+
+## PATTERN-006 · Reverificarea permisiunilor în tranzacția de business
+- **Status:** candidate
+- **How:** Verifică sesiunea și rolul activ în tranzacția care citește auditul sau înregistrează operația. Pentru o scriere, repetă verificarea după așteptarea blocărilor. Testează retragerea drepturilor între autentificarea HTTP și tranzacție.
+- **Example:** [Înghețări](../../server/freezes.js) și [teste de retragere a rolului](../../test/subscriptions.api.test.js).

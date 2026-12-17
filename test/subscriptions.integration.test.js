@@ -1,29 +1,41 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { connectDatabase } from '../server/database.js';
-import { recordFreeze } from '../server/subscriptions.js';
+import { recordFreeze as register } from '../server/freezes.js';
 import { migrateTestDatabase } from './migrate.js';
 
 const policy = { minDays: 2, maxDays: 10, periodStart: '2026-01-01', periodEndExclusive: '2027-01-01' };
 const accountId = randomUUID();
 const planId = randomUUID();
 const first = { startDate: '2026-02-01', endExclusive: '2026-02-07' };
+const context = { accountId, tokenHash: randomUUID(), activeRole: 'MEMBER', roles: ['MEMBER'] };
 let db;
+
+async function recordFreeze(db, candidate, limits, today) {
+  const result = await register(db, context, { ...candidate, id: randomUUID() }, limits, () => today);
+  return { effectiveExpiry: result.effectiveExpiry, usedDays: result.usedDays };
+}
+
 let subscriptionId;
 
 beforeAll(async () => {
   db = connectDatabase(migrateTestDatabase());
-  await db.account.create({ data: { id: accountId, email: accountId + '@example.test', passwordHash: 'disabled' } });
+  await db.account.create({ data: { id: accountId, email: accountId + '@example.test', passwordHash: 'disabled',
+    roles: { create: { role: 'MEMBER' } },
+    sessions: { create: { tokenHash: context.tokenHash, activeRole: 'MEMBER', expiresAt: new Date(Date.now() + 600000) } },
+  } });
   await db.subscriptionPlan.create({ data: { id: planId, name: 'Test', type: 'UNLIMITED', price: '12.34' } });
 }, 30000);
 
 function subscribe(id, plan) {
   return db.subscription.create({ data: {
-    id, accountId, planId: plan, startDate: new Date('2026-01-01'), originalExpiryDate: new Date('2026-12-01'),
+    id, accountId, planId: plan, freezeEligible: true, startDate: new Date('2026-01-01'), originalExpiryDate: new Date('2026-12-01'),
   } });
 }
 
 beforeEach(async () => {
+  // The annual allowance now spans all subscriptions of this fixture account.
+  await db.subscriptionFreeze.deleteMany({ where: { createdById: accountId } });
   subscriptionId = randomUUID();
   await subscribe(subscriptionId, planId);
 });
@@ -82,13 +94,13 @@ it('recomputes expiry from the original after successful writes and preserves hi
 
 it('blocks retroactive persistence even with a claimed manager role', async () => {
   await expect(save({ ...first, activeRole: 'MANAGER', reason: 'test' }, '2026-02-02'))
-    .rejects.toThrow('RETROACTIVE_DISABLED');
+    .rejects.toThrow('MANAGER_REQUIRED');
   expect(await db.subscriptionFreeze.count({ where: { subscriptionId } })).toBe(0);
 });
 
-it('refuses out-of-period writes pending studio rules', async () => {
+it('rejects a start after effective expiry', async () => {
   await expect(save({ startDate: '2026-12-10', endExclusive: '2026-12-15' }))
-    .rejects.toThrow('UNRESOLVED_COVERAGE');
+    .rejects.toThrow('OUTSIDE_VALIDITY');
   expect(await db.subscriptionFreeze.count({ where: { subscriptionId } })).toBe(0);
 });
 
@@ -122,4 +134,12 @@ it('enforces the initial day limit even when the caller later raises it', async 
   limits.maxDays = 10;
   await expect(pending).rejects.toThrow('MAX_DAYS');
   expect(await db.subscriptionFreeze.count({ where: { subscriptionId } })).toBe(0);
+});
+
+it('does not reclassify a retry on the next day as a new retroactive request', async () => {
+  const request = { ...first, subscriptionId, id: randomUUID() };
+  const receipt = await register(db, context, request, policy, () => first.startDate);
+  const replay = await register(db, context, request, policy, () => '2026-02-02');
+  expect(replay.freeze.id).toBe(receipt.freeze.id);
+  expect(await db.subscriptionFreeze.count({ where: { subscriptionId } })).toBe(1);
 });

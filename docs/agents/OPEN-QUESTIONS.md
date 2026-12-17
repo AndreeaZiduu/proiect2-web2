@@ -17,15 +17,16 @@
 - Q-006 · Poate aceeași persoană să îndeplinească simultan mai multe roluri? · _answered_
 - Q-007 · Cine poate atribui, modifica sau retrage roluri? · _answered_
 - Q-008 · Există o ierarhie sau moștenire a permisiunilor între roluri? · _answered_
-- Q-009 · Este fezabil un furnizor gratuit de e-mail?
+- Q-009 · Este fezabil un furnizor gratuit de e-mail? · _investigating_
 - Q-010 · Unde se află enunțul și laboratoarele originale? · _answered_
 - Q-011 · Care este orarul real și cum se gestionează excepțiile? · _investigating_
 - Q-012 · Ce politici se aplică rezervărilor, anulărilor și listei de așteptare? · _investigating_
 - Q-013 · Care sunt regulile reale pentru abonamente și pachete? · _investigating_
 - Q-014 · Ce operații revin fiecărui rol în studio? · _investigating_
 - Q-015 · Cum aliniem scrypt cu bcrypt sau Argon2 din catalog? · _answered_
-- Q-016 · Cum normalizăm datele și aplicăm limitele înghețărilor? · _investigating_
-- Q-017 · Cum demonstrăm plata în funcție de prezenți dacă NOR plătește pe oră?
+- Q-016 · Cum normalizăm datele și aplicăm limitele înghețărilor? · _answered_
+- Q-017 · Cum demonstrăm plata în funcție de prezenți dacă NOR plătește pe oră? · _investigating_
+- Q-018 · Cum se aplică cerințele academice când practica NOR diferă? · _answered_
 
 ---
 
@@ -57,7 +58,7 @@
 
 ## Q-005 · Ce operații concrete poate efectua fiecare rol?
 - **Status:** investigating
-- **Partial answer:** D-006–D-010 acoperă conturile și rolurile. Catalogul rezervă înghețările retroactive managerului, cu motiv. D-026 stabilește accesul comercial. Restul permisiunilor operaționale rămân în Q-014.
+- **Partial answer:** D-006–D-010 acoperă conturile și rolurile. Catalogul rezervă înghețările retroactive managerului, cu motiv. D-026 stabilește accesul comercial și D-031 drepturile de înghețare. Restul permisiunilor operaționale rămân în Q-014.
 - **Blocks:** Permisiunile pe funcționalități operaționale.
 - **Who answers:** Project owner
 
@@ -80,7 +81,8 @@
 - **Confirmed:** 2026-12-12
 
 ## Q-009 · Este fezabil un furnizor gratuit de e-mail?
-- **Status:** open
+- **Status:** investigating
+- **Partial answer:** Profesorul permite folosirea adresei facultății pentru Brevo. Trimitem e-mailuri exclusiv la adrese de test, niciodată clienților reali (Q-018).
 - **Blocks:** Activarea, invitațiile și recuperarea prin e-mail, până la o probă de livrare conform D-010.
 - **Who answers:** Project owner
 
@@ -107,13 +109,14 @@
 ## Q-013 · Care sunt regulile reale pentru abonamente și pachete?
 - **Status:** investigating
 - **Partial answer:** [Oferta în RON](../../PLANS.md#22-lista-de-prețuri) și valabilitățile sunt documentate (2, 5a). D-022–D-024 stabilesc pentru aplicație activarea explicită, duratele comune ambelor servicii și păstrarea condițiilor de achiziție. Confirmarea practicii studioului privind activarea și duratele comune rămâne deschisă. NOR nu practică upgrade în cursul perioadei, off-peak sau produse simultane (4a–4b, D-015, D-016). Vezi [interviul](../../INTERVIEW.md).
-- **Blocks:** Cum configurăm abonamentele simultane după discuția cu profesorul (D-027)? Ce valabilitate are o ședință cumpărată separat? Ce prețuri, intervale off-peak, ordine de consum, formulă pro-rata și rotunjire folosim pentru scenariile academice? Ce pachete permit înghețări și ce excepții medicale se aprobă?
+- **Clarificare academică (Q-018):** Abonamentele simultane (D-027) trebuie implementate integral, cu activare și dezactivare din setări, implicit active la evaluare. La rezervare, aplicația selectează automat abonamentul conform regulii managerului. Clienta poate schimba selecția. Testăm ambele politici de consum.
+- **Blocks:** Ce valabilitate are o ședință cumpărată separat? Ce prețuri, intervale off-peak, priorități concrete de consum, formulă pro-rata și rotunjire folosim pentru scenariile academice? D-031 stabilește politica aplicației. Ce pachete și excepții confirmă studioul în practică?
 - **Who answers:** Titulara proiectului
 
 
 ## Q-014 · Ce operații revin fiecărui rol în studio?
 - **Status:** investigating
-- **Partial answer:** În aplicație, D-026 stabilește drepturile comerciale. Managerul poate administra orarul (D-019). Plata orară și angajarea cu normă întreagă sunt distincte. Au existat anulări plătite. 20 × 45 RON este un exemplu (1, 4e, 5d, D-021). Vezi [interviul](../../INTERVIEW.md).
+- **Partial answer:** În aplicație, D-026 și D-031 stabilesc drepturile comerciale și de înghețare. Managerul poate administra orarul (D-019). Plata orară și angajarea cu normă întreagă sunt distincte. Au existat anulări plătite. 20 × 45 RON este un exemplu (1, 4e, 5d, D-021). Vezi [interviul](../../INTERVIEW.md).
 - **Blocks:** Ce operațiuni, inclusiv check-in, revin fiecărui rol? Ce tarife și durate se plătesc pentru 50 de minute? Ce prag și condiții dau drept la plata integrală la anulare sau fără prezenți? Cum validăm o lună reală fără date confidențiale?
 - **Who answers:** Titulara proiectului
 
@@ -125,13 +128,23 @@
 - **Who answers:** Project owner
 
 ## Q-016 · Cum normalizăm datele și aplicăm limitele înghețărilor?
-- **Status:** investigating
-- **Partial answer:** D-023 stabilește Europe/Bucharest și intervalele cu început inclusiv și sfârșit exclusiv. Preferința managerului este o lună cumulată anual pe membru, fracționabilă între abonamente (4c, 5b, D-018). Vezi [interviul](../../INTERVIEW.md).
-- **Blocks:** Care sunt N zile pe an și M zile pe suspendare? An calendaristic sau 12 luni mobile? Cum împărțim perioadele peste ani? Cum transformăm ultima zi introdusă pentru suspendare în sfârșitul exclusiv? Cum tratăm intervalele adiacente, ultima zi și depășirea expirării? Cum protejăm limita comună la cereri concurente pe abonamente diferite (D-013)?
+- **Status:** answered
+- **Answer:** D-023 și D-028–D-032 stabilesc pentru produs 30 de zile standard pe an calendaristic și membru, minimum 4 zile pe interval, zile separate pe abonament, repartizare la 1 ianuarie, adiacență permisă și blocare pe membru înaintea abonamentului. Prima zi după suspendare este sfârșitul exclusiv. Începutul trebuie să fie valid, chiar dacă intervalul depășește expirarea anterioară. Confirmarea practicilor NOR rămâne în Q-013.
 - **Who answers:** Titulara proiectului
+- **Clarificare academică (Q-018):** Minimul de 4 zile și plafonul anual de 30 se validează implicit. Numai managerul poate acorda o derogare de la oricare dintre limite, cu justificare obligatorie și istoric (cine, când, de ce). Suprapunerile sunt interzise doar pe același abonament. Două abonamente ale aceluiași membru pot fi suspendate simultan. D-030 păstrează contabilizarea separată a zilelor coincidente în totalul membrului.
+- **Aplicare în PR #20:** D-031, C-008 și C-009 acoperă derogările independente și auditul. [Validarea](../../server/subscriptions.js) păstrează minimum o zi inclusiv cu ambele derogări.
+- **Confirmed:** 2026-12-17
 
 ## Q-017 · Cum demonstrăm plata în funcție de prezenți dacă NOR plătește pe oră?
-- **Status:** open
+- **Status:** investigating
 - **Evidence:** [Interviu](../../INTERVIEW.md), răspunsurile 1, 4e și 5d. Catalog P35, pp. 100–101.
+- **Partial answer:** Profesorul permite configurarea ambelor metode, pe oră și în funcție de participanți. Calculul după participanți trebuie să funcționeze integral și să fie activ implicit (Q-018).
 - **Blocks:** Cum reflectăm prezențele efective în formula academică P35-TW11, validarea P35-F19 și demonstrarea raportului lunar, separat de practica din Q-014?
 - **Who answers:** Titulara proiectului, cu profesorul dacă este necesară interpretarea cerinței academice.
+
+
+## Q-018 · Cum se aplică cerințele academice când practica NOR diferă?
+- **Status:** answered
+- **Answer:** Cerințele obligatorii și twist-ul se implementează integral și sunt active implicit. Particularitățile studioului pot fi oferite ca opțiuni configurabile. Aplicarea este detaliată în Q-009 (Brevo), Q-013 (abonamente simultane și consum), Q-016 (limite și suprapuneri) și Q-017 (plata instructorilor).
+- **Evidence:** Clarificările profesorului din 17.12.2026, comunicate în rezumat de titulara proiectului. Aceste reguli academice nu provin din interviul cu managera NOR.
+- **Who answers:** Profesorul, prin titulara proiectului

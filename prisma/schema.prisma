@@ -75,6 +75,7 @@ model Service {
 }
 
 model SubscriptionPlan {
+  freezeEligible Boolean?
   catalogKey    String?        @unique
   source        PlanSource?
   serviceId     String?        @db.Uuid
@@ -91,6 +92,7 @@ model SubscriptionPlan {
 }
 
 model Subscription {
+  freezeEligible      Boolean?
   id                  String               @id @default(uuid()) @db.Uuid
   accountId           String               @db.Uuid
   planId              String               @db.Uuid
@@ -113,6 +115,9 @@ model Subscription {
 }
 
 model SubscriptionFreeze {
+  overrideMinimumDuration Boolean @default(false)
+  overrideAnnualLimit Boolean?
+  excessDays          Int?
   id             String       @id @default(uuid()) @db.Uuid
   subscriptionId String       @db.Uuid
   startDate      DateTime     @db.Date

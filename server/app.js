@@ -1,3 +1,4 @@
+import { financialHistory, recordFinancialOperation } from './collections.js';
 import { managerSettings } from './consumption-settings.js';
 import { creditHistory } from './session-credits.js';
 import { freezeHistory, recordFreeze } from './freezes.js';
@@ -242,6 +243,19 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
     response.json(await managerSettings(db, response.locals.context, { policy, simultaneous }));
   });
 
+  const commercial = subscriptionAccess(['RECEPTIONIST', 'MANAGER']);
+  app.get('/api/members/:memberId/financial-history', authenticated, commercial, async (request, response) => {
+    response.json(await financialHistory(db, response.locals.context, request.params.memberId.toLowerCase()));
+  });
+
+  async function recordPayment(request, response) {
+    const result = await recordFinancialOperation(db, response.locals.context, request.body,
+      request.get('Idempotency-Key'), request.params.subscriptionId);
+    response.status(201).json(result);
+  }
+  app.post('/api/subscriptions/:subscriptionId/collections', authenticated, csrf, commercial, recordPayment);
+  app.post('/api/financial-reconciliations', authenticated, csrf, subscriptionAccess(['MANAGER']), recordPayment);
+
   const writeFreeze = '/api/subscriptions/:subscriptionId/freezes';
   app.post(writeFreeze, authenticated, csrf, subscriptionAccess(['MEMBER', 'RECEPTIONIST', 'MANAGER']),
     async (request, response) => {
@@ -287,8 +301,9 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
     });
 
   app.use('/api', (error, request, response, next) => {
-    if (request.route?.path !== settingsPath && !/\/(freezes|credits)$/.test(request.route?.path)) return next(error);
+    if (request.route?.path !== settingsPath && !/\/(freezes|credits|collections|financial-history|financial-reconciliations)$/.test(request.route?.path)) return next(error);
     const errors = {
+      INVALID_REQUEST: [400], MEMBER_NOT_FOUND: [404], ADJUSTMENT_NOT_FOUND: [404], INSUFFICIENT_BASIS: [422],
       INVALID_DATE: [400], INVALID_INTERVAL: [400], REASON_REQUIRED: [400],
       ACCESS_DENIED: [403], MANAGER_REQUIRED: [403], SUBSCRIPTION_NOT_FOUND: [404],
       MEMBER_REQUIRED: [409], INELIGIBLE: [409], OUTSIDE_VALIDITY: [409], KEY_CONFLICT: [409],

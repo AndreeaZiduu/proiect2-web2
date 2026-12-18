@@ -193,3 +193,26 @@ Vezi [contractul motorului](docs/agents/CONTRACTS.md#c-011--selecție-utilizare-
 `GET /api/settings/consumption` citește configurația. `PUT /api/settings/consumption` o înlocuiește cu exact două câmpuri JSON, `simultaneous` boolean și `policy` din UNLIMITED_FIRST sau PACKAGE_FIRST. Ambele răspund 200 cu obiectul salvat. Implicit simultaneitatea este activă și prioritatea este UNLIMITED_FIRST.
 
 Ambele cer rolul activ MANAGER. PUT cere originea autorizată și protecția CSRF. Parametrii de interogare și datele invalide produc 400, lipsa sesiunii 401, iar lipsa autorizării 403. Limita corpului JSON este 4 KiB (413). Politica se aplică selecțiilor viitoare. Dezactivarea simultaneității păstrează drepturile existente.
+
+## C-018 · Încasări și reconciliere
+
+Cele trei rute cer sesiune și rol activ. Pentru POST sunt obligatorii originea autorizată, protecția CSRF și `Idempotency-Key` UUID. Folosiți aceeași cheie la reluarea aceleiași operații după o întrerupere. După reverificarea accesului, reluarea identică întoarce același rezultat (201), iar datele incompatibile produc 409. Sumele sunt șiruri pozitive cu două zecimale, iar moneda trebuie să corespundă înregistrării. Folosiți o referință unică a mișcării în `evidence`, fără date personale. O referință deja folosită produce 409.
+
+### Încasarea inițială
+
+`POST /api/subscriptions/:subscriptionId/collections` permite recepției și managerului să confirme o sumă primită efectiv pentru achiziția inițială. Corpul conține `amount`, `currency` și opțional `evidence`. Pentru o încasare istorică doar managerul poate furniza `occurredAt` (UTC ISO 8601 cu milisecunde și Z) împreună cu referința documentară obligatorie. Serverul păstrează separat `recordedAt`. Răspunsul conține `entry`.
+
+Activarea nu atestă plata. Încasările parțiale se adună numai pe achiziția respectivă, până la prețul contractual. Lipsa prețului sau depășirea acestuia produce 422. Un istoric fără rădăcină contractuală rămâne neverificat inclusiv după documentarea unei încasări.
+
+### Istoricul financiar
+
+`GET /api/members/:memberId/financial-history` oferă recepției și managerului `entries`, `obligations`, `adjustments` și `chains`. În fiecare lanț, `collected` însumează încasările inițiale, iar `fullyPaid` indică achitarea integrală a achiziției. `refundable` este plafonul dovedit al lanțului după verificarea transferurilor, încasărilor și obligațiilor, inclusiv cele deja plătite. Valoarea null indică o bază nedemonstrată. Drepturile existente rămân intacte.
+
+### Reconcilierea manuală
+
+`POST /api/financial-reconciliations` este rezervat managerului. Trimiteți `subscriptionId`, `amount`, `currency`, `evidence`, `occurredAt` și `action`. Răspunsul conține `entry` și `adjustmentId`.
+
+- `REPORT` cere și `originalOperationKey` pentru operația eșuată și `reason`. Verificați întâi rezultatul operației inițiale. Încasarea fizică rămasă fără conversie și ajustarea se înregistrează atomic. Incidentul apare imediat în istoric cu `settlementId` null. Suma rămâne în afara bazei rambursabile a abonamentului.
+- `SETTLE` cere și `adjustmentId`. Confirmați numai mișcarea efectiv realizată, cu propria referință și o cheie nouă. Sensul rezultă din ajustare. Pentru un incident raportat astfel se înregistrează returnarea integrală, o singură dată. API-ul nu transferă bani.
+
+Erorile uzuale sunt 400 pentru cereri invalide, 401 pentru sesiune absentă, 403 pentru acces refuzat, 404 pentru resurse inexistente, 409 pentru conflicte și 422 pentru incompatibilități financiare. Erorile interne produc un răspuns generic 500.

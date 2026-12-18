@@ -46,6 +46,18 @@
 - D-039 · Configurarea simultaneității
 - D-040 · Alegerea manuală
 
+### [Conversii](decisions/conversii.md)
+- D-041 · Catalog și compatibilitate
+- D-042 · Pro-rata și rotunjire pe lanț
+- D-043 · Durata și resetarea unică
+- D-044 · Unlimited adaptat și zile active
+- D-045 · Direcția comercială și rolul activ
+- D-046 · Încasări dovedite și reconciliere
+- D-047 · Restituiri în nouă zile calendaristice
+- D-048 · Reconcilierea înghețărilor
+- D-049 · Configurarea și selecția off-peak
+- D-050 · Înlocuire atomică și independența achizițiilor
+
 ---
 
 ## D-001 · AWS Lightsail pentru producția P35

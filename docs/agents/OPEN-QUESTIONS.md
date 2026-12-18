@@ -28,6 +28,9 @@
 - Q-017 · Cum demonstrăm plata în funcție de prezenți dacă NOR plătește pe oră? · _investigating_
 - Q-018 · Cum se aplică cerințele academice când practica NOR diferă? · _answered_
 
+### [Conversii](questions/conversii.md)
+- Q-019 · Ce convenție de durată și ce demonstrație a upgrade-ului lunar așteaptă evaluatorul? · _investigating_
+
 ---
 
 ## Q-001 · What should the application do and who will use it?
@@ -59,6 +62,7 @@
 ## Q-005 · Ce operații concrete poate efectua fiecare rol?
 - **Status:** investigating
 - **Partial answer:** D-006–D-010 acoperă conturile și rolurile. Catalogul rezervă înghețările retroactive managerului, cu motiv. D-026 stabilește accesul comercial și D-031 drepturile de înghețare. Restul permisiunilor operaționale rămân în Q-014.
+- **Etapa 4:** D-045–D-047 delimitează simularea, confirmarea și încasarea. La downgrade cu plată managerul finalizează personal.
 - **Blocks:** Permisiunile pe funcționalități operaționale.
 - **Who answers:** Project owner
 
@@ -103,6 +107,7 @@
 - **Status:** investigating
 - **Partial answer:** Credit consumat la rezervare și păstrat ca debit la neprezentare, anulare fără pierdere cu 24 de ore înainte, acceptare manuală a listei la NOR (1, 4d, 5c, D-017, D-020). Vezi [interviul](../../INTERVIEW.md).
 - **Produs:** D-034 stabilește restituirea unică la minimum 24 de ore efective și păstrarea debitării sub prag.
+- **Etapa 4:** În etapa rezervărilor, numai rezervările sursei se reconciliază. Sub 24 ore păstrarea este obligatorie, iar incompatibilitatea blochează conversia. La exact 24 ore aplicăm D-034. Verificăm valabilitatea și întreaga clasă off-peak. Dacă locurile eligibile depășesc drepturile destinației, clienta alege ce păstrează, fără anulare cronologică automată. Neutralizăm doar debitarea transferabilă a sursei și alocăm o singură dată pe destinație, păstrând penalizările. Până la integrare blocăm cazurile ambigue.
 - **Blocks:** Cum reconciliem rezervările viitoare după o înghețare nouă? Ce tratament confirmă NOR la limită și sub prag? Există excepții medicale? Care sunt ordinea promovării, termenul de confirmare și acțiunea la expirare?
 - **Who answers:** Titulara proiectului
 
@@ -112,13 +117,15 @@
 - **Partial answer:** [Oferta în RON](../../PLANS.md#22-lista-de-prețuri) și valabilitățile sunt documentate (2, 5a). D-022–D-024 stabilesc pentru aplicație activarea explicită, duratele comune ambelor servicii și păstrarea condițiilor de achiziție. Confirmarea practicii studioului privind activarea și duratele comune rămâne deschisă. NOR nu practică upgrade în cursul perioadei, off-peak sau produse simultane (4a–4b, D-015, D-016). Vezi [interviul](../../INTERVIEW.md).
 - **Clarificare academică (Q-018):** Abonamentele simultane (D-039) trebuie implementate integral, cu activare și dezactivare din setări, implicit active la evaluare. La rezervare, aplicația selectează automat abonamentul conform regulii managerului. Clienta poate schimba selecția. Testăm ambele politici de consum.
 - **Produs:** D-035–D-040 stabilesc ordinea, eligibilitatea și configurarea. Off-peak rămâne obligatoriu ulterior. Managerul va configura ferestrele [început, sfârșit) care trebuie să cuprindă întreaga clasă.
-- **Blocks:** Ce valabilitate are o ședință cumpărată separat? Cum clarificăm achizițiile istorice cu drepturi necunoscute la dezactivarea simultaneității? Ce prețuri, intervale off-peak, prioritate off-peak față de celelalte produse, formulă pro-rata și rotunjire folosim pentru scenariile academice? D-031 stabilește politica aplicației. Ce pachete și excepții confirmă studioul în practică?
+- **Etapa 4:** D-041–D-050 stabilesc catalogul academic, participarea punctuală fără durată proprie, pro-rata, rotunjirea, înghețările și selecția off-peak ca pachet. Managerul configurează orele înaintea activării. Q-019 separă interpretarea academică de practica NOR.
+- **Blocks:** Cum clarificăm achizițiile istorice cu drepturi necunoscute la dezactivarea simultaneității? Ce pachete și excepții confirmă studioul în practică?
 - **Who answers:** Titulara proiectului
 
 
 ## Q-014 · Ce operații revin fiecărui rol în studio?
 - **Status:** investigating
 - **Partial answer:** În aplicație, D-026 și D-031 stabilesc drepturile comerciale și de înghețare. Managerul poate administra orarul (D-019). Plata orară și angajarea cu normă întreagă sunt distincte. Au existat anulări plătite. 20 × 45 RON este un exemplu (1, 4e, 5d, D-021). Vezi [interviul](../../INTERVIEW.md).
+- **Etapa 4:** D-045–D-047 și C-013–C-018 stabilesc permisiunile comerciale ale aplicației. Reconcilierea și restituirile revin managerului.
 - **Blocks:** Ce operațiuni, inclusiv check-in, revin fiecărui rol? Ce tarife și durate se plătesc pentru 50 de minute? Ce prag și condiții dau drept la plata integrală la anulare sau fără prezenți? Cum validăm o lună reală fără date confidențiale?
 - **Who answers:** Titulara proiectului
 

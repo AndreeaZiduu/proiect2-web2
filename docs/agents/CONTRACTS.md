@@ -22,6 +22,14 @@
 - C-011 · Selecție, utilizare și restituire · provided
 - C-012 · Politica de consum · provided
 
+### [Conversii](contracts/conversii.md)
+- C-013 · Simularea conversiei · provided
+- C-014 · Confirmarea conversiei · provided
+- C-015 · Istoric contractual · provided
+- C-016 · Obligații și restituiri · provided
+- C-017 · Catalog comercial și ferestre off-peak · provided
+- C-018 · Încasări și reconciliere · provided
+
 ---
 
 ## Provided
@@ -55,43 +63,50 @@ C-001 și D-005 rămân doar pentru istoricul prototipului local.
 - **Status:** approved
 - **Interface:** GET /api/catalog expune serviciile cu planuri NOR și disponibilitatea activării. Vezi [API](../../API.md).
 - **Evidence:** Etapa 1B, [rute](../../server/app.js) și [teste HTTP](../../test/subscriptions.api.test.js).
-- **Confirmed:** 2026-12-17
+- **Etapa 4:** Extensie aprobată, de implementat după 4.0. Păstrăm proveniența NOR și identificăm participarea punctuală fără activare independentă (D-041).
+- **Confirmed:** 2026-12-19
 
 ## C-006 · Activarea unui abonament
 - **Status:** approved
 - **Interface:** POST /api/members/:memberId/subscriptions activează planul identificat prin planId pentru un membru eligibil. Antetul Idempotency-Key (UUID) este obligatoriu (400 dacă lipsește sau este invalid). Pentru același operator, cheia identifică o singură achiziție inclusiv la cereri concurente. Schimbarea membrului sau a planului cu aceeași cheie produce 409. D-039 limitează activările noi la dezactivarea simultaneității (409), păstrând confirmările anterioare. Vezi [API](../../API.md).
 - **Evidence:** Etapa 1B, [rute](../../server/app.js) și [teste HTTP](../../test/subscriptions.api.test.js).
-- **Confirmed:** 2026-12-17
+- **Etapa 4:** Extensie aprobată, de implementat după 4.0. Extindem activarea la produsele academice eligibile cu snapshot-urile D-044, D-045 și D-049. Asociem încasarea reală prin C-018 fără a o deduce din preț. Achizițiile independente respectă D-039.
+- **Confirmed:** 2026-12-19
 
 ## C-007 · Istoricul abonamentelor
 - **Status:** approved
 - **Interface:** GET /api/me/subscriptions și GET /api/members/:memberId/subscriptions separă accesul propriu de cel al personalului. Vezi [API](../../API.md).
 - **Evidence:** Etapa 1B, [rute](../../server/app.js) și [teste HTTP](../../test/subscriptions.api.test.js).
-- **Confirmed:** 2026-12-17
+- **Etapa 4:** Extensie aprobată, de implementat după 4.0. Expunem legăturile contractuale și starea REPLACED după înlocuire, păstrând istoricul anterior și accesul la C-015.
+- **Confirmed:** 2026-12-19
 
 ## C-008 · Înregistrarea înghețărilor
 - **Status:** approved
 - **Interface:** POST /api/subscriptions/:subscriptionId/freezes cere Idempotency-Key UUID, startDate și endExclusive. Se aplică D-028–D-032. Numai managerul cu justificare poate autoriza explicit 1–3 zile prin overrideMinimumDuration sau depășirea plafonului prin overrideAnnualLimit. Ambele câmpuri sunt booleene, implicit false, independente și verificate la reutilizarea cheii. Ambele sunt necesare când se încalcă ambele limite. Vezi [contractul și matricea](../../API.md#c-008--înregistrarea-înghețărilor).
 - **Evidence:** [Rute](../../server/app.js), [tranzacție](../../server/freezes.js), [teste](../../test/subscriptions.api.test.js).
-- **Confirmed:** 2026-12-17
+- **Etapa 4:** Extensie aprobată, de implementat după 4.0. Protejăm sursa înlocuită de suspendări noi și aplicăm D-048 la modificările retroactive cu impact financiar.
+- **Confirmed:** 2026-12-19
 
 ## C-009 · Istoricul înghețărilor
 - **Status:** approved
 - **Interface:** GET /api/me/subscriptions/:subscriptionId/freezes pentru titular și GET /api/members/:memberId/subscriptions/:subscriptionId/freezes pentru recepție și manager. Returnăm perioadele, expirarea și consumul anual. Doar personalul autorizat vede auditul intern (overrideMinimumDuration, overrideAnnualLimit, createdById, createdAt și reason). Vezi [API](../../API.md#c-009--istoricul-înghețărilor).
 - **Evidence:** [Istoric](../../server/freezes.js) și [teste](../../test/subscriptions.api.test.js). C-007 reflectă starea și expirarea actualizate.
-- **Confirmed:** 2026-12-17
+- **Etapa 4:** Extensie aprobată, de implementat după 4.0. Expunem transferurile și anulările cu efectul lor asupra expirării și alocării anuale, fără dublarea zilelor (D-048).
+- **Confirmed:** 2026-12-19
 
 ## C-010 · Sold și istoric de utilizări
 - **Status:** approved
 - **Interface:** GET /api/me/subscriptions/:subscriptionId/credits pentru titular și GET /api/members/:memberId/subscriptions/:subscriptionId/credits pentru manager și recepție. Expunem soldul, disponibilitatea, expirarea și istoricul. Autorul este vizibil doar personalului autorizat.
 - **Evidence:** Aprobarea etapei 3, [API](../../API.md), [motor](../../server/session-credits.js) și [teste](../../test/subscriptions.api.test.js).
-- **Confirmed:** 2026-12-17
+- **Etapa 4:** Extensie aprobată, de implementat după 4.0. După înlocuire disponibilitatea este zero. Soldul istoric și operațiile rămân consultabile.
+- **Confirmed:** 2026-12-19
 
 ## C-011 · Selecție, utilizare și restituire
 - **Status:** approved
 - **Interface:** selectEligibleSubscription aplică D-035–D-037 și D-040. consumeSession și refundSession primesc o tranzacție Prisma READ COMMITTED, contextul MEMBER propriu și identificatori UUID de operație și rezervare generați de server. Consumul primește serviceId, classStart și opțional selectedId. Restituirea primește cancelledAt și folosește datele utilizării. Momentele sunt Date verificate de apelant. Returnăm operația internă sau null pentru anularea tardivă. O reluare compatibilă întoarce operația existentă. Datele incompatibile produc conflict. Fără rute HTTP.
 - **Evidence:** Aprobarea etapei 3, [API](../../API.md), [motor](../../server/session-credits.js) și [teste](../../test/subscriptions.api.test.js).
-- **Confirmed:** 2026-12-17
+- **Etapa 4:** Extensie aprobată, de implementat după 4.0. Excludem sursele înlocuite pentru utilizări noi. Apelantul furnizează durata verificabilă a clasei pentru eligibilitatea off-peak conform D-049. Transferul rezervărilor reale rămâne pentru etapa dedicată (Q-012).
+- **Confirmed:** 2026-12-19
 
 ## C-012 · Politica de consum
 - **Status:** approved

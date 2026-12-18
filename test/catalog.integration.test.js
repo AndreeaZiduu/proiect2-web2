@@ -207,7 +207,7 @@ it.each(['disable', 'revoke'])('holds eligibility until activation commits (%s)'
 
 // Execute the real query, then commit a concurrent change before Prisma can read a relation.
 async function interleave(table, write, read) {
-  const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
+  const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL, options: '-c timezone=UTC' });
   const connect = adapter.connect.bind(adapter);
   let changed = false;
   adapter.connect = async () => {

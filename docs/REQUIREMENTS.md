@@ -66,7 +66,7 @@ TODO indică lipsa implementării sau a dovezii. PARTIAL indică acoperire incom
 | P35-F01 | Membru, instructor, recepție și manager cu acces distinct | PARTIAL | server/authorization.js | test/authorization.test.js, test/app.test.js | Selecția, schimbarea și revocarea sunt testate și în Chromium prin scripts/check-auth-ui.js. Rămâne matricea pe rutele de studio. |
 | P35-F02 | Abonament lunar nelimitat | PARTIAL | server/subscriptions.js:127 | keeps academic unlimited and ten-credit expiries independent | Consultă drepturile pe o lună reală. |
 | P35-F03 | Pachet de 10 ședințe cu expirare | PARTIAL | server/session-credits.js:6 | integrates both policies, ten frozen days, manual choice and independent expiry | Verifică în interfață și live soldul după rezervare. |
-| P35-F04 | Acces off-peak | TODO | — | — | Compară accesul în interval și în afara lui. |
+| P35-F04 | Acces off-peak | PARTIAL | server/subscriptions.js, scripts/seed-academic-catalog.js | snapshots configured windows and exact purchase terms independently of later edits | Activarea și condițiile cumpărate sunt testate local. Rămân configurarea managerială, selecția și check-in-ul. |
 | P35-F05 | Prețuri și reguli de înghețare și upgrade per plan | PARTIAL | scripts/seed-catalog.js:24, server/subscriptions.js:193 | enforces four days, adjacency, overlap and the purchased eligibility snapshot | Prețurile și eligibilitatea per plan sunt acoperite local. Rămân regulile de upgrade. |
 | P35-F06 | Abonamente active și istoric pentru membru | PARTIAL | server/session-credits.js:14 | reads purchased credits without reconstructing operations and protects staff metadata | C-007 și C-010 verificate local. Rămâne interfața. |
 | P35-F07 | Card digital QR și check-in prin scanare la intrare | TODO | — | — | Scanează de pe telefon prin fluxul ales, recepție sau membru. |
@@ -98,7 +98,7 @@ TODO indică lipsa implementării sau a dovezii. PARTIAL indică acoperire incom
 | P35-T05 | Promovare prin job | TODO | — | — | Demonstrează execuția fără intervenție manuală. |
 | P35-T06 | Termen de confirmare persistat | TODO | — | — | Verifică păstrarea după repornire. |
 | P35-T07 | QR semnat | TODO | — | — | Compară un cod valid cu unul modificat. |
-| P35-T08 | Validare pe server a abonamentului activ și ferestrei off-peak | PARTIAL | server/subscription-selection.js:1, server/subscription-selection.js:9 | requires a whole class inside a configured half-open interval | Filtrarea produselor este internă. Rămân configurarea off-peak, ferestrele achiziției și verificarea la check-in. |
+| P35-T08 | Validare pe server a abonamentului activ și ferestrei off-peak | PARTIAL | server/subscription-selection.js:1, server/subscription-selection.js:9 | requires a whole class inside a configured half-open interval | Filtrarea produselor este internă. Ferestrele sunt salvate la activare. Rămân configurarea managerială, selecția și verificarea la check-in. |
 
 ### Twist · catalog p. 101
 
@@ -142,7 +142,7 @@ TODO indică lipsa implementării sau a dovezii. PARTIAL indică acoperire incom
 |---|---|---|---|---|---|
 | P35-G01 | Setup Graffino și registru valid | PARTIAL | AGENTS.md:1 | ledger-lint.py | Rulează ledger-lint pe revizia predată. |
 | P35-G02 | API documentat, exemple și contracte C- | PARTIAL | server/app.js:60 | checks a live PostgreSQL connection | Verifică [API.md](../API.md) după fiecare rută nouă. |
-| P35-G03 | PostgreSQL, migrări și minimum 6 tabele relaționate | PARTIAL | prisma/schema.prisma:9 | migrates the seven P35 tables with their foreign keys | Testul verifică în PostgreSQL cele 7 tabele și cele 8 relații. Rămâne verificarea pe live. |
+| P35-G03 | PostgreSQL, migrări și minimum 6 tabele relaționate | PARTIAL | prisma/schema.prisma:9 | migrates the seven P35 tables with their foreign keys | Testul verifică relațiile inițiale. test/conversion-migrations.integration.test.js verifică și trecerea din etapa 3 fără completări istorice. Rămâne verificarea pe live. |
 | P35-G04 | Seed real cu anonimizare după caz | PARTIAL | scripts/seed-catalog.js:12 | loads the eight NOR prices once and preserves subsequent edits | Catalog NOR verificat local. Lipsesc orarul real și verificarea pe live. |
 | P35-G05 | Compose local pentru aplicație și servicii | PARTIAL | compose.yaml:1 | checks a live PostgreSQL connection | docker compose up --build --wait, apoi GET /health pe localhost. Reverifică pe revizia de predare. |
 | P35-G06 | Sesiuni, parole protejate, minimum două roluri distincte aplicate pe server | PARTIAL | server/credentials.js, server/app.js | test/credentials.test.js, test/app.test.js | Argon2id, migrare scrypt, rol activ, 401/403 și logout verificate local. C-006–C-009 verifică rolul activ. Rămâne demonstrația live. |

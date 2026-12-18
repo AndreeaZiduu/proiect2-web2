@@ -6,7 +6,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { createApp } from '../server/app.js';
 import { hashToken } from '../server/authorization.js';
 import { connectDatabase } from '../server/database.js';
-import { studioDate } from '../server/subscriptions.js';
+import { calculateOriginalExpiry, studioDate } from '../server/subscriptions.js';
 import { migrateTestDatabase } from './migrate.js';
 
 const origin = 'http://localhost:3000';
@@ -38,7 +38,7 @@ beforeAll(async () => {
   sharedUrl = migrateTestDatabase();
   const connectionString = migrateTestDatabase(schema);
   // Prisma qualifies generated queries. Raw SQL also needs the same search path.
-  const adapter = new PrismaPg({ connectionString, options: '-c search_path=' + schema }, { schema });
+  const adapter = new PrismaPg({ connectionString, options: '-c timezone=UTC -c search_path=' + schema }, { schema });
   db = new PrismaClient({ adapter });
   api = client(db);
   csrf = await api.get('/api/csrf').expect(200);
@@ -246,6 +246,16 @@ async function purchase(owner, start = '2090-01-01', eligible = true, credits = 
     name: 'Policy', serviceId, source: 'ACADEMIC', type: 'PACKAGE', sessionLimit: credits,
     price: 250, currency: 'RON', validityUnit: 'MONTH', validityValue: 1, freezeEligible: eligible,
   } });
+  // D-041 excludes one-off bookings from activation. Exercise the original
+  // freeze and last-credit cases against a pre-existing one-credit snapshot.
+  if (credits === 1) {
+    return db.subscription.create({ data: {
+      accountId: owner.id, planId: plan.id, startDate: new Date(start),
+      originalExpiryDate: new Date(calculateOriginalExpiry(start, plan.validityValue, plan.validityUnit)),
+      serviceId, serviceType: 'GROUP', durationMinutes: 50, planType: plan.type,
+      initialSessionLimit: credits, freezeEligible: eligible, purchasePrice: plan.price, currency: plan.currency,
+    } });
+  }
   return activateSubscription(db, owner.id, plan.id, new Date(start + 'T12:00:00Z'));
 }
 

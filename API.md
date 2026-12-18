@@ -47,15 +47,16 @@ Taburile cu același cookie folosesc ultima selecție confirmată de server. Rec
 `GET /api/catalog` întoarce 200 cu `{ services: [...] }`. Lista poate fi goală.
 Fiecare serviciu include `id, name, type, durationMinutes, plans`. Planurile includ
 `id, name, type, price, currency, sessionLimit, validityValue, validityUnit, canActivate`.
-Prețurile sunt șiruri zecimale cu minimum două zecimale. Ședințele fără valabilitate
-stabilită rămân vizibile cu `canActivate: false`. Produsele academice sunt excluse.
+Prețurile sunt șiruri zecimale cu minimum două zecimale. Ședințele unice rămân vizibile cu `canActivate: false`. Produsele academice sunt excluse.
 
 ## C-006 · Activarea unui abonament
 
 `POST /api/members/:memberId/subscriptions` acceptă exclusiv corpul JSON
 `{ "planId": "<UUID>" }`. Sunt necesare sesiunea cu rol activ MANAGER sau
 RECEPTIONIST, originea autorizată și protecția CSRF de la autentificare.
-Se pot activa și planuri academice complete prin UUID. Serverul stabilește
+Se pot activa și planuri academice complete prin UUID. Ședințele unice sunt
+excluse. Un pachet off-peak necesită ferestre configurate, păstrate la activare.
+Activarea nu atestă încasarea. Serverul stabilește
 data în Europe/Bucharest și salvează condițiile achiziției. Răspunsul 201
 conține `{ subscription }` în formatul C-007 la momentul activării.
 

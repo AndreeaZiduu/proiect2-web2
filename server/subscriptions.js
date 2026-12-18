@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { canManageSubscriptions, lockOperator } from './authorization.js';
 import { lockSettings } from './consumption-settings.js';
 // Inputs are already normalized civil dates (YYYY-MM-DD), never local timestamps.
@@ -174,7 +175,8 @@ async function activateInTransaction(tx, accountId, planId, instant, id, context
     }
   }
   await requireMember(tx, accountId);
-  const startDate = studioDate(context ? new Date() : instant);
+  const activatedAt = context ? new Date() : instant;
+  const startDate = studioDate(activatedAt);
   if (!settings.simultaneous) {
     const current = (await portfolio(tx, accountId, startDate))
       .filter(row => ['ACTIVE', 'FROZEN'].includes(row.state));
@@ -185,17 +187,30 @@ async function activateInTransaction(tx, accountId, planId, instant, id, context
   // One statement keeps the commercial terms and service in the same PostgreSQL snapshot.
   const [plan] = await tx.$queryRaw`
     SELECT p."freezeEligible", p.source, p.type, p.price, p.currency, p."sessionLimit", p."serviceId",
-           p."validityUnit", p."validityValue", s.type AS "serviceType", s."durationMinutes"
+           p."validityUnit", p."validityValue", s.type AS "serviceType", s."durationMinutes",
+           (SELECT json_agg(json_build_object('weekday', w.weekday, 'startMinute', w."startMinute",
+               'endMinute', w."endMinute") ORDER BY w.weekday, w."startMinute", w."endMinute")
+            FROM "OffPeakWindow" w WHERE w."planId" = p.id) AS windows
     FROM "SubscriptionPlan" p LEFT JOIN "Service" s ON s.id = p."serviceId"
     WHERE p.id = ${planId}::uuid`;
   if (!plan) throw new Error('PLAN_NOT_FOUND');
   if (!canActivatePlan(plan)) throw new Error('INCOMPLETE_PLAN');
   const expiry = calculateOriginalExpiry(startDate, plan.validityValue, plan.validityUnit);
+  const subscriptionId = id ?? randomUUID();
+  const days = plan.type === 'UNLIMITED' ? day(expiry) - day(startDate) : null;
+  // Express the exact decimal as a fraction of a ban, even for legacy tariff scales.
+  const digits = Math.max(2, plan.price.decimalPlaces());
   return tx.subscription.create({ data: {
-    id, accountId, planId, startDate: new Date(startDate), originalExpiryDate: new Date(expiry),
+    id: subscriptionId, rootSubscriptionId: subscriptionId, activatedAt,
+    validityUnit: plan.validityUnit, validityValue: plan.validityValue, planSource: plan.source,
+    referencePrice: plan.price, contractNumerator: plan.price.toFixed(digits).replace('.', ''),
+    contractDenominator: (10n ** BigInt(digits - 2)).toString(),
+    grantedActiveDays: days, referenceDays: days,
+    offPeakWindows: plan.type === 'OFF_PEAK' ? plan.windows : undefined,
+    accountId, planId, startDate: new Date(startDate), originalExpiryDate: new Date(expiry),
     purchasePrice: plan.price, currency: plan.currency, initialSessionLimit: plan.sessionLimit,
     planType: plan.type, serviceId: plan.serviceId, serviceType: plan.serviceType,
-    freezeEligible: plan.sessionLimit === 1 ? false : plan.freezeEligible,
+    freezeEligible: plan.freezeEligible,
     durationMinutes: plan.durationMinutes,
   } });
 }
@@ -221,10 +236,12 @@ export async function listSubscriptions(db, accountId, date, subscriptionId = nu
 }
 
 function canActivatePlan(plan) {
-  // Off-peak windows and single-session validity are still open in Q-013.
-  return !(!plan.source || !plan.serviceId || !plan.validityUnit || !plan.validityValue ||
-      !/^[A-Z]{3}$/.test(plan.currency ?? '') || !plan.price.isFinite() || plan.price.isNegative() ||
-      plan.type === 'OFF_PEAK' || (plan.type === 'PACKAGE') !== (plan.sessionLimit !== null));
+  if (!plan.source || !plan.serviceId || !plan.validityUnit || !plan.validityValue ||
+      !/^[A-Z]{3}$/.test(plan.currency ?? '') || !plan.price.isFinite() || plan.price.isNegative()) return false;
+  if (plan.type === 'UNLIMITED') return plan.sessionLimit === null;
+  // Single sessions belong to a concrete booking, even if an old plan has a duration.
+  if (!(plan.sessionLimit > 1)) return false;
+  return plan.type === 'PACKAGE' || (plan.type === 'OFF_PEAK' && !!plan.windows?.length);
 }
 
 export async function publicCatalog(db) {

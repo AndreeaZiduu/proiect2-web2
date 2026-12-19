@@ -1,5 +1,5 @@
 import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
 import { randomBytes, randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, expect, it } from 'vitest';
@@ -636,4 +636,252 @@ it('C-014 persists purchased off-peak windows and keeps the original grant histo
   const again = await offer(destination, four);
   expect(again.quote.validityResetApplied).toBe(false);
   await again.confirm().expect(201);
+});
+
+// 4.7.2 — exercise the existing preview/confirmation paths against real persisted
+// corrections. Approval itself belongs to C-018; these fixtures start after it.
+async function correctedPurchase(...settlements) {
+  const sub = await purchase(plans.get(eight)); // 500 RON
+  for (const settlement of settlements) await recordCorrection(sub, settlement);
+  return sub;
+}
+
+// Historical signed settlement correction with unchanged purchased rights.
+// Fixture evidence only, not a request payload or a replacement for C-018 approval.
+async function recordCorrection(sub, settlement, missing) {
+  const receipt = await db.financialEntry.findFirstOrThrow({ where: { subscriptionId: sub.id } });
+  const previous = await db.financialAdjustment.aggregate({ where: { subscriptionId: sub.id }, _sum: { amount: true } });
+  const prior = previous._sum.amount ?? new Prisma.Decimal(0);
+  const rights = { units: sub.initialSessionLimit, referencePrice: receipt.amount.toFixed(2) };
+  const before = { ...rights, settlement: prior.toFixed(2) };
+  const corrected = { ...rights, settlement: new Prisma.Decimal(settlement).toFixed(2) };
+  const amount = new Prisma.Decimal(corrected.settlement).minus(before.settlement);
+  const snapshot = { action: 'RETROACTIVE', originalEntryId: receipt.id, before, corrected,
+    calculation: { difference: amount.toFixed(2) },
+    approval: { role: 'MANAGER', operatorId: manager.id, approvedAt: new Date().toISOString() } };
+  if (missing) delete snapshot[missing];
+  await db.financialAdjustment.create({ data: {
+    originalEntryId: receipt.id, subscriptionId: sub.id, operatorId: manager.id,
+    operationKey: randomUUID(), reason: 'Historical settlement correction', currency: receipt.currency, amount, snapshot,
+  } });
+}
+
+it.each(['calculation', 'approval'])('D-051 rejects a correction without %s as unverified', async missing => {
+  const sub = await purchase(plans.get(eight));
+  await recordCorrection(sub, '-700.00', missing);
+  const { body } = await preview(sub, plans.get(twelve)).expect(422);
+  expect(body).toMatchObject({ eligible: false, code: 'UNVERIFIED_FINANCIAL_BASIS' });
+  expect(await db.subscriptionConversion.count({ where: { sourceId: sub.id } })).toBe(0);
+});
+
+async function managerChain(root) {
+  const { body } = await api.get('/api/members/' + member.id + '/financial-history')
+    .set('Cookie', manager.cookie).expect(200);
+  return body.chains.find(c => c.rootSubscriptionId === root.id);
+}
+
+it.each([
+  ['500.00', '0.00', '-200.00', '200.00', '500.00', '0.00'],
+  ['550.00', '50.00', '-150.00', '150.00', '550.00', '0.00'],
+  ['700.00', '200.00', '0.00', '0.00', '700.00', '0.00'],
+  ['800.00', '300.00', '100.00', '0.00', '800.00', '100.00'],
+])('D-058 target %s allows only confirmed cash or zero, retaining the 700 debt',
+  async (price, difference, net, deficit, cash, refundable) => {
+    const sub = await correctedPurchase('-700.00');
+    const where = { id: plans.get(four).id };
+    await db.subscriptionPlan.update({ where, data: { price } });
+    try {
+      const op = await offer(sub, four);
+      expect(op.quote.difference).toBe(difference);
+      expect(op.quote).not.toHaveProperty('financialDeficit');
+      const paid = difference !== '0.00';
+      if (paid) {
+        const refused = await op.confirm(manager, { paymentReceived: false }).expect(422);
+        expect(refused.body.code).toBe('PAYMENT_CONFIRMATION_REQUIRED');
+        expect(await db.subscriptionConversion.count({ where: { sourceId: sub.id } })).toBe(0);
+      }
+      const result = await op.confirm().expect(201);
+      expect((await op.confirm().expect(201)).body).toEqual(result.body);
+      const entries = await db.financialEntry.findMany({ where: { conversionId: result.body.conversion.id } });
+      expect(entries).toHaveLength(paid ? 1 : 0);
+      if (paid) {
+        expect(entries[0].kind).toBe('COLLECTION');
+        expect(entries[0].amount.toFixed(2)).toBe(difference);
+      }
+      expect(await managerChain(sub)).toMatchObject({ netFinancialBalance: net, financialDeficit: deficit,
+        netCashFlow: cash, refundable, totalRefundObligations: '700.00', outstandingRefunds: '700.00' });
+    } finally {
+      await db.subscriptionPlan.update({ where, data: { price: plans.get(four).price } });
+    }
+  });
+
+it.each(['-270.01', '-500.00', '-700.00'])('D-047 correction %s leaves insufficient funds for a 230 refund', async amount => {
+  const sub = await correctedPurchase(amount);
+  const { body } = await preview(sub, plans.get(four)).expect(422);
+  expect(body).toMatchObject({ eligible: false, code: 'INSUFFICIENT_REFUND_BASIS' });
+  expect(await db.subscriptionConversion.count({ where: { sourceId: sub.id } })).toBe(0);
+});
+
+it('D-047 the full remaining 230 may be reserved but never deducted twice', async () => {
+  const sub = await correctedPurchase('-270.00');
+  const op = await offer(sub, four);
+  expect(op.quote.difference).toBe('-230.00');
+  await op.confirm(desk).expect(403);
+  await op.confirm().expect(201);
+  expect(await managerChain(sub)).toMatchObject({ totalRefundObligations: '500.00', netFinancialBalance: '0.00',
+    refundable: '0.00', netCashFlow: '500.00' });
+});
+
+it.each([false, true])('D-057 unpaid positive correction blocks an upgrade even with deficit %s', async deficit => {
+  const sub = await correctedPurchase(...(deficit ? ['-700.00', '-650.00'] : ['50.00']));
+  const independent = await purchase(plans.get(eight));
+  await preview(independent, plans.get(twelve)).expect(200);
+  const { body } = await preview(sub, plans.get(twelve)).expect(422);
+  expect(body.eligible).toBe(false);
+  expect(body.code).toBe('UNPAID_POSITIVE_ADJUSTMENT');
+});
+
+it('D-057 only the last actual payment unblocks the chain, including in deficit', async () => {
+  const sub = await correctedPurchase('-700.00', '-650.00', '-620.00');
+  const rows = await db.financialAdjustment.findMany({ where: { subscriptionId: sub.id, amount: { gt: 0 } } });
+  expect(rows).toHaveLength(2);
+  for (const [index, item] of rows.entries()) {
+    await db.$transaction(async tx => {
+      const entry = await tx.financialEntry.create({ data: { subscriptionId: sub.id, amount: item.amount,
+        currency: 'RON', operationKey: randomUUID(), operatorId: manager.id, kind: 'COLLECTION', occurredAt: new Date() } });
+      await tx.financialAdjustment.update({ where: { id: item.id }, data: { settlementId: entry.id } });
+    });
+    if (index === 0) {
+      const { body } = await preview(sub, plans.get(twelve)).expect(422);
+      expect(body).toMatchObject({ eligible: false, code: 'UNPAID_POSITIVE_ADJUSTMENT' });
+    }
+  }
+  await preview(sub, plans.get(twelve)).expect(200);
+  expect(await managerChain(sub)).toMatchObject({ netFinancialBalance: '-120.00', totalCollected: '580.00',
+    refundable: '0.00', outstandingRefunds: '700.00' });
+});
+
+it('C-014 detects a changed deficit even when both refundable amounts are zero', async () => {
+  const sub = await correctedPurchase('-700.00');
+  const before = await offer(sub, twelve);
+  await recordCorrection(sub, '-700.01');
+  const after = await offer(sub, twelve);
+  expect(after.quote.previewVersion).not.toBe(before.quote.previewVersion);
+  expect((await before.confirm().expect(409)).body.code).toBe('PREVIEW_STALE');
+  expect(await db.subscriptionConversion.count({ where: { sourceId: sub.id } })).toBe(0);
+});
+
+async function pendingRefund() {
+  const root = await purchase(plans.get(eight));
+  const result = (await (await offer(root, four)).confirm().expect(201)).body;
+  const debt = await db.refundObligation.findUniqueOrThrow({ where: { id: result.financial.obligationId } });
+  expect(debt.settlementId).toBeNull();
+  expect(debt.amount.toFixed(2)).toBe('230.00');
+  return { root, debt, destination: result.destination };
+}
+
+it.each(['same key', 'different managers'])('C-016 concurrent settlement with %s pays once and preserves the net balance', async mode => {
+  const { root, debt } = await pendingRefund();
+  const key = randomUUID();
+  const settle = (actor, operation) => post('/api/refunds/' + debt.id + '/settle', actor, operation, {});
+  const same = mode === 'same key';
+  const actor = same ? manager : await session('MANAGER');
+  const responses = await Promise.all([settle(manager, key), settle(actor, same ? key : randomUUID())]);
+  const successes = responses.filter(r => r.status >= 200 && r.status < 300);
+  expect(responses.map(r => r.status >= 200 && r.status < 300 ? 'success' : r.status).sort())
+    .toEqual(same ? ['success', 'success'] : [409, 'success']);
+  if (same) expect(successes[0].body).toEqual(successes[1].body);
+  await settle(manager, randomUUID()).expect(409);
+  const entries = await db.financialEntry.findMany({ where: { conversionId: debt.conversionId } });
+  expect(entries).toHaveLength(1);
+  expect(entries[0].kind).toBe('REFUND');
+  expect(entries[0].amount.toFixed(2)).toBe('230.00');
+  expect((await db.refundObligation.findUniqueOrThrow({ where: { id: debt.id } })).settlementId).toBe(entries[0].id);
+  expect(await managerChain(root)).toMatchObject({ netFinancialBalance: '270.00', netCashFlow: '270.00',
+    totalRefundObligations: '230.00', totalRefunded: '230.00', paidRefundObligations: '230.00', outstandingRefunds: '0.00' });
+});
+
+it('D-055 persisted concurrent retries of a collection leave an earlier obligation intact', async () => {
+  const { root, debt, destination } = await pendingRefund();
+  const op = await offer(destination, eight);
+  const [a, b] = await Promise.all([op.confirm(), op.confirm()]);
+  expect([a.status, b.status]).toEqual([201, 201]);
+  expect(a.body).toEqual(b.body);
+  expect(await db.financialEntry.count({ where: { conversionId: a.body.conversion.id } })).toBe(1);
+  expect(await db.refundObligation.findUnique({ where: { id: debt.id } })).toEqual(debt);
+  expect(await managerChain(root)).toMatchObject({ collected: '500.00', refundable: '500.00',
+    totalCollected: '730.00', totalRefundObligations: '230.00', totalRefunded: '0.00', paidRefundObligations: '0.00',
+    outstandingRefunds: '230.00', netCashFlow: '730.00', netFinancialBalance: '500.00' });
+});
+
+it('D-055 two PostgreSQL writers cannot settle the same conversion twice', async () => {
+  const { root, debt, destination } = await pendingRefund();
+  const before = await managerChain(root);
+  expect(before.refundable).toBe('270.00');
+  const pay = actor => db.$transaction(async tx => {
+    const entry = await tx.financialEntry.create({ data: { subscriptionId: destination.id,
+      conversionId: debt.conversionId, amount: debt.amount, currency: 'RON', kind: 'REFUND',
+      operatorId: actor.id, operationKey: randomUUID(), occurredAt: new Date() } });
+    return tx.refundObligation.update({ where: { id: debt.id }, data: { settlementId: entry.id } });
+  });
+  const second = await session('MANAGER');
+  const results = await Promise.allSettled([pay(manager), pay(second)]);
+  expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1);
+  const persisted = await db.refundObligation.findUniqueOrThrow({ where: { id: debt.id } });
+  const entries = await db.financialEntry.findMany({ where: { conversionId: debt.conversionId } });
+  expect(entries).toHaveLength(1);
+  expect(entries[0]).toMatchObject({ kind: 'REFUND', currency: debt.currency });
+  expect(entries[0].amount.toFixed(2)).toBe(debt.amount.toFixed(2));
+  expect(persisted.settlementId).toBe(entries[0].id);
+  expect(results.find(result => result.status === 'fulfilled').value.settlementId).toBe(entries[0].id);
+  const after = await managerChain(root);
+  expect(after.refundable).toBe(before.refundable);
+  expect.soft(before).toMatchObject({ netCashFlow: '500.00', outstandingRefunds: '230.00',
+    netFinancialBalance: '270.00', totalRefunded: '0.00', paidRefundObligations: '0.00', totalRefundObligations: '230.00' });
+  expect(after).toMatchObject({ netCashFlow: '270.00', outstandingRefunds: '0.00',
+    netFinancialBalance: '270.00', totalRefunded: '230.00', paidRefundObligations: '230.00', totalRefundObligations: '230.00' });
+});
+
+it('D-057 blocks even a zero conversion on a funded chain with an unpaid adjustment', async () => {
+  const sub = await correctedPurchase('50.00');
+  const independent = await purchase(plans.get(eight));
+  const where = { id: plans.get(four).id };
+  await db.subscriptionPlan.update({ where, data: { price: '500' } });
+  try {
+    expect((await offer(independent, four)).quote.difference).toBe('0.00');
+    const { body } = await preview(sub, plans.get(four)).expect(422);
+    expect(body.code).toBe('UNPAID_POSITIVE_ADJUSTMENT');
+  } finally {
+    await db.subscriptionPlan.update({ where, data: { price: plans.get(four).price } });
+  }
+});
+
+it('D-055 a persisted adjustment refund changes cash and unpaid debt only', async () => {
+  const sub = await correctedPurchase('-700.00');
+  const item = await db.financialAdjustment.findFirstOrThrow({ where: { subscriptionId: sub.id } });
+  const before = await managerChain(sub);
+  await db.$transaction(async tx => {
+    const payment = await tx.financialEntry.create({ data: { subscriptionId: sub.id, amount: '700.00',
+      currency: 'RON', kind: 'REFUND', operatorId: manager.id, operationKey: randomUUID(), occurredAt: new Date() } });
+    await tx.financialAdjustment.update({ where: { id: item.id }, data: { settlementId: payment.id } });
+  });
+  const after = await managerChain(sub);
+  const fixed = { totalRefundObligations: '700.00', netFinancialBalance: '-200.00',
+    refundable: '0.00', financialDeficit: '200.00' };
+  expect.soft(before).toMatchObject({ ...fixed, netCashFlow: '500.00', totalRefunded: '0.00', paidRefundObligations: '0.00', outstandingRefunds: '700.00' });
+  expect(after).toMatchObject({ ...fixed, netCashFlow: '-200.00', totalRefunded: '700.00', paidRefundObligations: '700.00', outstandingRefunds: '0.00' });
+});
+
+it('D-058 control: identical offers without corrections have the expected signed differences', async () => {
+  const sub = await purchase(plans.get(eight));
+  const where = { id: plans.get(four).id };
+  try {
+    for (const [price, difference] of [['270', '-230.00'], ['500', '0.00'], ['550', '50.00'],
+      ['700', '200.00'], ['800', '300.00']]) {
+      await db.subscriptionPlan.update({ where, data: { price } });
+      expect((await offer(sub, four)).quote.difference).toBe(difference);
+    }
+  } finally {
+    await db.subscriptionPlan.update({ where, data: { price: plans.get(four).price } });
+  }
 });

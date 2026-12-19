@@ -32,6 +32,67 @@ function initialReceipts(row) {
     e.kind === 'COLLECTION' && !e.adjustments.some(a => a.snapshot?.action === 'REPORT'));
 }
 
+function sameMovement(a, b) {
+  return a.id === b.id && a.kind === b.kind && a.currency === b.currency &&
+    a.subscriptionId === b.subscriptionId && a.conversionId === b.conversionId &&
+    bani(a.amount) === bani(b.amount) && a.occurredAt?.getTime() === b.occurredAt?.getTime();
+}
+
+// REPORT reserves its own receipt and optional return, never a contractual obligation.
+// Only the subscription's entries establish that cash moved; nested copies must agree.
+function classifyInitialMovements(root) {
+  const entries = new Map();
+  const reports = new Map();
+  for (const item of root.adjustments) {
+    if (item.snapshot?.action !== 'REPORT') continue;
+    if (!nonempty(item.id) || reports.has(item.id) || item.subscriptionId !== root.id ||
+        item.currency !== root.currency || item.conversionId || bani(item.amount) >= 0n) return null;
+    reports.set(item.id, item);
+  }
+  for (const entry of root.financialEntries) {
+    const links = entry.adjustments.filter(a => a.snapshot?.action === 'REPORT');
+    const resolved = entry.resolvedAdjustment;
+    if (links.length > 1 || (links.length && reports.get(links[0].id)?.originalEntryId !== entry.id) ||
+        (resolved?.snapshot?.action === 'REPORT' && reports.get(resolved.id)?.settlementId !== entry.id)) return null;
+    const previous = entries.get(entry.id);
+    if (previous && (!sameMovement(previous, entry) ||
+        previous.resolvedAdjustment?.id !== resolved?.id ||
+        previous.resolvedAdjustment?.snapshot?.action !== resolved?.snapshot?.action ||
+        previous.adjustments.find(a => a.snapshot?.action === 'REPORT')?.id !== links[0]?.id)) return null;
+    if (entry.id != null) entries.set(entry.id, entry);
+  }
+  const incidents = new Map();
+  for (const report of reports.values()) {
+    const receipt = entries.get(report.originalEntryId);
+    const received = receipt?.occurredAt?.getTime?.();
+    if (!Number.isFinite(received) || !nonempty(receipt.id) || incidents.has(receipt.id) || receipt.kind !== 'COLLECTION' ||
+        receipt.conversionId || receipt.resolvedAdjustment || receipt.currency !== root.currency ||
+        (receipt.subscriptionId != null && receipt.subscriptionId !== root.id) ||
+        !receipt.adjustments.some(a => a.id === report.id && a.snapshot?.action === 'REPORT') ||
+        bani(receipt.amount) !== -bani(report.amount) ||
+        (report.originalEntry && !sameMovement(receipt, report.originalEntry))) return null;
+    incidents.set(receipt.id, receipt);
+    if (report.settlementId == null) {
+      if (report.settlement) return null;
+      continue;
+    }
+    const refund = entries.get(report.settlementId);
+    if (!refund || !nonempty(refund.id) || incidents.has(refund.id) ||
+        refund.resolvedAdjustment?.id !== report.id || refund.resolvedAdjustment.snapshot?.action !== 'REPORT' ||
+        !matchesSettlement(refund, report, { difference: bani(report.amount), approved: received }) ||
+        (report.settlement && !sameMovement(refund, report.settlement))) return null;
+    incidents.set(refund.id, refund);
+  }
+  const contractual = [];
+  for (const entry of root.financialEntries) {
+    if (incidents.has(entry.id)) continue;
+    if (entry.resolvedAdjustment?.snapshot?.action === 'REPORT' ||
+        entry.adjustments.some(a => a.snapshot?.action === 'REPORT')) return null;
+    contractual.push(entry);
+  }
+  return { incidents, contractual };
+}
+
 // A pending obligation already reserves the money. Its eventual payment is not a second debit.
 function documented(change, amount) {
   const { movement, refund, currency } = change;
@@ -60,41 +121,45 @@ function initialCorrection(root, receipts, item) {
       approved < receipt.occurredAt.getTime() ||
       (item.approvedAt != null && item.approvedAt.getTime?.() !== approved)) return null;
 
-  const difference = bani(item.amount);
-  if (difference > 0n || typeof before?.settlement !== 'string' ||
-      !/^-?\d+\.\d{2}$/.test(before.settlement) || !corrected ||
-      calculation?.difference !== money(difference) ||
-      [before, corrected].some(state => state.units !== root.initialSessionLimit ||
-        state.referencePrice !== money(bani(root.referencePrice)))) return null;
-  const prior = BigInt(before.settlement.replace('.', ''));
-  if (before.settlement !== money(prior) || corrected.settlement !== money(prior + difference)) return null;
-  return { prior, difference, approved };
+  const states = [before, corrected];
+  if (states.some(state => typeof state?.settlement !== 'string' ||
+      !/^-?\d+\.\d{2}$/.test(state.settlement) || state.units !== root.initialSessionLimit ||
+      state.referencePrice !== money(bani(root.referencePrice)))) return null;
+  const [prior, after] = states.map(state => BigInt(state.settlement.replace('.', '')));
+  const difference = after - prior;
+  if (before.settlement !== money(prior) || corrected.settlement !== money(after) ||
+      difference !== bani(item.amount) || calculation?.difference !== money(difference)) return null;
+  return { prior, after, difference, approved };
 }
 
-function matchesRefund(entry, item, change) {
-  return entry?.id === item.settlementId && entry.kind === 'REFUND' && !entry.conversionId &&
+function matchesSettlement(entry, item, change) {
+  const { difference, approved } = change;
+  return difference !== 0n && entry?.id === item.settlementId &&
+    entry.kind === (difference < 0n ? 'REFUND' : 'COLLECTION') && !entry.conversionId &&
     (entry.subscriptionId == null || entry.subscriptionId === item.subscriptionId) &&
-    entry.currency === item.currency && bani(entry.amount) === -change.difference &&
-    entry.occurredAt?.getTime() >= change.approved;
+    entry.currency === item.currency && bani(entry.amount) === (difference < 0n ? -difference : difference) &&
+    entry.occurredAt?.getTime() >= approved;
 }
 
 // The subscription's entries are authoritative. An included settlement is another
 // view of the same payment and cannot replace a missing movement.
-function paidObligations(root, receipts, changes) {
+function adjustmentPayments(root, receipts, changes) {
   const payments = new Map();
   const initial = new Set(receipts.map(entry => entry.id));
   for (const entry of root.financialEntries) {
     if (!entry.resolvedAdjustment) continue;
     const item = entry.resolvedAdjustment;
     const change = changes.get(item.id);
-    if (!change || change.difference >= 0n || !nonempty(entry.id) || initial.has(entry.id) ||
-        !matchesRefund(entry, item, change)) return null;
+    if (!change || item.snapshot?.action !== 'RETROACTIVE' || item.subscriptionId !== root.id ||
+        item.currency !== root.currency || bani(item.amount) !== change.difference ||
+        !nonempty(entry.id) || initial.has(entry.id) ||
+        !matchesSettlement(entry, item, change)) return null;
     const previous = payments.get(entry.id);
     if (previous && (previous.resolvedAdjustment.id !== item.id ||
         previous.occurredAt.getTime() !== entry.occurredAt.getTime())) return null;
     payments.set(entry.id, entry);
   }
-  let paid = 0n;
+  let paid = 0n, received = 0n;
   for (const item of root.adjustments) {
     if (item.settlementId == null) {
       if (item.settlement) return null;
@@ -102,39 +167,58 @@ function paidObligations(root, receipts, changes) {
     }
     const entry = payments.get(item.settlementId);
     if (!entry || entry.resolvedAdjustment.id !== item.id ||
-        !matchesRefund(entry, item, changes.get(item.id))) return null;
-    if (item.settlement && (!matchesRefund(item.settlement, item, changes.get(item.id)) ||
+        !matchesSettlement(entry, item, changes.get(item.id))) return null;
+    if (item.settlement && (!matchesSettlement(item.settlement, item, changes.get(item.id)) ||
         item.settlement.occurredAt.getTime() !== entry.occurredAt.getTime())) return null;
-    paid += bani(entry.amount);
+    if (entry.kind === 'COLLECTION') received += bani(entry.amount);
+    else paid += bani(entry.amount);
     payments.delete(entry.id);
   }
-  return payments.size === 0 ? paid : null;
+  return payments.size === 0 ? { paid, received } : null;
 }
 
-// Non-positive corrections form a descending sequence of signed settlements.
-// Equal approval timestamps do not imply an ordering of the rows returned by Prisma.
+// When several changes start at the same state, taking a final departure
+// too early would strand the others. Only a path back can precede them.
+function canReturn(change, outgoing) {
+  const reachable = new Set([change.after]);
+  for (const state of reachable) {
+    if (state === change.prior) return true;
+    for (const next of outgoing.get(state) ?? []) reachable.add(next.after);
+  }
+  return false;
+}
+
+function uniqueSequence(changes) {
+  let state = 0n;
+  const groups = Map.groupBy(changes, change => change.approved);
+  for (const time of [...groups.keys()].sort((a, b) => a - b)) {
+    const outgoing = Map.groupBy(groups.get(time), change => change.prior);
+    for (let remaining = groups.get(time).length; remaining > 0; remaining--) {
+      const options = outgoing.get(state);
+      if (!options?.length) return false;
+      const candidates = options.length === 1 ? options : options.filter(change => canReturn(change, outgoing));
+      if (candidates.length !== 1) return false;
+      const [next] = candidates;
+      options.splice(options.indexOf(next), 1);
+      state = next.after;
+    }
+  }
+  return true;
+}
+
 function initialObligations(root, receipts) {
-  const changes = [];
   const byId = new Map();
+  let recognized = 0n;
   for (const item of root.adjustments) {
     if (item.snapshot?.action === 'REPORT') continue;
     const change = initialCorrection(root, receipts, item);
     if (!change || byId.has(item.id)) return null;
     byId.set(item.id, change);
-    changes.push(change);
+    if (change.difference < 0n) recognized -= change.difference;
   }
-  changes.sort((a, b) => {
-    if (a.prior !== b.prior) return a.prior > b.prior ? -1 : 1;
-    return a.approved - b.approved || Number(b.difference === 0n) - Number(a.difference === 0n);
-  });
-  let settlement = 0n, lastApproval = -Infinity;
-  for (const change of changes) {
-    if (change.prior !== settlement || change.approved < lastApproval) return null;
-    settlement += change.difference;
-    lastApproval = change.approved;
-  }
-  const paid = paidObligations(root, receipts, byId);
-  return paid === null ? null : { recognized: -settlement, paid };
+  if (!uniqueSequence(byId.values())) return null;
+  const payments = adjustmentPayments(root, receipts, byId);
+  return payments && { recognized, ...payments };
 }
 
 // Follow links, not timestamps (several conversions can occur on the same day).
@@ -187,9 +271,7 @@ export function chainBasis(rows) {
   for (const entry of receipts) {
     const previous = seen.get(entry.id);
     if (previous) {
-      if (previous.currency !== entry.currency || bani(previous.amount) !== bani(entry.amount) ||
-          previous.subscriptionId !== entry.subscriptionId ||
-          previous.occurredAt?.getTime() !== entry.occurredAt?.getTime()) conflictingReceipt = true;
+      if (!sameMovement(previous, entry)) conflictingReceipt = true;
       continue;
     }
     if (entry.id != null) seen.set(entry.id, entry);
@@ -201,24 +283,39 @@ export function chainBasis(rows) {
     result.fullyPaid = !conflictingReceipt && collected > 0n && collected === bani(root.purchasePrice) &&
       receipts.every(e => e.currency === root.currency);
     if (result.fullyPaid && root.id === root.rootSubscriptionId) {
-      const initialChain = rows.length === 1 && !root.outgoing &&
-        receipts.length + root.financialEntries.filter(e =>
-          e.resolvedAdjustment?.snapshot?.action === 'RETROACTIVE').length === root.financialEntries.length;
-      const obligations = initialChain ? initialObligations(root, receipts) : { recognized: 0n, paid: 0n };
+      const single = rows.length === 1 && !root.outgoing;
+      const movements = single ? classifyInitialMovements(root) : null;
+      if (single && !movements) return result;
+      const initialChain = single && receipts.length + movements.contractual.filter(e =>
+        e.resolvedAdjustment?.snapshot?.action === 'RETROACTIVE').length === movements.contractual.length;
+      const obligations = initialChain ? initialObligations({
+        ...root, financialEntries: movements.contractual,
+        adjustments: root.adjustments.filter(a => a.snapshot?.action !== 'REPORT'),
+      }, receipts) : { recognized: 0n, paid: 0n, received: 0n };
       if (obligations === null) return result;
       const verified = verifiedBalance(rows, root, collected, initialChain);
       if (!verified) return result;
       // Recognition reduces contractual funds once. Payment only reduces cash and outstanding debt.
-      const { recognized, paid } = obligations;
-      const net = verified.balance - recognized;
+      const { recognized, paid, received } = obligations;
+      const net = verified.balance + received - recognized;
       result.subscriptionId = verified.subscriptionId;
       result.refundable = money(net > 0n ? net : 0n);
       if (initialChain) Object.assign(result, {
         totalRefundObligations: money(recognized), paidRefundObligations: money(paid),
         outstandingRefunds: money(recognized - paid),
         netFinancialBalance: money(net), financialDeficit: money(net < 0n ? -net : 0n),
-        totalCollected: money(collected), totalRefunded: money(paid), netCashFlow: money(collected - paid),
       });
+      if (initialChain) {
+        let totalCollected = collected + received;
+        let totalRefunded = paid;
+        for (const entry of movements.incidents.values()) {
+          if (entry.kind === 'COLLECTION') totalCollected += bani(entry.amount);
+          if (entry.kind === 'REFUND') totalRefunded += bani(entry.amount);
+        }
+        result.totalCollected = money(totalCollected);
+        result.totalRefunded = money(totalRefunded);
+        result.netCashFlow = money(totalCollected - totalRefunded);
+      }
     }
   } catch (error) {
     if (!['INSUFFICIENT_BASIS', 'INVALID_PRODUCT', 'INVALID_REFERENCE_DAYS', 'INVALID_CONTRACT',

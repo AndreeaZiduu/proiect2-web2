@@ -43,8 +43,33 @@ function documented(change, amount) {
       movement.currency === currency && bani(movement.amount) === -amount : !movement);
 }
 
+// A signed correction of the initial settlement must preserve the purchased rights.
+// Approval is an input to this calculation, not an authorization granted here.
+function initialCorrection(root, receipts, item) {
+  const { originalEntryId, before, corrected, calculation, approval, action } = item.snapshot ?? {};
+  const receipt = receipts.find(entry => entry.id === originalEntryId);
+  if (action !== 'RETROACTIVE' || !nonempty(item.id) || !nonempty(originalEntryId) || !receipt ||
+      item.originalEntryId !== originalEntryId || item.subscriptionId !== root.id ||
+      item.currency !== root.currency || item.conversionId || item.settlementId ||
+      !receipt.adjustments.some(link => link.id === item.id) || !nonempty(item.reason) ||
+      approval?.role !== 'MANAGER' || !nonempty(approval.operatorId) || !nonempty(approval.approvedAt) ||
+      (item.operatorId != null && item.operatorId !== approval.operatorId)) return null;
+
+  const approved = Date.parse(approval.approvedAt);
+  if (!Number.isFinite(approved) || !Number.isFinite(receipt.occurredAt?.getTime()) ||
+      approved < receipt.occurredAt.getTime() ||
+      (item.approvedAt != null && item.approvedAt.getTime?.() !== approved)) return null;
+
+  const difference = bani(item.amount);
+  if (difference > 0n || before?.settlement !== '0.00' ||
+      corrected?.settlement !== money(difference) || calculation?.difference !== money(difference) ||
+      [before, corrected].some(state => state.units !== root.initialSessionLimit ||
+        state.referencePrice !== money(bani(root.referencePrice)))) return null;
+  return difference;
+}
+
 // Follow links, not timestamps (several conversions can occur on the same day).
-function verifiedBalance(rows, root, collected) {
+function verifiedBalance(rows, root, collected, correction) {
   const grants = new Map(rows.map(row => [row.id, row]));
   let current = root, balance = collected, carry;
   const initial = contract(root);
@@ -54,7 +79,7 @@ function verifiedBalance(rows, root, collected) {
     if (current.currency !== root.currency || current.rootSubscriptionId !== root.id ||
         (current !== root && initialReceipts(current).length)) return null;
     // Unverified corrections cannot be silently ignored or turned into spendable funds.
-    if (current.adjustments.some(a => a.snapshot?.action !== 'REPORT') ||
+    if (current.adjustments.some(a => a !== correction && a.snapshot?.action !== 'REPORT') ||
         current.financialEntries.some(e => e.currency !== root.currency ||
           (!e.conversionId && e.kind === 'REFUND' && !e.resolvedAdjustment))) return null;
     const change = current.outgoing;
@@ -77,6 +102,14 @@ function verifiedBalance(rows, root, collected) {
   return null;
 }
 
+// Keep conversion eligibility and the staff API on their existing projection.
+function commercialBasis(rows) {
+  const { subscriptionId, rootSubscriptionId, currency, collected, fullyPaid, refundable } = chainBasis(rows);
+  const corrected = rows.some(row => row.adjustments.some(a => a.snapshot?.action !== 'REPORT'));
+  return { subscriptionId, rootSubscriptionId, currency, collected, fullyPaid,
+    refundable: corrected ? null : refundable };
+}
+
 export function chainBasis(rows) {
   const root = rows.find(row => row.id === row.rootSubscriptionId) ?? rows[0];
   const receipts = initialReceipts(root);
@@ -87,8 +120,21 @@ export function chainBasis(rows) {
     result.fullyPaid = collected > 0n && collected === bani(root.purchasePrice) &&
       receipts.every(e => e.currency === root.currency);
     if (result.fullyPaid && root.id === root.rootSubscriptionId) {
-      const verified = verifiedBalance(rows, root, collected);
-      if (verified) Object.assign(result, { subscriptionId: verified.subscriptionId, refundable: money(verified.balance) });
+      // A purchase with no subsequent movements has cash equal to its initial receipts.
+      const purchaseOnly = rows.length === 1 && !root.outgoing &&
+        receipts.length === root.financialEntries.length;
+      const correction = purchaseOnly && root.adjustments.length === 1 ? root.adjustments[0] : null;
+      const delta = correction ? initialCorrection(root, receipts, correction) : 0n;
+      if (delta === null) return result;
+      const verified = verifiedBalance(rows, root, collected, correction);
+      if (!verified) return result;
+      const net = verified.balance + delta;
+      result.subscriptionId = verified.subscriptionId;
+      result.refundable = money(net > 0n ? net : 0n);
+      if (purchaseOnly) Object.assign(result, {
+        netFinancialBalance: money(net), financialDeficit: money(net < 0n ? -net : 0n),
+        totalCollected: money(collected), totalRefunded: '0.00', netCashFlow: money(collected),
+      });
     }
   } catch (error) {
     if (!['INSUFFICIENT_BASIS', 'INVALID_PRODUCT', 'INVALID_REFERENCE_DAYS', 'INVALID_CONTRACT',
@@ -112,7 +158,7 @@ export async function requireFinancialBasis(tx, subscriptionId, refundBani) {
   const rows = await tx.subscription.findMany({ where: {
     accountId: source.accountId, rootSubscriptionId: source.rootSubscriptionId,
   }, include });
-  const result = chainBasis(rows);
+  const result = commercialBasis(rows);
   if (result.subscriptionId !== subscriptionId || result.refundable === null) throw new Error('INSUFFICIENT_BASIS');
   const available = BigInt(result.refundable.replace('.', ''));
   if (refundBani > available) throw new Error('INSUFFICIENT_BASIS');
@@ -135,7 +181,7 @@ export function financialHistory(db, context, accountId) {
     const groups = Map.groupBy(rows, s => s.rootSubscriptionId ?? s.id);
     const entries = rows.flatMap(s => s.financialEntries).sort((a,b) => a.occurredAt - b.occurredAt);
     return {
-      chains: Array.from(groups.values(), chainBasis), entries: entries.map(view),
+      chains: Array.from(groups.values(), commercialBasis), entries: entries.map(view),
       adjustments: rows.flatMap(s => s.adjustments).map(view),
       obligations: rows.flatMap(s => s.outgoing?.refund ? [view(s.outgoing.refund)] : []),
     };

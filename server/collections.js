@@ -213,14 +213,14 @@ async function checkAdjustment(tx, op) {
 
 // Serialize identifiers in a stable order across members. An incident reserves the failed
 // operation key, but never credits the original purchase or a later conversion.
-async function lockReferences(tx, op) {
+export async function lockReferences(tx, op) {
   const keys = [op.operationKey, op.originalOperationKey, op.evidence && 'receipt:' + op.evidence];
   for (const key of keys.filter(Boolean).sort()) {
     await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${key}::text, 0))`;
   }
 }
 
-async function checkReferences(tx, op) {
+export async function checkReferences(tx, op) {
   const keys = [op.operationKey, op.originalOperationKey].filter(Boolean);
   if (await tx.financialAdjustment.findFirst({ where: { OR: keys.map(key => ({
     snapshot: { path: ['originalOperationKey'], equals: key },

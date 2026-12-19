@@ -48,7 +48,15 @@ Conexiunile adaptorului Prisma folosesc UTC pentru momentele absolute. Datele co
 
 SubscriptionConversion leagă sursa și destinația prin aceeași rădăcină, același titular și același serviciu. Cheile unice, indexul parțial pentru resetare și verificarea predecesorului protejează lanțul. Diferența și resturile sunt fracții cu componente întregi NUMERIC. Decontarea este în unități monetare cu cel mult două zecimale. SubscriptionFreeze păstrează legătura spre intervalul transferat sau motivul anulării.
 
-FinancialEntry consemnează o mișcare efectivă, RefundObligation o datorie cu scadență locală, iar FinancialAdjustment o ajustare motivată. Activarea nu generează o încasare. Funcțiile și constrângerile SQL din migrări completează relațiile Prisma. Fluxurile de confirmare, reconciliere și administrare a ferestrelor rămân pentru subetapele următoare.
+FinancialEntry consemnează o mișcare efectivă, RefundObligation o datorie cu scadență locală, iar FinancialAdjustment o ajustare motivată. Activarea nu generează o încasare. Funcțiile și constrângerile SQL din migrări completează relațiile Prisma. C-018 tratează încasările inițiale și incidentele financiare.
+
+## Confirmarea conversiilor · C-014
+
+[conversions.js](../../server/conversions.js) reutilizează citirile ordonate și calculul C-013. Simularea este o citire REPEATABLE READ. Confirmarea folosește READ COMMITTED și blochează cheia, membrul, setările, abonamentele în ordinea ID, oferta, serviciul și ferestrele. Blocarea planului FOR UPDATE protejează și inserările de ferestre prin cheia externă. După reverificarea rolului și sesiunii, reluarea autorizată citește rezultatul salvat înaintea verificării stării sursei.
+
+O operație nouă recalculează drepturile și baza financiară la momentul confirmării. Verifică versiunea și suma acceptate, apoi înregistrează în aceeași tranzacție înlocuirea, condițiile acordate, conversia, auditul și efectele asupra înghețărilor și banilor. Calculul următor folosește fracția contractuală exactă și restul anterior. Tariful standard rămâne în purchasePrice și referencePrice. Încasarea curentă folosește momentul confirmării pentru occurredAt și păstrează separat recordedAt.
+
+Istoricul păstrează sursa REPLACED și intervalele procesate. Calculul expirării și al plafonului anual include numai intervalele cu processedAt nul, inclusiv cele încheiate. Intervalele viitoare transferate prelungesc o singură dată expirarea inițială a destinației. Cele anulate eliberează zilele pe anii corespunzători.
 
 ## Abonamente · D-012 și D-013
 

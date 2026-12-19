@@ -83,8 +83,10 @@ a datei activării, apoi după ID crescător. Fiecare abonament include
 `id, planId, serviceId, planType, serviceType, durationMinutes, purchasePrice,
 currency, initialSessionLimit, startDate, originalExpiryDate, effectiveExpiry, state`.
 Datele sunt în format YYYY-MM-DD cu expirarea exclusivă. Stările sunt
-NOT_STARTED, ACTIVE, FROZEN și EXPIRED. Condițiile istorice necunoscute rămân
+NOT_STARTED, ACTIVE, FROZEN, EXPIRED și REPLACED. Condițiile istorice necunoscute rămân
 `null`. Motivele înghețărilor și identitatea operatorului rămân private.
+
+În lanțurile convertite, istoricul include `rootSubscriptionId`, `sourceId` și `targetId` pentru identificarea legăturilor. O sursă REPLACED păstrează soldul istoric și are disponibil zero. Pe destinație, `purchasePrice` reprezintă tariful planului la acordare. Valoarea contractuală ajustată și încasarea efectivă se păstrează separat.
 
 C-006 și C-007 resping parametrii de interogare. Erorile includ 400 pentru
 date invalide, 401 pentru sesiune absentă sau expirată, 403 pentru acces refuzat,
@@ -175,6 +177,8 @@ inexistent sau străin și 409 pentru conflict. Exemple de conflicte sunt
 `FREEZE_OVERLAP`, `MINIMUM_DURATION_NOT_MET`, `ANNUAL_LIMIT_EXCEEDED`,
 `OUTSIDE_VALIDITY`, `INELIGIBLE` și `KEY_CONFLICT`.
 
+În C-009, intervalele procesate păstrează `conversionId` și indică transferul prin `transferredToId` sau anularea prin `cancellationReason`. Aceste înregistrări istorice sunt excluse din recalcularea expirării și a consumului anual. O înghețare nouă pe o sursă înlocuită produce 409.
+
 ## C-010 · Sold și istoric de utilizări
 
 - `GET /api/me/subscriptions/:subscriptionId/credits` cere rolul activ MEMBER și abonamentul propriu.
@@ -228,3 +232,15 @@ Valorile intermediare zecimale sunt pentru afișare, cu maximum zece zecimale pr
 Expirările sunt exclusive în calendarul Europe/Bucharest. Răspunsul include resetarea, ședințele sau zilele acordate, ferestrele off-peak, înghețările păstrate sau anulate, zilele eliberate și avertismentele. `previewVersion` identifică opac calculul și condițiile relevante. Simularea nu constituie confirmarea operației.
 
 Erorile sunt 400 pentru cerere invalidă, 401 pentru sesiune absentă, 403 pentru lipsa permisiunii, 404 pentru resurse inexistente sau inaccesibile, 409 pentru sursă înlocuită și 422 pentru neeligibilitate. Respingerea comercială include `eligible: false`, `code` și `reasons`. Până la integrarea rezervărilor și prezențelor, utilizările viitoare nereversate și utilizările Unlimited ambigue din ziua curentă produc AMBIGUOUS_ACCESS.
+
+## C-014 · Confirmarea conversiei
+
+`POST /api/subscriptions/:subscriptionId/conversions` cere sesiune, rol activ RECEPTIONIST sau MANAGER, protecția CSRF și antetul `Idempotency-Key` UUID. Operatorul confirmă că titulara a acceptat simularea C-013. Se trimit exclusiv `targetPlanId`, `previewVersion` și `acceptedDifference` (diferența semnată în formatul zecimal cu două cifre din simulare). Numai la diferență pozitivă se adaugă `paymentReceived: true`, după încasarea integrală.
+
+Recepția poate confirma upgrade și echivalență cu plată sau zero. Managerul confirmă personal orice downgrade și orice restituire. La succes, răspunsul 201 include `conversion`, `destination` și `financial`. Acțiunea financiară este COLLECT cu `entryId`, NONE fără mișcare de bani sau REFUND cu `obligationId` și `dueDate` (data locală plus nouă zile calendaristice). REFUND creează o obligație. Plata ei se evidențiază separat.
+
+La 409 `PREVIEW_STALE`, `reason` distinge condițiile schimbate (`CONDITIONS_CHANGED`) de suma acceptată incorect (`ACCEPTED_DIFFERENCE_MISMATCH`). Pentru o incompatibilitate comercială sau financiară care împiedică recalcularea, 422 păstrează motivul C-013. În ambele cazuri cereți o simulare validă și o nouă acceptare. Lipsa confirmării încasării pozitive produce 422 `PAYMENT_CONFIRMATION_REQUIRED`.
+
+După pierderea răspunsului, reluați cererea identică cu cheia inițială. Serverul reverifică accesul înainte de a restitui rezultatul inițial. Datele incompatibile, cheile asociate incidentelor și o nouă operație pe o sursă înlocuită produc 409. Anularea tranzacției nu anulează o încasare fizică. Verificați cheia înainte de orice reluare sau raportare conform C-018.
+
+Celelalte erori sunt 400 pentru cerere invalidă, 401 pentru sesiune absentă, 403 pentru acces refuzat, 404 pentru resursă inexistentă și 500 pentru eroare internă.

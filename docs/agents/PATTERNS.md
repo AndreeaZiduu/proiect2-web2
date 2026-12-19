@@ -12,6 +12,7 @@
 - PATTERN-005 · Verificarea vizuală a ecranelor autentificate · candidate
 - PATTERN-006 · Reverificarea permisiunilor în tranzacția de business · candidate
 - PATTERN-007 · Verificarea așteptării unei scrieri concurente · candidate
+- PATTERN-008 · Verificarea rollback-ului prin constrângeri PostgreSQL · candidate
 
 ---
 
@@ -44,3 +45,8 @@
 - **Status:** candidate
 - **How:** Menține o modificare neconfirmată, pornește operația concurentă și verifică prin pg_blocking_pids că așteaptă tranzacția curentă înainte de commit. Verifică rezultatul după eliberarea blocării.
 - **Example:** [Schimbarea politicii în timpul activării](../../test/subscriptions.api.test.js).
+
+## PATTERN-008 · Verificarea rollback-ului prin constrângeri PostgreSQL
+- **Status:** candidate
+- **How:** Într-o schemă de test izolată, adaugă temporar CHECK (false) NOT VALID pe tabela unde trebuie să eșueze scrierea. Compară starea înainte și după refuz, elimină constrângerea în finally și verifică reluarea cu aceeași cheie. Nu modifica fluxul de producție.
+- **Example:** [Confirmarea conversiilor](../../test/conversions.api.test.js)

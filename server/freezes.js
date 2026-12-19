@@ -10,12 +10,14 @@ function view(row, staff) {
   const { start, end } = interval(startDate, endExclusive);
   const { id, excessDays, overrideAnnualLimit, overrideMinimumDuration, reason, createdById, createdAt } = row;
   const audit = staff ? { overrideAnnualLimit, overrideMinimumDuration, reason, createdById, createdAt } : {};
-  return { id, startDate, endExclusive, days: end - start, excessDays, ...audit };
+  const disposition = row.processedAt ? { conversionId: row.conversionId, transferredToId: row.transferredToId,
+    cancellationReason: row.cancellationReason } : {};
+  return { id, startDate, endExclusive, days: end - start, excessDays, ...disposition, ...audit };
 }
 
 async function memberHistory(tx, accountId, subscriptionId, excludeOwn = false) {
   const rows = await tx.subscriptionFreeze.findMany({
-    where: { subscription: { accountId }, subscriptionId: excludeOwn ? { not: subscriptionId } : undefined },
+    where: { processedAt: null, subscription: { accountId }, subscriptionId: excludeOwn ? { not: subscriptionId } : undefined },
     select: { subscriptionId: true, startDate: true, endExclusive: true },
   });
   const own = [], others = [];
@@ -40,12 +42,13 @@ export async function freezeHistory(db, context, accountId, subscriptionId, staf
     });
     if (!member) throw new Error('MEMBER_REQUIRED');
     const freezes = sub.freezes.map(row => view(row, staff));
+    const active = freezes.filter((_, i) => !sub.freezes[i].processedAt);
     const { others } = await memberHistory(tx, accountId, subscriptionId, true);
     const originalExpiryDate = iso(sub.originalExpiryDate);
     const asOf = studioDate(new Date());
     return { asOf, freezes, originalExpiryDate, freezeEligible: sub.initialSessionLimit === 1 ? false : sub.freezeEligible,
-      effectiveExpiry: calculateEffectiveExpiry(originalExpiryDate, freezes),
-      annualUsage: annualUsage([...freezes, ...others], freezePolicy.maxDays, Number(asOf.slice(0, 4))) };
+      effectiveExpiry: calculateEffectiveExpiry(originalExpiryDate, active),
+      annualUsage: annualUsage([...active, ...others], freezePolicy.maxDays, Number(asOf.slice(0, 4))) };
   }, { isolationLevel: 'RepeatableRead' });
 }
 
@@ -59,7 +62,7 @@ async function lockSubscription(tx, context, subscriptionId, id) {
   await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${id}::text, 0))`;
   await lockMember(tx, target.accountId);
   const [sub] = await tx.$queryRaw`
-    SELECT "accountId", "startDate", "originalExpiryDate", "freezeEligible", "initialSessionLimit"
+    SELECT "accountId", "replacedAt", "startDate", "originalExpiryDate", "freezeEligible", "initialSessionLimit"
     FROM "Subscription" WHERE id = ${subscriptionId}::uuid AND "accountId" = ${target.accountId}::uuid FOR UPDATE`;
   if (!sub) throw new Error('SUBSCRIPTION_NOT_FOUND');
   if (!await lockOperator(tx, context)) throw new Error('ACCESS_DENIED');
@@ -86,6 +89,7 @@ export async function recordFreeze(db, context, candidate, policy = freezePolicy
         existing.overrideMinimumDuration !== overrideMinimumDuration)) {
       throw new Error('KEY_CONFLICT');
     }
+    if (!existing && sub.replacedAt) throw new Error('SUBSCRIPTION_REPLACED');
     const originalExpiryDate = iso(sub.originalExpiryDate);
     const { own, others } = await memberHistory(tx, sub.accountId, subscriptionId);
     // A retry after midnight is a read of the accepted operation, not a new backdate.

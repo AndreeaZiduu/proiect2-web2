@@ -78,6 +78,8 @@ export async function refundSession(tx, context, input) {
   if (use.id === id || (refund && +refund.cancelledAt !== +cancelledAt)) throw new Error('KEY_CONFLICT');
   if (refund) return refund;
   if (!refundable(use.classStart, cancelledAt)) return null;
+  const source = await tx.subscription.findUniqueOrThrow({ where: { id: use.subscriptionId }, select: { replacedAt: true } });
+  if (source.replacedAt) throw new Error('SUBSCRIPTION_REPLACED');
   return tx.sessionCreditEntry.create({ data: {
     id, reservationId, cancelledAt, kind: 'REFUND', originalKind: 'USE', reversalOfId: use.id,
     subscriptionId: use.subscriptionId, serviceId: use.serviceId, classStart: use.classStart,

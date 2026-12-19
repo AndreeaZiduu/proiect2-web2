@@ -1,4 +1,4 @@
-import { previewConversion } from './conversions.js';
+import { confirmConversion, previewConversion } from './conversions.js';
 import { financialHistory, recordFinancialOperation } from './collections.js';
 import { managerSettings } from './consumption-settings.js';
 import { creditHistory } from './session-credits.js';
@@ -256,6 +256,12 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
     });
 
   const commercial = subscriptionAccess(['RECEPTIONIST', 'MANAGER']);
+  app.post('/api/subscriptions/:subscriptionId/conversions', authenticated, csrf, commercial, async (request, response) => {
+    const result = await confirmConversion(db, response.locals.context, request.params.subscriptionId.toLowerCase(),
+      request.body, request.get('Idempotency-Key'), authSecret);
+    response.status(result.status).json(result.body);
+  });
+
   app.get('/api/members/:memberId/financial-history', authenticated, commercial, async (request, response) => {
     response.json(await financialHistory(db, response.locals.context, request.params.memberId.toLowerCase()));
   });
@@ -313,12 +319,12 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
     });
 
   app.use('/api', (error, request, response, next) => {
-    if (request.route?.path !== settingsPath && !/\/(freezes|credits|collections|financial-history|financial-reconciliations)$/.test(request.route?.path)) return next(error);
+    if (request.route?.path !== settingsPath && !/\/(freezes|credits|conversions|collections|financial-history|financial-reconciliations)$/.test(request.route?.path)) return next(error);
     const errors = {
       INVALID_REQUEST: [400], MEMBER_NOT_FOUND: [404], ADJUSTMENT_NOT_FOUND: [404], INSUFFICIENT_BASIS: [422],
       INVALID_DATE: [400], INVALID_INTERVAL: [400], REASON_REQUIRED: [400],
       ACCESS_DENIED: [403], MANAGER_REQUIRED: [403], SUBSCRIPTION_NOT_FOUND: [404],
-      MEMBER_REQUIRED: [409], INELIGIBLE: [409], OUTSIDE_VALIDITY: [409], KEY_CONFLICT: [409],
+      SUBSCRIPTION_REPLACED: [409], MEMBER_REQUIRED: [409], INELIGIBLE: [409], OUTSIDE_VALIDITY: [409], KEY_CONFLICT: [409],
       OVERLAP: [409, 'FREEZE_OVERLAP'], MIN_DAYS: [409, 'MINIMUM_DURATION_NOT_MET'],
       MAX_DAYS: [409, 'ANNUAL_LIMIT_EXCEEDED'],
     };

@@ -221,16 +221,18 @@ export async function listSubscriptions(db, accountId, date, subscriptionId = nu
   day(date);
   // A concurrent purchase and freeze must appear together or neither should appear.
   const rows = await db.$queryRaw`
-    SELECT s.*, COALESCE((
+    SELECT s.*, incoming."sourceId", outgoing."targetId", COALESCE((
       SELECT json_agg(json_build_object('startDate', f."startDate", 'endExclusive', f."endExclusive"))
-      FROM "SubscriptionFreeze" f WHERE f."subscriptionId" = s.id
+      FROM "SubscriptionFreeze" f WHERE f."subscriptionId" = s.id AND f."processedAt" IS NULL
     ), '[]'::json) AS history
     FROM "Subscription" s
+    LEFT JOIN "SubscriptionConversion" incoming ON incoming."targetId" = s.id
+    LEFT JOIN "SubscriptionConversion" outgoing ON outgoing."sourceId" = s.id
     WHERE s."accountId" = ${accountId}::uuid AND (${subscriptionId}::uuid IS NULL OR s.id = ${subscriptionId}::uuid)
     ORDER BY s."startDate" DESC, s.id ASC`;
   return rows.map(({ history, ...row }) => {
     const effectiveExpiry = calculateEffectiveExpiry(iso(row.originalExpiryDate), history);
-    const state = calendarState(iso(row.startDate), effectiveExpiry, history, date);
+    const state = row.replacedAt ? 'REPLACED' : calendarState(iso(row.startDate), effectiveExpiry, history, date);
     return { ...row, state, effectiveExpiry };
   });
 }
@@ -273,6 +275,8 @@ export function subscriptionView(row) {
   const { id, planId, serviceId, planType, serviceType, durationMinutes, currency, initialSessionLimit } = row;
   const originalExpiryDate = iso(row.originalExpiryDate);
   return { id, planId, serviceId, planType, serviceType, durationMinutes, currency, initialSessionLimit,
+    ...(row.sourceId || row.targetId ? { rootSubscriptionId: row.rootSubscriptionId,
+      sourceId: row.sourceId, targetId: row.targetId } : {}),
     purchasePrice: money(row.purchasePrice), startDate: iso(row.startDate), originalExpiryDate,
     effectiveExpiry: row.effectiveExpiry ?? originalExpiryDate, state: row.state ?? 'ACTIVE' };
 }

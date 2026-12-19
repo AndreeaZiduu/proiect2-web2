@@ -1,10 +1,11 @@
-import { createHmac } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import { validWindows } from './subscription-selection.js';
-import { permits } from './authorization.js';
-import { bani, contract, money, requireFinancialBasis } from './collections.js';
+import { lockSettings } from './consumption-settings.js';
+import { canManageSubscriptions, lockOperator, permits } from './authorization.js';
+import { bani, checkReferences, contract, lockReferences, money, requireFinancialBasis } from './collections.js';
 import { priceConversion } from './conversion-pricing.js';
 import { conversionValidity } from './conversion-validity.js';
-import { canActivatePlan, iso, studioDate } from './subscriptions.js';
+import { canActivatePlan, iso, isUuid, lockMember, requireMember, studioDate, subscriptionView } from './subscriptions.js';
 
 export function needsManager(direction, settlement) {
   return direction === 'DOWNGRADE' || settlement < 0n;
@@ -108,6 +109,27 @@ const incompatible = new Set(['SINGLE_SESSION_NOT_CONVERTIBLE', 'SAME_PRODUCT', 
   'SUBSCRIPTION_NOT_STARTED', 'SUBSCRIPTION_EXHAUSTED', 'AMBIGUOUS_ACCESS', 'INVALID_FREEZE_HISTORY',
   'OVERLAP', 'INVALID_ACTIVATION', 'INVALID_VALIDITY', 'UNVERIFIED_FINANCIAL_BASIS', 'INSUFFICIENT_REFUND_BASIS']);
 
+async function inputs(tx, subscriptionId, targetPlanId, accountId) {
+  const sub = await tx.subscription.findFirst({
+    where: { id: subscriptionId, accountId,
+      account: { enabled: true, roles: { some: { role: 'MEMBER' } } } },
+    include: {
+      incoming: { select: { remainderNumerator: true, remainderDenominator: true } },
+      freezes: { where: { processedAt: null }, orderBy: { id: 'asc' } },
+      creditEntries: { where: { kind: 'USE', reversals: { none: {} } },
+        select: { id: true, classStart: true }, orderBy: { id: 'asc' } },
+    },
+  });
+  if (!sub) throw new Error('SUBSCRIPTION_NOT_FOUND');
+  const plan = await tx.subscriptionPlan.findUnique({ where: { id: targetPlanId }, include: {
+    service: { select: { type: true, durationMinutes: true } },
+    windows: { select: { weekday: true, startMinute: true, endMinute: true },
+      orderBy: [{ weekday: 'asc' }, { startMinute: 'asc' }, { endMinute: 'asc' }] },
+  } });
+  if (!plan) throw new Error('PLAN_NOT_FOUND');
+  return { sub, plan };
+}
+
 export async function previewConversion(db, context, subscriptionId, targetPlanId, secret) {
   try {
     const body = await db.$transaction(async tx => {
@@ -118,23 +140,7 @@ export async function previewConversion(db, context, subscriptionId, targetPlanI
             account: { enabled: true, roles: { some: { role: activeRole } } } }, select: { tokenHash: true } })) {
         throw new Error('ACCESS_DENIED');
       }
-      const sub = await tx.subscription.findFirst({
-        where: { id: subscriptionId, ...(activeRole === 'MEMBER' ? { accountId } : {}),
-          account: { enabled: true, roles: { some: { role: 'MEMBER' } } } },
-        include: {
-          incoming: { select: { remainderNumerator: true, remainderDenominator: true } },
-          freezes: { where: { processedAt: null }, orderBy: { id: 'asc' } },
-          creditEntries: { where: { kind: 'USE', reversals: { none: {} } },
-            select: { id: true, classStart: true }, orderBy: { id: 'asc' } },
-        },
-      });
-      if (!sub) throw new Error('SUBSCRIPTION_NOT_FOUND');
-      const plan = await tx.subscriptionPlan.findUnique({ where: { id: targetPlanId }, include: {
-        service: { select: { type: true, durationMinutes: true } },
-        windows: { select: { weekday: true, startMinute: true, endMinute: true },
-          orderBy: [{ weekday: 'asc' }, { startMinute: 'asc' }, { endMinute: 'asc' }] },
-      } });
-      if (!plan) throw new Error('PLAN_NOT_FOUND');
+      const { sub, plan } = await inputs(tx, subscriptionId, targetPlanId, activeRole === 'MEMBER' ? accountId : undefined);
       return calculate(tx, sub, plan, new Date(), secret);
     }, { isolationLevel: 'RepeatableRead' });
     return { status: 200, body };
@@ -144,5 +150,153 @@ export async function previewConversion(db, context, subscriptionId, targetPlanI
       SUBSCRIPTION_REPLACED: 409 }[code] ?? (incompatible.has(code) ? 422 : null);
     if (!status) throw error;
     return { status, body: { eligible: false, code, reasons: [code] } };
+  }
+}
+
+function acceptance(body, key) {
+  const { targetPlanId, previewVersion, acceptedDifference, paymentReceived } = body ?? {};
+  if (!isUuid(key) || !isUuid(targetPlanId) || typeof previewVersion !== 'string' || !previewVersion.trim() ||
+      typeof acceptedDifference !== 'string' || !/^-?(0|[1-9]\d*)\.\d{2}$/.test(acceptedDifference) ||
+      (paymentReceived !== undefined && typeof paymentReceived !== 'boolean') ||
+      Object.keys(body).some(k => !['targetPlanId', 'previewVersion', 'acceptedDifference', 'paymentReceived'].includes(k))) {
+    throw new Error('INVALID_REQUEST');
+  }
+  return { targetPlanId: targetPlanId.toLowerCase(), previewVersion, acceptedDifference, paymentReceived: paymentReceived ?? null };
+}
+
+async function lockConfirmation(tx, context, sourceId, targetPlanId, operationKey) {
+  const owner = await tx.subscription.findUnique({ where: { id: sourceId }, select: { accountId: true } });
+  if (!owner) throw new Error('SUBSCRIPTION_NOT_FOUND');
+  const { accountId } = owner;
+  await lockReferences(tx, { operationKey });
+  await lockMember(tx, accountId);
+  await lockSettings(tx);
+  await tx.$queryRaw`SELECT id FROM "Subscription" WHERE "accountId" = ${accountId}::uuid ORDER BY id FOR UPDATE`;
+  // FOR UPDATE on the parent also blocks new windows through their foreign key.
+  await tx.$queryRaw`SELECT id FROM "SubscriptionPlan" WHERE id = ${targetPlanId}::uuid FOR UPDATE`;
+  await tx.$queryRaw`SELECT s.id FROM "Service" s JOIN "SubscriptionPlan" p ON p."serviceId" = s.id
+    WHERE p.id = ${targetPlanId}::uuid FOR SHARE OF s`;
+  await tx.$queryRaw`SELECT id FROM "OffPeakWindow" WHERE "planId" = ${targetPlanId}::uuid ORDER BY id FOR SHARE`;
+  if (!canManageSubscriptions(context) || !await lockOperator(tx, context)) throw new Error('ACCESS_DENIED');
+  await requireMember(tx, accountId);
+  return accountId;
+}
+
+function authorize(role, managerRequired) {
+  if (managerRequired && role !== 'MANAGER') throw new Error('MANAGER_APPROVAL_REQUIRED');
+}
+
+async function applyFreezes(tx, sub, quote, conversionId, targetId, processedAt) {
+  const keep = new Set(quote.freezesToKeep.map(f => f.id));
+  const cancel = new Set(quote.freezesToCancel.map(f => f.id));
+  for (const f of sub.freezes) {
+    if (!keep.has(f.id) && !cancel.has(f.id)) continue;
+    const data = { processedAt, conversionId };
+    if (keep.has(f.id)) {
+      const { startDate, endExclusive, createdById, overrideAnnualLimit, overrideMinimumDuration, excessDays, reason } = f;
+      const copy = await tx.subscriptionFreeze.create({ data: {
+        subscriptionId: targetId, startDate, endExclusive, createdById, overrideAnnualLimit,
+        overrideMinimumDuration, excessDays, reason,
+      } });
+      data.transferredToId = copy.id;
+    } else {
+      data.cancellationReason = quote.targetFreezeEligible ? 'OUTSIDE_VALIDITY' : 'INELIGIBLE';
+    }
+    await tx.subscriptionFreeze.update({ where: { id: f.id }, data });
+  }
+}
+
+async function persist(tx, context, operationKey, request, sub, plan, q, confirmedAt) {
+  const operatorId = context.accountId;
+  const { accountId, rootSubscriptionId, serviceId, currency } = sub;
+  const { difference, previousRemainder, remainder, targetContractValue } = q.exactBani;
+  const effectiveDate = new Date(q.effectiveDate);
+  const conversionId = randomUUID();
+  await tx.subscription.update({ where: { id: sub.id }, data: { replacedAt: confirmedAt } });
+  const target = await tx.subscription.create({ data: {
+    accountId, rootSubscriptionId, serviceId, activatedAt: confirmedAt, startDate: effectiveDate,
+    originalExpiryDate: new Date(q.targetOriginalExpiry), planId: plan.id, planType: plan.type,
+    planSource: plan.source, durationMinutes: plan.service.durationMinutes, serviceType: plan.service.type,
+    validityUnit: plan.validityUnit, validityValue: plan.validityValue, freezeEligible: plan.freezeEligible,
+    offPeakWindows: plan.type === 'OFF_PEAK' ? plan.windows : undefined,
+    initialSessionLimit: q.targetSessionLimit, grantedActiveDays: q.targetActiveDays, referenceDays: q.targetReferenceDays,
+    purchasePrice: plan.price, referencePrice: plan.price, currency,
+    contractNumerator: targetContractValue.numerator, contractDenominator: targetContractValue.denominator,
+  } });
+  const { direction, grantedUnits, consumedUnits, sourceReferencePrice, targetReferencePrice } = q;
+  const financial = { difference: q.difference, currency, action: q.financialAction };
+  if (q.financialAction === 'COLLECT') financial.entryId = randomUUID();
+  if (q.financialAction === 'REFUND') {
+    const due = new Date(effectiveDate);
+    due.setUTCDate(due.getUTCDate() + 9);
+    financial.obligationId = randomUUID();
+    financial.dueDate = iso(due);
+  }
+  const response = {
+    conversion: { id: conversionId, sourceId: sub.id, targetId: target.id, rootSubscriptionId, direction,
+      confirmedAt: confirmedAt.toISOString(), resetApplied: q.validityResetApplied },
+    destination: subscriptionView({ ...target, effectiveExpiry: q.targetExpiry }), financial,
+  };
+  await tx.subscriptionConversion.create({ data: {
+    id: conversionId, sourceId: sub.id, targetId: target.id, accountId, rootSubscriptionId, serviceId,
+    operatorId, operatorRole: context.activeRole, operationKey, confirmedAt, effectiveDate,
+    sourceExpiry: new Date(q.sourceExpiry), targetExpiry: new Date(q.targetExpiry), resetApplied: q.validityResetApplied,
+    direction, grantedUnits, consumedUnits, sourceReferencePrice, targetReferencePrice, currency, settlement: q.difference,
+    differenceNumerator: difference.numerator, differenceDenominator: difference.denominator,
+    previousNumerator: previousRemainder.numerator, previousDenominator: previousRemainder.denominator,
+    remainderNumerator: remainder.numerator, remainderDenominator: remainder.denominator,
+    snapshot: { request, quote: q, response },
+  } });
+  await applyFreezes(tx, sub, q, conversionId, target.id, confirmedAt);
+  if (financial.entryId) await tx.financialEntry.create({ data: {
+    id: financial.entryId, conversionId, subscriptionId: target.id, operatorId, operationKey,
+    kind: 'COLLECTION', currency, amount: q.difference, occurredAt: confirmedAt, recordedAt: new Date(),
+  } });
+  if (financial.obligationId) await tx.refundObligation.create({ data: {
+    id: financial.obligationId, conversionId, currency, amount: q.difference.slice(1),
+    confirmedAt, dueDate: new Date(financial.dueDate),
+  } });
+  return response;
+}
+
+export async function confirmConversion(db, context, sourceId, body, key, secret) {
+  const request = acceptance(body, key);
+  const operationKey = key.toLowerCase();
+  const operatorId_operationKey = { operatorId: context.accountId, operationKey };
+  try {
+    return await db.$transaction(async tx => {
+      const accountId = await lockConfirmation(tx, context, sourceId, request.targetPlanId, operationKey);
+      const previous = await tx.subscriptionConversion.findUnique({ where: { operatorId_operationKey } });
+      if (previous) {
+        authorize(context.activeRole, needsManager(previous.direction, bani(previous.settlement)));
+        const { request: original, response } = previous.snapshot;
+        if (previous.sourceId !== sourceId || !response || Object.keys(request).some(k => original?.[k] !== request[k])) {
+          throw new Error('KEY_CONFLICT');
+        }
+        return { status: 201, body: response };
+      }
+      await checkReferences(tx, { operationKey });
+      if (await tx.financialEntry.findUnique({ where: { operatorId_operationKey } })) throw new Error('KEY_CONFLICT');
+      const { sub, plan } = await inputs(tx, sourceId, request.targetPlanId, accountId);
+      const instant = new Date();
+      const quote = await calculate(tx, sub, plan, instant, secret);
+      if (quote.previewVersion !== request.previewVersion || quote.difference !== request.acceptedDifference) {
+        const reason = quote.previewVersion !== request.previewVersion ? 'CONDITIONS_CHANGED' : 'ACCEPTED_DIFFERENCE_MISMATCH';
+        return { status: 409, body: { code: 'PREVIEW_STALE', reason } };
+      }
+      authorize(context.activeRole, quote.managerApprovalRequired);
+      if (quote.financialAction === 'COLLECT') {
+        if (!request.paymentReceived) throw new Error('PAYMENT_CONFIRMATION_REQUIRED');
+      } else if (request.paymentReceived !== null) throw new Error('INVALID_REQUEST');
+      const result = await persist(tx, context, operationKey, request, sub, plan, quote, instant);
+      return { status: 201, body: result };
+    }, { isolationLevel: 'ReadCommitted' });
+  } catch (error) {
+    const code = error.message === 'INSUFFICIENT_BASIS' ? 'UNVERIFIED_FINANCIAL_BASIS' : error.message;
+    if (incompatible.has(code) || code === 'PAYMENT_CONFIRMATION_REQUIRED') return { status: 422, body: { code } };
+    if (code === 'PLAN_NOT_FOUND') return { status: 404, body: { code } };
+    if (code === 'MANAGER_APPROVAL_REQUIRED') return { status: 403, body: { code } };
+    if (['P2002', 'P2034'].includes(error.code)) return { status: 409, body: { code: 'KEY_CONFLICT' } };
+    throw error;
   }
 }

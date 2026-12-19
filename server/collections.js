@@ -1,6 +1,6 @@
 import { lockOperator, permits } from './authorization.js';
 import { priceConversion } from './conversion-pricing.js';
-import { isUuid, lockMember, requireMember } from './subscriptions.js';
+import { iso, isUuid, lockMember, requireMember, studioDate } from './subscriptions.js';
 
 export function bani(value) {
   if (!value?.isFinite() || value.decimalPlaces() > 2) throw new Error('INSUFFICIENT_BASIS');
@@ -172,6 +172,7 @@ function adjustmentPayments(root, receipts, changes) {
         item.settlement.occurredAt.getTime() !== entry.occurredAt.getTime())) return null;
     if (entry.kind === 'COLLECTION') received += bani(entry.amount);
     else paid += bani(entry.amount);
+    changes.get(item.id).payment = entry;
     payments.delete(entry.id);
   }
   return payments.size === 0 ? { paid, received } : null;
@@ -218,11 +219,11 @@ function initialObligations(root, receipts) {
   }
   if (!uniqueSequence(byId.values())) return null;
   const payments = adjustmentPayments(root, receipts, byId);
-  return payments && { recognized, ...payments };
+  return payments && { recognized, ...payments, changes: byId };
 }
 
 // Follow links, not timestamps (several conversions can occur on the same day).
-function verifiedBalance(rows, root, collected, verifiedInitial) {
+function verifiedBalance(rows, root, collected, verifiedInitial, history) {
   const grants = new Map(rows.map(row => [row.id, row]));
   let current = root, balance = collected, carry;
   const initial = contract(root);
@@ -248,7 +249,8 @@ function verifiedBalance(rows, root, collected, verifiedInitial) {
         !matches(quote.remainder, change.remainderNumerator, change.remainderDenominator) ||
         quote.settlement !== bani(change.settlement) || !documented(change, quote.settlement)) return null;
     balance += quote.settlement;
-    if (balance < 0n) return null;
+    if (history) history.push(change);
+    else if (balance < 0n) return null;
     carry = quote.remainder;
     current = next;
   }
@@ -263,7 +265,145 @@ function commercialBasis(rows) {
     refundable: corrected ? null : refundable };
 }
 
-export function chainBasis(rows) {
+// Follow the already priced chain. Check the cap at each confirmation,
+// before any later correction or receipt can change the available funds.
+function conversionHistory(chain, entries, initial, corrections, price) {
+  const events = [];
+  const ids = new Set();
+  let previous = -Infinity;
+  for (const entry of initial.values()) previous = Math.max(previous, entry.occurredAt.getTime());
+  let balance = price;
+  for (const change of chain) {
+    const { id, confirmedAt, refund, movement } = change;
+    const approved = confirmedAt?.getTime();
+    const difference = bani(change.settlement);
+    if (!nonempty(id) || ids.has(id) || !Number.isFinite(approved) || approved < previous ||
+        (change.effectiveDate && iso(change.effectiveDate) !== studioDate(confirmedAt))) return null;
+    ids.add(id);
+    previous = approved;
+    if (refund && (!nonempty(refund.id) || refund.conversionId !== id || refund.confirmedAt?.getTime() !== approved ||
+        !Number.isFinite(refund.dueDate?.getTime()) || iso(refund.dueDate) !== refundDue(approved))) return null;
+    const payment = movement && entries.get(movement.id);
+    if (movement) {
+      if (!payment || payment.conversionId !== id ||
+          (payment.subscriptionId !== change.targetId && payment.subscriptionId !== change.sourceId) || !sameMovement(payment, movement) ||
+          !Number.isFinite(payment.occurredAt?.getTime()) || payment.occurredAt < confirmedAt ||
+          (difference > 0n && payment.occurredAt.getTime() !== approved) ||
+          (refund?.settlement && !sameMovement(payment, refund.settlement))) return null;
+      entries.delete(payment.id);
+    } else if (refund?.settlement) return null;
+
+    let available = balance;
+    for (const correction of corrections) {
+      if (correction.approved > approved) continue;
+      if (correction.approved === approved && correction.difference !== 0n) return null;
+      if (correction.difference > 0n && (!correction.payment ||
+          correction.payment.occurredAt >= confirmedAt || correction.payment.recordedAt > confirmedAt)) return null;
+      available += correction.difference;
+    }
+    if (difference < 0n && available + difference < 0n) return null;
+    balance += difference;
+    events.push({ approved, difference, payment, targetId: change.targetId });
+  }
+  return entries.size ? null : events;
+}
+
+// Validate the full evidence first. A future settlement remains linked even
+// when it has no economic effect yet at the requested instant.
+function historicalBasis(rows, root, receipts, result, asOf) {
+  const cutoff = asOf instanceof Date ? asOf.getTime() : NaN;
+  if (!Number.isFinite(cutoff)) throw new Error('INVALID_DATE');
+  const failure = { ...result, collected: null, fullyPaid: false };
+  if (!result.fullyPaid || root.id !== root.rootSubscriptionId ||
+      new Set(rows.map(row => row.id)).size !== rows.length) return failure;
+  const initial = new Map(), incidents = new Map(), conversions = new Map();
+  const ids = new Map();
+  let obligations;
+  for (const row of rows) {
+    if (row.outgoing && row.outgoing.sourceId !== row.id) return failure;
+    const movements = classifyInitialMovements(row);
+    if (!movements) return failure;
+    for (const entry of row.financialEntries) {
+      if (!nonempty(entry.id) || !Number.isFinite(entry.occurredAt?.getTime()) ||
+          (entry.subscriptionId != null && entry.subscriptionId !== row.id) ||
+          (ids.has(entry.id) && ids.get(entry.id) !== row.id) || bani(entry.amount) <= 0n) return failure;
+      ids.set(entry.id, row.id);
+    }
+    for (const [id, entry] of movements.incidents) incidents.set(id, entry);
+    const adjustments = row.adjustments.filter(a => a.snapshot?.action !== 'REPORT');
+    const financialEntries = [];
+    for (const entry of movements.contractual) {
+      if (entry.conversionId) {
+        if (entry.resolvedAdjustment) return failure;
+        conversions.set(entry.id, entry);
+      } else {
+        if (row !== root) return failure;
+        if (receipts.includes(entry)) initial.set(entry.id, entry);
+        else if (entry.resolvedAdjustment?.snapshot?.action !== 'RETROACTIVE') return failure;
+        financialEntries.push(entry);
+      }
+    }
+    if (row !== root && adjustments.length) return failure;
+    if (row === root) {
+      obligations = initialObligations({ ...root, financialEntries, adjustments }, receipts);
+      if (!obligations) return failure;
+      for (const item of adjustments) {
+        const { approved, difference } = obligations.changes.get(item.id);
+        if (!/(Z|[+-]\d\d:\d\d)$/.test(item.snapshot.approval.approvedAt) ||
+            (item.dueDate != null && (difference >= 0n || !Number.isFinite(item.dueDate.getTime?.()) ||
+              iso(item.dueDate) !== refundDue(approved)))) return failure;
+      }
+    }
+  }
+  const chain = [];
+  const price = bani(root.purchasePrice);
+  if (!verifiedBalance(rows, root, price, true, chain)) return failure;
+  const corrections = [...obligations.changes.values()];
+  const events = conversionHistory(chain, conversions, initial, corrections, price);
+  if (!events) return failure;
+  let subscriptionId = root.id;
+  let collected = 0n;
+  for (const entry of initial.values()) {
+    if (entry.occurredAt.getTime() <= cutoff) collected += bani(entry.amount);
+  }
+  const today = studioDate(asOf);
+  let recognized = 0n, paid = 0n, received = 0n, overdue = 0n;
+  for (const change of [...corrections, ...events]) {
+    const { difference, approved, payment } = change;
+    if (approved > cutoff) continue;
+    if (change.targetId) subscriptionId = change.targetId;
+    const settled = payment && payment.occurredAt.getTime() <= cutoff;
+    if (difference < 0n) {
+      recognized -= difference;
+      if (settled) paid -= difference;
+      else if (today > refundDue(approved)) overdue -= difference;
+    } else if (settled) received += difference;
+  }
+  let totalCollected = collected + received, totalRefunded = paid;
+  for (const entry of incidents.values()) {
+    if (entry.occurredAt.getTime() > cutoff) continue;
+    if (entry.kind === 'COLLECTION') totalCollected += bani(entry.amount);
+    else totalRefunded += bani(entry.amount);
+  }
+  const net = collected + received - recognized;
+  const fullyPaid = collected === price;
+  return { ...result, subscriptionId, collected: money(collected), fullyPaid,
+    refundable: fullyPaid ? money(net > 0n ? net : 0n) : null,
+    netFinancialBalance: money(net), financialDeficit: money(net < 0n ? -net : 0n),
+    totalRefundObligations: money(recognized), paidRefundObligations: money(paid),
+    outstandingRefunds: money(recognized - paid), overdueRefunds: money(overdue),
+    totalCollected: money(totalCollected), totalRefunded: money(totalRefunded),
+    netCashFlow: money(totalCollected - totalRefunded) };
+}
+
+// UTC arithmetic on a civil date preserves the local day across DST changes.
+function refundDue(approved) {
+  const date = new Date(studioDate(new Date(approved)));
+  date.setUTCDate(date.getUTCDate() + 9);
+  return iso(date);
+}
+
+export function chainBasis(rows, { asOf } = {}) {
   const root = rows.find(row => row.id === row.rootSubscriptionId) ?? rows[0];
   const receipts = initialReceipts(root);
   const seen = new Map();
@@ -282,6 +422,7 @@ export function chainBasis(rows) {
   try {
     result.fullyPaid = !conflictingReceipt && collected > 0n && collected === bani(root.purchasePrice) &&
       receipts.every(e => e.currency === root.currency);
+    if (asOf !== undefined) return historicalBasis(rows, root, receipts, result, asOf);
     if (result.fullyPaid && root.id === root.rootSubscriptionId) {
       const single = rows.length === 1 && !root.outgoing;
       const movements = single ? classifyInitialMovements(root) : null;
@@ -320,6 +461,7 @@ export function chainBasis(rows) {
   } catch (error) {
     if (!['INSUFFICIENT_BASIS', 'INVALID_PRODUCT', 'INVALID_REFERENCE_DAYS', 'INVALID_CONTRACT',
       'INVALID_CONSUMPTION', 'SUBSCRIPTION_EXHAUSTED'].includes(error.message)) throw error;
+    if (asOf !== undefined) return { ...result, collected: null, fullyPaid: false };
   }
   return result;
 }

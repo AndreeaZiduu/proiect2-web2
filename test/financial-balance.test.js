@@ -104,7 +104,7 @@ it.each([
   // Compare cumulative positions immediately before the two local midnights.
   const at = cutoff => {
     vi.setSystemTime(new Date(+midnight(cutoff) - 1));
-    return chainBasis([row]);
+    return chainBasis([row], { asOf: new Date() });
   };
   vi.useFakeTimers({ toFake: ['Date'] });
   try {
@@ -129,7 +129,7 @@ it.each([
   adjustment(row, '-600');
   vi.useFakeTimers({ toFake: ['Date'], now: new Date(until) });
   try {
-    expect(chainBasis([row])).toMatchObject({ overdueRefunds,
+    expect(chainBasis([row], { asOf: new Date() })).toMatchObject({ overdueRefunds,
       outstandingRefunds: '600.00', netCashFlow: '400.00', netFinancialBalance: '-200.00' });
   } finally {
     vi.useRealTimers();

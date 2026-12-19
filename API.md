@@ -216,3 +216,15 @@ Activarea nu atestă plata. Încasările parțiale se adună numai pe achiziția
 - `SETTLE` cere și `adjustmentId`. Confirmați numai mișcarea efectiv realizată, cu propria referință și o cheie nouă. Sensul rezultă din ajustare. Pentru un incident raportat astfel se înregistrează returnarea integrală, o singură dată. API-ul nu transferă bani.
 
 Erorile uzuale sunt 400 pentru cereri invalide, 401 pentru sesiune absentă, 403 pentru acces refuzat, 404 pentru resurse inexistente, 409 pentru conflicte și 422 pentru incompatibilități financiare. Erorile interne produc un răspuns generic 500.
+
+## C-013 · Simularea conversiei
+
+`POST /api/subscriptions/:subscriptionId/conversions/preview` primește exclusiv `{"targetPlanId":"<uuid>"}`. Sunt obligatorii sesiunea, originea autorizată și protecția CSRF. Membrul poate simula pentru propriile abonamente. Recepția și managerul pot simula pentru titularul identificat prin abonament. Simularea citește o singură imagine coerentă a datelor, fără a rezerva drepturi, prețuri sau bani.
+
+Răspunsul 200 conține `eligible`, sursa, destinația, proveniența NOR sau ACADEMIC, tarifele de referință, direcția comercială, consumul, valorile contractuale și suma semnată `difference`. Aceasta este exprimată în moneda contractului cu două zecimale. `financialAction` poate fi COLLECT, REFUND sau NONE. `managerApprovalRequired` este adevărat pentru orice downgrade și orice restituire, inclusiv la EQUIVALENT.
+
+Valorile intermediare zecimale sunt pentru afișare, cu maximum zece zecimale prin trunchiere. `exactBani` păstrează fracțiile exacte în bani prin șirurile întregi `numerator` și `denominator`, inclusiv diferența înaintea decontării și resturile anterior și nou. Numai decontarea se rotunjește monetar.
+
+Expirările sunt exclusive în calendarul Europe/Bucharest. Răspunsul include resetarea, ședințele sau zilele acordate, ferestrele off-peak, înghețările păstrate sau anulate, zilele eliberate și avertismentele. `previewVersion` identifică opac calculul și condițiile relevante. Simularea nu constituie confirmarea operației.
+
+Erorile sunt 400 pentru cerere invalidă, 401 pentru sesiune absentă, 403 pentru lipsa permisiunii, 404 pentru resurse inexistente sau inaccesibile, 409 pentru sursă înlocuită și 422 pentru neeligibilitate. Respingerea comercială include `eligible: false`, `code` și `reasons`. Până la integrarea rezervărilor și prezențelor, utilizările viitoare nereversate și utilizările Unlimited ambigue din ziua curentă produc AMBIGUOUS_ACCESS.

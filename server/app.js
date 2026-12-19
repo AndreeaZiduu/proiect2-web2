@@ -1,3 +1,4 @@
+import { previewConversion } from './conversions.js';
 import { financialHistory, recordFinancialOperation } from './collections.js';
 import { managerSettings } from './consumption-settings.js';
 import { creditHistory } from './session-credits.js';
@@ -242,6 +243,17 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
         Object.keys(request.body).length !== 2) return response.status(400).json({ code: 'INVALID_REQUEST' });
     response.json(await managerSettings(db, response.locals.context, { policy, simultaneous }));
   });
+
+  app.post('/api/subscriptions/:subscriptionId/conversions/preview', authenticated, csrf,
+    subscriptionAccess(['MEMBER', 'RECEPTIONIST', 'MANAGER']), async (request, response) => {
+      const { targetPlanId } = request.body ?? {};
+      if (!isUuid(targetPlanId) || Object.keys(request.body).length !== 1) {
+        return response.status(400).json({ code: 'INVALID_REQUEST' });
+      }
+      const result = await previewConversion(db, response.locals.context,
+        request.params.subscriptionId.toLowerCase(), targetPlanId.toLowerCase(), authSecret);
+      response.status(result.status).json(result.body);
+    });
 
   const commercial = subscriptionAccess(['RECEPTIONIST', 'MANAGER']);
   app.get('/api/members/:memberId/financial-history', authenticated, commercial, async (request, response) => {

@@ -235,7 +235,7 @@ export async function listSubscriptions(db, accountId, date, subscriptionId = nu
   });
 }
 
-function canActivatePlan(plan) {
+export function canActivatePlan(plan) {
   if (!plan.source || !plan.serviceId || !plan.validityUnit || !plan.validityValue ||
       !/^[A-Z]{3}$/.test(plan.currency ?? '') || !plan.price.isFinite() || plan.price.isNegative()) return false;
   if (plan.type === 'UNLIMITED') return plan.sessionLimit === null;

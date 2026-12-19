@@ -2,17 +2,18 @@ import { lockOperator, permits } from './authorization.js';
 import { priceConversion } from './conversion-pricing.js';
 import { isUuid, lockMember, requireMember } from './subscriptions.js';
 
-function bani(value) {
+export function bani(value) {
   if (!value?.isFinite() || value.decimalPlaces() > 2) throw new Error('INSUFFICIENT_BASIS');
   return BigInt(value.toFixed(2).replace('.', ''));
 }
 
-function money(n) {
+export function money(n) {
+  if (n < 0n) return '-' + money(-n);
   const digits = n.toString().padStart(3, '0');
   return digits.slice(0, -2) + '.' + digits.slice(-2);
 }
 
-function contract(row) {
+export function contract(row) {
   if (!row.contractNumerator || !row.contractDenominator) throw new Error('INSUFFICIENT_BASIS');
   return {
     planType: row.planType, referencePrice: bani(row.referencePrice),

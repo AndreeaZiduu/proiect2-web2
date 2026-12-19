@@ -43,3 +43,27 @@ it.each([-1000, 0, 1000])('uses elapsed hours across DST at offset %i ms', offse
   const cancellation = new Date(Date.parse('2027-03-27T11:00:00+02:00') + offset);
   expect(refundable(start, cancellation)).toBe(offset <= 0);
 });
+
+it('filters by purchased Bucharest windows before automatic and manual selection', () => {
+  const off = { ...pack, id: 'off', planType: 'OFF_PEAK', effectiveExpiry: '2027-01-31',
+    durationMinutes: 50, offPeakWindows: [{ weekday: 1, startMinute: 600, endMinute: 660 }] };
+  const pick = (time, policy = 'PACKAGE_FIRST', choice = null, row = off) =>
+    selectEligibleSubscription([pack, unlimited, row], 'group', policy, choice, new Date(time));
+  const inside = '2027-01-04T08:10:00Z';
+  expect(pick(inside)).toBe(off);
+  expect(pick(inside,'UNLIMITED_FIRST')).toBe(unlimited);
+  expect(pick(inside,'UNLIMITED_FIRST','off')).toBe(off);
+  expect(pick(inside,'PACKAGE_FIRST',null,{ ...off, effectiveExpiry:'2027-04-01' })).toBe(pack);
+  for (const time of ['2027-01-04T08:10:01Z','2027-01-05T08:00:00Z','2027-01-04T07:59:59Z']) {
+    expect(pick(time)).toBe(pack);
+    expect(() => pick(time,'PACKAGE_FIRST','off')).toThrow('INELIGIBLE');
+  }
+  expect(pick(inside,'PACKAGE_FIRST',null,{ ...off, durationMinutes:null })).toBe(pack);
+});
+
+it('rejects corrupt window snapshots even for manual off-peak selection', () => {
+  const row = { ...pack, planType: 'OFF_PEAK', durationMinutes: 50,
+    offPeakWindows: [{ weekday: 1, startMinute: -1, endMinute: 1441 }] };
+  expect(() => selectEligibleSubscription([row], 'group', 'PACKAGE_FIRST', row.id,
+    new Date('2027-01-04T08:00:00Z'))).toThrow('INELIGIBLE');
+});

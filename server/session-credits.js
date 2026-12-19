@@ -63,7 +63,7 @@ export async function consumeSession(tx, context, input) {
       +use.classStart !== +classStart))) throw new Error('KEY_CONFLICT');
   if (use) return use;
   const rows = await portfolio(tx, context.accountId, studioDate(classStart));
-  const sub = selectEligibleSubscription(rows, serviceId, policy, selectedId);
+  const sub = selectEligibleSubscription(rows, serviceId, policy, selectedId, classStart);
   return tx.sessionCreditEntry.create({ data: {
     id, reservationId, kind: 'USE', serviceId, selectedId, classStart,
     subscriptionId: sub.id, createdById: context.accountId,

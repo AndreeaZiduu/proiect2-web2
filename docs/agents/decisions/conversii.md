@@ -71,3 +71,59 @@ Reguli academice aprobate pentru implementare după 4.0. [Oferta reală](../../.
 - **Why:** Alte cereri nu pot vedea două drepturi active rezultate din aceeași achiziție. Celelalte abonamente rămân independente.
 - **Evidence:** Planul revizuit al Etapei 4 aprobat de titulară la 19.12.2026, [contracte](../CONTRACTS.md).
 - **Confirmed:** 2026-12-19
+
+## D-051 · Reconstituirea și corectarea drepturilor contractuale
+- **Status:** approved
+- **Rule:** Doar managerul aprobă explicit, după motivare, reconstituire din datele istorice și simularea consecințelor conform D-048. Suma rezultă din calculul demonstrat. Refuzăm fără efecte cazurile nereconstituibile. Păstrăm situațiile anterioară și corectată, calculul, motivul, operatorul și momentul aprobării. Aplicăm drepturile corectate consecvent, respectând consumul, drepturile exercitate, resetarea unică și înghețările fără dublă contabilizare. Nu rescriem conversii sau tranzacții confirmate. La diferență zero păstrăm auditul fără mișcare de bani.
+- **Why:** Corectarea trebuie să poată fi demonstrată și la următoarea conversie.
+- **Evidence:** Planul 4.7 și clarificarea financiară aprobate de titulară la 19.12.2026, [contracte](../contracts/conversii.md).
+- **Confirmed:** 2026-12-19
+
+## D-052 · Obligația retroactivă și scadența locală
+- **Status:** approved
+- **Rule:** Plafonul și refuzul integral din D-047 rămân obligatorii pentru conversiile comerciale obișnuite. La aprobarea explicită a unei ajustări negative demonstrate conform D-051 recunoaștem integral obligația distinctă, chiar peste disponibil. Evidențiem deficitul managerului la simulare și după aprobare. Scadența este data locală a aprobării în Europe/Bucharest plus 9 zile calendaristice. Pentru conversie rămâne data locală a confirmării plus 9 zile. Întârzierea începe după ziua scadenței. Deficitul nu creează încasări, restanțe ale membrei sau retrageri de drepturi.
+- **Why:** Aprobarea stabilește oficial datoria pentru eroarea reconstituită. O bază verificată insuficientă diferă de un istoric neverificabil.
+- **Evidence:** Planul 4.7 și clarificarea financiară aprobate de titulară la 19.12.2026, [contracte](../contracts/conversii.md).
+- **Confirmed:** 2026-12-19
+
+## D-053 · Restituirea efectivă și titularul dezactivat
+- **Status:** approved
+- **Rule:** Obligația rămâne activă inclusiv după dezactivarea titularului. Managerul o poate consulta și confirma ca achitată integral o singură dată, inclusiv în deficit, fără reactivare. Serverul stabilește occurredAt la confirmarea curentă. Pentru o restituire anterioară managerul furnizează momentul real, justificarea și dovada documentară. Păstrăm separat recordedAt. După o eroare verificăm rezultatul operațiunii și reconciliem plata fizică fără repetare automată.
+- **Why:** O eroare de înregistrare nu anulează o restituire fizică.
+- **Evidence:** Planul 4.7 și clarificarea financiară aprobate de titulară la 19.12.2026, [contracte](../contracts/conversii.md).
+- **Confirmed:** 2026-12-19
+
+## D-054 · Vizibilitatea istoricului financiar
+- **Status:** approved
+- **Rule:** Titularul consultă propriul istoric simplificat cu data ajustării, suma, moneda, explicația comercială, starea, scadența și data restituirii efective. Excludem notele interne, dovezile, incidentele tehnice, cheile și auditul. Recepția păstrează accesul individual din C-015 și C-018. Deficitul intern, registrul global de restituiri, aprobările retroactive și reconcilierea sunt rezervate managerului. Instructorul nu are acces comercial.
+- **Why:** Explicația comercială trebuie separată de justificarea internă.
+- **Evidence:** Planul 4.7 și clarificarea financiară aprobate de titulară la 19.12.2026, [contracte](../contracts/conversii.md).
+- **Confirmed:** 2026-12-19
+
+## D-055 · Sold contractual, obligații și flux de numerar
+- **Status:** approved
+- **Rule:** Pentru același lanț și aceeași monedă, soldul net este suma încasărilor eligibile confirmate din achiziție, conversii și ajustări pozitive minus toate obligațiile recunoscute din conversii și ajustări negative, inclusiv cele achitate. Deducem fiecare obligație o singură dată la recunoaștere. Disponibilul este max(0, sold), deficitul max(0, −sold). Acceptăm deficit numai cu origine demonstrată conform D-052. Verificăm fiecare eveniment în ordinea contractuală, fără a valida retroactiv o conversie peste plafon.
+- **Why:** La 400 lei încasați și 600 lei datorați, soldul rămâne −200 lei și deficitul 200 lei inclusiv după restituirea integrală.
+- **Evidence:** Planul 4.7 și clarificarea financiară aprobate de titulară la 19.12.2026, [contracte](../contracts/conversii.md).
+- **Confirmed:** 2026-12-19
+
+## D-056 · Reconcilierea indicatorilor pe perioade
+- **Status:** approved
+- **Rule:** Pentru același domeniu și aceeași monedă, fluxul net este suma încasărilor efective minus restituirile efective din FinancialEntry după occurredAt. Folosim recordedAt pentru audit. Recunoaștem obligația la confirmarea conversiei sau la aprobarea ajustării. La data de referință, rămasul de restituit este totalul obligațiilor recunoscute minus plățile efective asociate acestora. Evidențiem separat partea întârziată. Plata scade numerarul și suma neachitată, fără a modifica totalul istoric recunoscut sau soldul contractual. Separăm mișcările incidentelor din D-046 de baza eligibilă.
+- **Why:** Pe același perimetru eligibil, soldul net este fluxul net cumulat minus obligațiile neachitate. O obligație din decembrie achitată în ianuarie produce ieșirea de numerar în ianuarie.
+- **Evidence:** Planul 4.7 și clarificarea financiară aprobate de titulară la 19.12.2026, [contracte](../contracts/conversii.md).
+- **Confirmed:** 2026-12-19
+
+## D-057 · Ajustări pozitive neachitate
+- **Status:** approved
+- **Rule:** O ajustare pozitivă aprobată blochează conversiile numai pe lanțul afectat până la încasarea efectivă și înregistrarea diferenței. Nu suspendăm accesul sau drepturile acordate. Majorăm soldul o singură dată la încasarea reală. După soluționarea tuturor diferențelor pozitive neachitate reevaluăm eligibilitatea normală. Nu compensăm automat obligații și nu amestecăm achizițiile independente.
+- **Why:** O diferență de încasat nu dovedește o intrare de numerar.
+- **Evidence:** Planul 4.7 și clarificarea financiară aprobate de titulară la 19.12.2026, [contracte](../contracts/conversii.md).
+- **Confirmed:** 2026-12-19
+
+## D-058 · Conversii care nu agravează deficitul
+- **Status:** approved
+- **Rule:** Aplicăm D-045–D-050 și D-057 inclusiv în deficit. Cu sold verificat, o conversie trebuie să respecte plafonul D-047 și max(0, −(sold + M)) ≤ max(0, −sold), unde M este decontarea semnată. În deficit refuzăm orice restituire comercială suplimentară. La zero putem confirma fără mișcare. La M pozitiv cerem încasarea integrală efectivă și înregistrarea ei atomică, inclusiv când reduce doar parțial deficitul. Obligația existentă rămâne integrală până la plată. Nu transferăm deficitul pe alte lanțuri.
+- **Why:** La sold −200 lei, o încasare de 50 lei duce soldul la −150 lei fără să stingă vreo parte din obligația de 600 lei.
+- **Evidence:** Planul 4.7 și clarificarea financiară aprobate de titulară la 19.12.2026, [contracte](../contracts/conversii.md).
+- **Confirmed:** 2026-12-19

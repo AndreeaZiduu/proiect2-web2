@@ -57,6 +57,14 @@
 - D-048 · Reconcilierea înghețărilor
 - D-049 · Configurarea și selecția off-peak
 - D-050 · Înlocuire atomică și independența achizițiilor
+- D-051 · Reconstituirea și corectarea drepturilor contractuale
+- D-052 · Obligația retroactivă și scadența locală
+- D-053 · Restituirea efectivă și titularul dezactivat
+- D-054 · Vizibilitatea istoricului financiar
+- D-055 · Sold contractual, obligații și flux de numerar
+- D-056 · Reconcilierea indicatorilor pe perioade
+- D-057 · Ajustări pozitive neachitate
+- D-058 · Conversii care nu agravează deficitul
 
 ---
 

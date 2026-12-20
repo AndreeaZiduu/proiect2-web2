@@ -257,7 +257,7 @@ function verifiedBalance(rows, root, collected, verifiedInitial, history) {
   return null;
 }
 
-// Keep conversion eligibility and the staff API on their existing projection.
+// Conversion eligibility keeps its existing projection.
 function commercialBasis(rows) {
   const { subscriptionId, rootSubscriptionId, currency, collected, fullyPaid, refundable } = chainBasis(rows);
   const corrected = rows.some(row => row.adjustments.some(a => a.snapshot?.action !== 'REPORT'));
@@ -397,7 +397,7 @@ function historicalBasis(rows, root, receipts, result, asOf) {
 }
 
 // UTC arithmetic on a civil date preserves the local day across DST changes.
-function refundDue(approved) {
+export function refundDue(approved) {
   const date = new Date(studioDate(new Date(approved)));
   date.setUTCDate(date.getUTCDate() + 9);
   return iso(date);
@@ -472,6 +472,8 @@ const include = {
   adjustments: true,
 };
 
+export { include as financialRelations };
+
 // Caller holds the member lock through confirmation. Even a zero refund requires proven funding.
 export async function requireFinancialBasis(tx, subscriptionId, refundBani) {
   const source = await tx.subscription.findUnique({ where: { id: subscriptionId } });
@@ -495,21 +497,6 @@ function view({ amount, ...entry }) {
 }
 
 const staff = ['RECEPTIONIST', 'MANAGER'];
-export function financialHistory(db, context, accountId) {
-  return db.$transaction(async tx => {
-    if (!permits(context, staff) || !await lockOperator(tx, context)) throw new Error('ACCESS_DENIED');
-    if (!await tx.account.findUnique({ where: { id: accountId } })) throw new Error('MEMBER_NOT_FOUND');
-    await requireMember(tx, accountId);
-    const rows = await tx.subscription.findMany({ where: { accountId }, include });
-    const groups = Map.groupBy(rows, s => s.rootSubscriptionId ?? s.id);
-    const entries = rows.flatMap(s => s.financialEntries).sort((a,b) => a.occurredAt - b.occurredAt);
-    return {
-      chains: Array.from(groups.values(), commercialBasis), entries: entries.map(view),
-      adjustments: rows.flatMap(s => s.adjustments).map(view),
-      obligations: rows.flatMap(s => s.outgoing?.refund ? [view(s.outgoing.refund)] : []),
-    };
-  }, { isolationLevel: 'RepeatableRead' });
-}
 
 function nonempty(value) {
   return typeof value === 'string' && value.trim().length > 0;

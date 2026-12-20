@@ -1,5 +1,6 @@
 import { confirmConversion, previewConversion } from './conversions.js';
-import { financialHistory, recordFinancialOperation } from './collections.js';
+import { recordFinancialOperation } from './collections.js';
+import { financialHistory } from './financial-history.js';
 import { managerSettings } from './consumption-settings.js';
 import { creditHistory } from './session-credits.js';
 import { freezeHistory, recordFreeze } from './freezes.js';
@@ -261,6 +262,17 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
       request.body, request.get('Idempotency-Key'), authSecret);
     response.status(result.status).json(result.body);
   });
+
+  app.get('/api/me/subscriptions/:subscriptionId/conversions', authenticated, subscriptionAccess(['MEMBER']),
+    async (request, response) => {
+      const { context } = response.locals;
+      response.json(await financialHistory(db, context, context.accountId, request.params.subscriptionId.toLowerCase()));
+    });
+  app.get('/api/members/:memberId/subscriptions/:subscriptionId/conversions', authenticated, commercial,
+    async (request, response) => {
+      response.json(await financialHistory(db, response.locals.context, request.params.memberId.toLowerCase(),
+        request.params.subscriptionId.toLowerCase()));
+    });
 
   app.get('/api/members/:memberId/financial-history', authenticated, commercial, async (request, response) => {
     response.json(await financialHistory(db, response.locals.context, request.params.memberId.toLowerCase()));

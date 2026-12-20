@@ -2,7 +2,7 @@ import { createHmac, randomUUID } from 'node:crypto';
 import { validWindows } from './subscription-selection.js';
 import { lockSettings } from './consumption-settings.js';
 import { canManageSubscriptions, lockOperator, permits } from './authorization.js';
-import { bani, checkReferences, contract, lockReferences, money, requireFinancialBasis } from './collections.js';
+import { bani, checkReferences, contract, conversionBasis, lockReferences, money } from './collections.js';
 import { priceConversion } from './conversion-pricing.js';
 import { conversionValidity } from './conversion-validity.js';
 import { canActivatePlan, iso, isUuid, lockMember, requireMember, studioDate, subscriptionView } from './subscriptions.js';
@@ -68,8 +68,10 @@ async function calculate(tx, sub, plan, instant, secret) {
     planType: plan.type, referencePrice: bani(plan.price), units: target.grantedActiveDays ?? plan.sessionLimit,
     referenceDays: target.referenceDays,
   }, carry);
-  const basis = await requireFinancialBasis(tx, sub.id, 0n);
-  if (-quote.settlement > basis) throw new Error('INSUFFICIENT_REFUND_BASIS');
+  const basis = await conversionBasis(tx, sub, instant);
+  if (basis.unpaidPositiveAdjustment) throw new Error('UNPAID_POSITIVE_ADJUSTMENT');
+  // D-047/D-058: only a negative settlement can worsen a verified deficit.
+  if (-quote.settlement > basis.available) throw new Error('INSUFFICIENT_REFUND_BASIS');
   const values = { sourceContractValue: source.contractValue, targetContractValue: quote.target.contractValue,
     unitValue: quote.unitValue, consumedValue: quote.consumedValue, unusedValue: quote.unusedValue };
   const exact = { ...values, difference: quote.difference, previousRemainder: quote.previousRemainder,
@@ -95,7 +97,10 @@ async function calculate(tx, sub, plan, instant, secret) {
     freezesToCancel: calendar.cancelledFreezes, releasedDays: calendar.releasedDays,
   };
   // Ordered projections exclude request time, operator and unrelated contracts.
-  const snapshot = { result, basis: String(basis), root: sub.rootSubscriptionId, service: sub.serviceId,
+  // Bind the signed position even when availability stays zero. Payment
+  // of an already recognized obligation does not change this position.
+  const snapshot = { result, balance: basis.balance, obligations: basis.obligations,
+    root: sub.rootSubscriptionId, service: sub.serviceId,
     start: sub.startDate, activation: sub.activatedAt, expiry: sub.originalExpiryDate,
     duration: sub.durationMinutes, sourceWindows: sub.offPeakWindows, sourceFreeze: sub.freezeEligible,
     targetDuration: plan.service.durationMinutes, validity: [plan.validityUnit, plan.validityValue],
@@ -107,7 +112,8 @@ async function calculate(tx, sub, plan, instant, secret) {
 const incompatible = new Set(['SINGLE_SESSION_NOT_CONVERTIBLE', 'SAME_PRODUCT', 'INCOMPATIBLE_SERVICE',
   'UNKNOWN_CONTRACT_TERMS', 'OFF_PEAK_NOT_CONFIGURED', 'SUBSCRIPTION_FROZEN', 'SUBSCRIPTION_EXPIRED',
   'SUBSCRIPTION_NOT_STARTED', 'SUBSCRIPTION_EXHAUSTED', 'AMBIGUOUS_ACCESS', 'INVALID_FREEZE_HISTORY',
-  'OVERLAP', 'INVALID_ACTIVATION', 'INVALID_VALIDITY', 'UNVERIFIED_FINANCIAL_BASIS', 'INSUFFICIENT_REFUND_BASIS']);
+  'OVERLAP', 'INVALID_ACTIVATION', 'INVALID_VALIDITY', 'UNVERIFIED_FINANCIAL_BASIS', 'INSUFFICIENT_REFUND_BASIS',
+  'UNPAID_POSITIVE_ADJUSTMENT']);
 
 async function inputs(tx, subscriptionId, targetPlanId, accountId) {
   const sub = await tx.subscription.findFirst({

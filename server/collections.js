@@ -257,14 +257,6 @@ function verifiedBalance(rows, root, collected, verifiedInitial, history) {
   return null;
 }
 
-// Conversion eligibility keeps its existing projection.
-function commercialBasis(rows) {
-  const { subscriptionId, rootSubscriptionId, currency, collected, fullyPaid, refundable } = chainBasis(rows);
-  const corrected = rows.some(row => row.adjustments.some(a => a.snapshot?.action !== 'REPORT'));
-  return { subscriptionId, rootSubscriptionId, currency, collected, fullyPaid,
-    refundable: corrected ? null : refundable };
-}
-
 // Follow the already priced chain. Check the cap at each confirmation,
 // before any later correction or receipt can change the available funds.
 function conversionHistory(chain, entries, initial, corrections, price) {
@@ -361,6 +353,11 @@ function historicalBasis(rows, root, receipts, result, asOf) {
   const corrections = [...obligations.changes.values()];
   const events = conversionHistory(chain, conversions, initial, corrections, price);
   if (!events) return failure;
+  // D-057 requires both effective collection and registration. The economic
+  // cash totals below still follow occurredAt alone (D-056).
+  const unpaidPositiveAdjustment = corrections.some(({ approved, difference, payment }) =>
+    approved <= cutoff && difference > 0n && !(payment && payment.occurredAt <= asOf &&
+      payment.recordedAt instanceof Date && payment.recordedAt <= asOf));
   let subscriptionId = root.id;
   let collected = 0n;
   for (const entry of initial.values()) {
@@ -387,7 +384,7 @@ function historicalBasis(rows, root, receipts, result, asOf) {
   }
   const net = collected + received - recognized;
   const fullyPaid = collected === price;
-  return { ...result, subscriptionId, collected: money(collected), fullyPaid,
+  return { ...result, subscriptionId, collected: money(collected), fullyPaid, unpaidPositiveAdjustment,
     refundable: fullyPaid ? money(net > 0n ? net : 0n) : null,
     netFinancialBalance: money(net), financialDeficit: money(net < 0n ? -net : 0n),
     totalRefundObligations: money(recognized), paidRefundObligations: money(paid),
@@ -474,20 +471,32 @@ const include = {
 
 export { include as financialRelations };
 
-// Caller holds the member lock through confirmation. Even a zero refund requires proven funding.
-export async function requireFinancialBasis(tx, subscriptionId, refundBani) {
-  const source = await tx.subscription.findUnique({ where: { id: subscriptionId } });
-  if (!source?.rootSubscriptionId || typeof refundBani !== 'bigint' || refundBani < 0n) {
-    throw new Error('INSUFFICIENT_BASIS');
-  }
+// Read the entire verified chain in the caller's transaction, using the
+// same instant as the contract and validity calculation.
+export async function conversionBasis(tx, source, asOf) {
+  if (!source?.rootSubscriptionId) throw new Error('INSUFFICIENT_BASIS');
   const rows = await tx.subscription.findMany({ where: {
     accountId: source.accountId, rootSubscriptionId: source.rootSubscriptionId,
   }, include });
-  const result = commercialBasis(rows);
-  if (result.subscriptionId !== subscriptionId || result.refundable === null) throw new Error('INSUFFICIENT_BASIS');
-  const available = BigInt(result.refundable.replace('.', ''));
-  if (refundBani > available) throw new Error('INSUFFICIENT_BASIS');
-  return available;
+  const result = chainBasis(rows, { asOf });
+  if (result.subscriptionId !== source.id || !result.fullyPaid || result.refundable == null) {
+    throw new Error('INSUFFICIENT_BASIS');
+  }
+  return {
+    available: BigInt(result.refundable.replace('.', '')),
+    unpaidPositiveAdjustment: result.unpaidPositiveAdjustment,
+    balance: result.netFinancialBalance,
+    obligations: result.totalRefundObligations,
+  };
+}
+
+// Preserve the original BigInt and INSUFFICIENT_BASIS interface for direct callers.
+export async function requireFinancialBasis(tx, subscriptionId, refundBani) {
+  if (typeof refundBani !== 'bigint' || refundBani < 0n) throw new Error('INSUFFICIENT_BASIS');
+  const source = await tx.subscription.findUnique({ where: { id: subscriptionId } });
+  const basis = await conversionBasis(tx, source, new Date());
+  if (basis.unpaidPositiveAdjustment || refundBani > basis.available) throw new Error('INSUFFICIENT_BASIS');
+  return basis.available;
 }
 
 function view({ amount, ...entry }) {

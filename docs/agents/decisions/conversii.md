@@ -127,3 +127,17 @@ Reguli academice aprobate pentru implementare după 4.0. [Oferta reală](../../.
 - **Why:** La sold −200 lei, o încasare de 50 lei duce soldul la −150 lei fără să stingă vreo parte din obligația de 600 lei.
 - **Evidence:** Planul 4.7 și clarificarea financiară aprobate de titulară la 19.12.2026, [contracte](../contracts/conversii.md).
 - **Confirmed:** 2026-12-19
+
+## D-059 · Înghețări retroactive omise și lanțul afectat
+- **Status:** approved
+- **Rule:** În 4.7.3.9 corecția factuală permisă este exclusiv înregistrarea unei înghețări retroactive omise, inclusiv cu derogările deja aprobate conform D-031. Recalculăm consecințele contractuale și financiare demonstrabile asupra întregului lanț afectat, inclusiv asupra succesorilor, conform D-048 și D-051. Modificarea sau anularea unei înghețări existente rămâne în afara acestui domeniu.
+- **Why:** Cerința de retroactivitate din catalogul P35, p. 101, privește înghețările. O omisiune poate afecta și conversiile ulterioare.
+- **Evidence:** Propunerea A din analiza 4.7.3.9.1, aprobată de titulară la 20.12.2026, [C-018](../contracts/conversii.md).
+- **Confirmed:** 2026-12-20
+
+## D-060 · Continuitatea valorilor exacte după corecție
+- **Status:** approved
+- **Rule:** Recalculăm în ordine contractuală valorile exacte și resturile de rotunjire ale lanțului afectat conform D-042 și D-051. Păstrăm distinct istoricul original și situația corectată, inclusiv resturile matematice ale fiecărei versiuni. Conversiile viitoare folosesc situația corectată demonstrabilă. Nu rescriem conversiile sau tranzacțiile confirmate.
+- **Why:** O corecție poate schimba și fracțiunea de ban transmisă conversiei următoare. Suma decontată singură nu permite reconstituirea calculului.
+- **Evidence:** Propunerea B din analiza 4.7.3.9.1, aprobată de titulară la 20.12.2026, [C-018](../contracts/conversii.md).
+- **Confirmed:** 2026-12-20

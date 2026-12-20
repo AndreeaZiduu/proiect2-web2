@@ -1,5 +1,6 @@
 import { confirmConversion, previewConversion } from './conversions.js';
 import { recordFinancialOperation } from './collections.js';
+import { listRefunds, settleRefund } from './refunds.js';
 import { financialHistory } from './financial-history.js';
 import { managerSettings } from './consumption-settings.js';
 import { creditHistory } from './session-credits.js';
@@ -278,6 +279,17 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
     response.json(await financialHistory(db, response.locals.context, request.params.memberId.toLowerCase()));
   });
 
+  app.get('/api/refunds', authenticated, async (request, response) => {
+    response.json(await listRefunds(db, response.locals.context, request.query));
+  });
+
+  app.post('/api/refunds/:refundId/settle', authenticated, csrf, subscriptionAccess(['MANAGER']),
+    async (request, response) => {
+      const result = await settleRefund(db, response.locals.context, request.params.refundId.toLowerCase(),
+        request.body, request.get('Idempotency-Key'));
+      response.status(201).json(result);
+    });
+
   async function recordPayment(request, response) {
     const result = await recordFinancialOperation(db, response.locals.context, request.body,
       request.get('Idempotency-Key'), request.params.subscriptionId);
@@ -331,9 +343,10 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
     });
 
   app.use('/api', (error, request, response, next) => {
-    if (request.route?.path !== settingsPath && !/\/(freezes|credits|conversions|collections|financial-history|financial-reconciliations)$/.test(request.route?.path)) return next(error);
+    if (request.route?.path !== settingsPath && !/\/(freezes|credits|conversions|collections|financial-history|financial-reconciliations|refunds|settle)$/.test(request.route?.path)) return next(error);
     const errors = {
-      INVALID_REQUEST: [400], MEMBER_NOT_FOUND: [404], ADJUSTMENT_NOT_FOUND: [404], INSUFFICIENT_BASIS: [422],
+      REFUND_NOT_FOUND: [404], REFUND_ALREADY_SETTLED: [409], AMBIGUOUS_REFUND: [409],
+      UNVERIFIED_FINANCIAL_BASIS: [409], INVALID_REQUEST: [400], MEMBER_NOT_FOUND: [404], ADJUSTMENT_NOT_FOUND: [404], INSUFFICIENT_BASIS: [422],
       INVALID_DATE: [400], INVALID_INTERVAL: [400], REASON_REQUIRED: [400],
       ACCESS_DENIED: [403], MANAGER_REQUIRED: [403], SUBSCRIPTION_NOT_FOUND: [404],
       SUBSCRIPTION_REPLACED: [409], MEMBER_REQUIRED: [409], INELIGIBLE: [409], OUTSIDE_VALIDITY: [409], KEY_CONFLICT: [409],

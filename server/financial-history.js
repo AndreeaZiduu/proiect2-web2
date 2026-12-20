@@ -23,7 +23,7 @@ function entryView(entry, manager) {
     ...(manager ? { recordedAt: entry.recordedAt } : {}) };
 }
 
-function paymentState(dueDate, payment, asOf) {
+export function paymentState(dueDate, payment, asOf) {
   const paidAt = payment && payment.occurredAt <= asOf ? payment.occurredAt : null;
   const status = paidAt ? 'SETTLED' : studioDate(asOf) > dueDate ? 'OVERDUE' : 'PENDING';
   return { dueDate, paidAt, status };

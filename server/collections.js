@@ -508,10 +508,11 @@ export async function requireFinancialBasis(tx, subscriptionId, refundBani) {
   return basis.available;
 }
 
-function view({ amount, ...entry }) {
-  delete entry.adjustments;
-  delete entry.resolvedAdjustment;
-  return { ...entry, amount: amount.toFixed(2) };
+function view(entry) {
+  const { id, operationKey, subscriptionId, operatorId, kind, amount, currency,
+    occurredAt, recordedAt, evidence, conversionId } = entry;
+  return { id, operationKey, subscriptionId, operatorId, kind, amount: amount.toFixed(2), currency,
+    occurredAt, recordedAt, evidence, conversionId };
 }
 
 const staff = ['RECEPTIONIST', 'MANAGER'];
@@ -572,17 +573,36 @@ function checkPurchase(sub, op) {
   }
 }
 
-async function checkAdjustment(tx, op) {
+// C-018 may return an incident or collect a positive correction. Only
+// C-016 settles a contractual debt, including on an idempotent retry.
+async function checkAdjustment(tx, op, previous) {
   const adjustment = await tx.financialAdjustment.findUnique({
     where: { id: op.adjustmentId }, include: { originalEntry: true },
   });
   if (!adjustment || adjustment.subscriptionId !== op.subscriptionId) throw new Error('ADJUSTMENT_NOT_FOUND');
-  if (adjustment.settlementId) throw new Error('KEY_CONFLICT');
+  if (adjustment.settlementId !== (previous?.id ?? null)) throw new Error('KEY_CONFLICT');
+  const original = adjustment.originalEntry;
+  const incident = adjustment.snapshot?.action === 'REPORT' && adjustment.amount.lt(0) &&
+    !adjustment.conversionId && original?.kind === 'COLLECTION' && !original.conversionId &&
+    original.amount.equals(adjustment.amount.abs()) && original.operationKey === adjustment.operationKey;
+  const positive = adjustment.snapshot?.action === 'RETROACTIVE' && adjustment.amount.gt(0);
+  if (!incident && !positive) throw new Error('KEY_CONFLICT');
   if (adjustment.currency !== op.currency || !adjustment.amount.abs().equals(op.amount) ||
       (adjustment.originalEntry && op.occurredAt < adjustment.originalEntry.occurredAt)) {
     throw new Error('INSUFFICIENT_BASIS');
   }
-  return adjustment.amount.isNegative() ? 'REFUND' : 'COLLECTION';
+  if (incident) return 'REFUND';
+  if (previous) {
+    // Check the original proof and payment, independently of subsequent balances.
+    const root = await tx.subscription.findUnique({ where: { id: op.subscriptionId }, include });
+    const change = root && root.rootSubscriptionId === root.id && initialCorrection(root, initialReceipts(root), adjustment);
+    if (!change || !matchesSettlement(previous, adjustment, change)) throw new Error('KEY_CONFLICT');
+    return 'COLLECTION';
+  }
+  const rows = await tx.subscription.findMany({ where: { rootSubscriptionId: op.subscriptionId }, include });
+  if (!rows.length || chainBasis(rows, { asOf: new Date() }).refundable == null ||
+      op.occurredAt < new Date(adjustment.snapshot.approval.approvedAt)) throw new Error('INSUFFICIENT_BASIS');
+  return 'COLLECTION';
 }
 
 // Serialize identifiers in a stable order across members. An incident reserves the failed
@@ -627,7 +647,11 @@ export function recordFinancialOperation(db, context, body, key, id) {
     const previous = await tx.financialEntry.findUnique({
       where: { operatorId_operationKey: { operatorId, operationKey } }, include: include.financialEntries.include,
     });
-    if (previous) return replay(previous, op);
+    if (previous) {
+      const result = replay(previous, op);
+      if (op.action === 'SETTLE') await checkAdjustment(tx, op, previous);
+      return result;
+    }
     await checkReferences(tx, op);
     const sub = await tx.subscription.findUnique({ where: { id: subscriptionId }, include });
     if (!sub || sub.accountId !== target.accountId) throw new Error('SUBSCRIPTION_NOT_FOUND');

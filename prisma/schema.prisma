@@ -219,6 +219,7 @@ model FinancialEntry {
   occurredAt         DateTime                @db.Timestamptz(3)
   recordedAt         DateTime                @default(now()) @db.Timestamptz(3)
   evidence           String?
+  reason             String?
   subscription       Subscription            @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
   operator           Account                 @relation(fields: [operatorId], references: [id], onDelete: Restrict)
   conversionId       String?                 @unique @db.Uuid

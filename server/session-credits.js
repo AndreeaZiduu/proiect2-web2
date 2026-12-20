@@ -3,6 +3,18 @@ import { refundable, selectEligibleSubscription } from './subscription-selection
 import { lockOperator, permits } from './authorization.js';
 import { isUuid, listSubscriptions, lockMember, portfolio, requireMember, studioDate } from './subscriptions.js';
 
+// A verified cancellation reverses a ledger debit. It does not record attendance.
+export function verifiedReversal(use, refund) {
+  if (!refund) return false;
+  const valid = refund.kind === 'REFUND' && refund.reversalOfId === use.id &&
+    refund.reservationId === use.reservationId && refund.subscriptionId === use.subscriptionId &&
+    refund.serviceId === use.serviceId && +refund.classStart === +use.classStart &&
+    refund.cancelledAt instanceof Date && Number.isFinite(+refund.cancelledAt) &&
+    refundable(use.classStart, refund.cancelledAt);
+  if (!valid) throw new Error('AMBIGUOUS_ACCESS');
+  return true;
+}
+
 export function balance({ planType, initialSessionLimit: purchased, state }, debited, refunded) {
   if (!planType) return null;
   const consumed = debited - refunded;

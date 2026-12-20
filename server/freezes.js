@@ -1,3 +1,4 @@
+import { verifiedReversal } from './session-credits.js';
 import { lockOperator, permits } from './authorization.js';
 import {
   annualUsage, calculateEffectiveExpiry, checkRetroactiveFreeze, freezePolicy, interval,
@@ -102,6 +103,17 @@ export async function recordFreeze(db, context, candidate, policy = freezePolicy
       const previous = calculateEffectiveExpiry(originalExpiryDate, own);
       if (startDate < iso(sub.startDate) || startDate >= previous) throw new Error('OUTSIDE_VALIDITY');
       validateFreeze(requested, own, limits, { overrideAnnualLimit, overrideMinimumDuration }, usage);
+      if (startDate < asOf) {
+        // The member and grant are locked. A net debit inside a backdated
+        // freeze cannot be silently removed or assumed to be unused.
+        const uses = await tx.sessionCreditEntry.findMany({
+          where: { subscriptionId, kind: 'USE' }, include: { reversals: true },
+        });
+        if (uses.some(e => {
+          const day = studioDate(e.classStart);
+          return startDate <= day && day < endExclusive && !verifiedReversal(e, e.reversals[0]);
+        })) throw new Error('AMBIGUOUS_ACCESS');
+      }
       // Attribute only the excess introduced by this operation in each affected year.
       const totals = new Map(usage.map(r => [r.year, r.usedDays]));
       const excessDays = annualUsage([requested], maxDays).reduce((total, { year, usedDays }) =>

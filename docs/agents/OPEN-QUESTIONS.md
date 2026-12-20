@@ -30,6 +30,7 @@
 
 ### [Conversii](questions/conversii.md)
 - Q-019 · Ce convenție de durată și ce demonstrație a upgrade-ului lunar așteaptă evaluatorul? · _investigating_
+- Q-020 · Care este unitatea economică a unei înghețări omise care modifică mai multe conversii? · _investigating_
 
 ---
 

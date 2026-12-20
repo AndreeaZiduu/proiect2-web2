@@ -1,6 +1,7 @@
 import { confirmConversion, previewConversion } from './conversions.js';
 import { recordFinancialOperation } from './collections.js';
 import { listRefunds, settleRefund } from './refunds.js';
+import { previewRetroactive } from './financial-adjustments.js';
 import { financialHistory } from './financial-history.js';
 import { managerSettings } from './consumption-settings.js';
 import { creditHistory } from './session-credits.js';
@@ -291,6 +292,10 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
     });
 
   async function recordPayment(request, response) {
+    if (request.route.path === '/api/financial-reconciliations' && request.body?.action === 'PREVIEW_RETROACTIVE') {
+      const result = await previewRetroactive(db, response.locals.context, request.body, authSecret);
+      return response.status(result.status).json(result.body);
+    }
     const result = await recordFinancialOperation(db, response.locals.context, request.body,
       request.get('Idempotency-Key'), request.params.subscriptionId);
     response.status(201).json(result);
@@ -345,7 +350,7 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
   app.use('/api', (error, request, response, next) => {
     if (request.route?.path !== settingsPath && !/\/(freezes|credits|conversions|collections|financial-history|financial-reconciliations|refunds|settle)$/.test(request.route?.path)) return next(error);
     const errors = {
-      REFUND_NOT_FOUND: [404], REFUND_ALREADY_SETTLED: [409], AMBIGUOUS_REFUND: [409],
+      AMBIGUOUS_ACCESS: [422], REFUND_NOT_FOUND: [404], REFUND_ALREADY_SETTLED: [409], AMBIGUOUS_REFUND: [409],
       UNVERIFIED_FINANCIAL_BASIS: [409], INVALID_REQUEST: [400], MEMBER_NOT_FOUND: [404], ADJUSTMENT_NOT_FOUND: [404], INSUFFICIENT_BASIS: [422],
       INVALID_DATE: [400], INVALID_INTERVAL: [400], REASON_REQUIRED: [400],
       ACCESS_DENIED: [403], MANAGER_REQUIRED: [403], SUBSCRIPTION_NOT_FOUND: [404],

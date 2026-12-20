@@ -42,7 +42,7 @@ function displayDecimal({ numerator, denominator }) {
   return digits.slice(0, -10) + '.' + digits.slice(-10).replace(/0+$/, '').padEnd(2, '0');
 }
 
-async function calculate(tx, sub, plan, instant, secret) {
+async function calculate(tx, sub, plan, instant, secret, options) {
   checkCompatibility(sub, plan);
   const date = studioDate(instant);
   const freezes = sub.freezes.map(f => ({ id: f.id, startDate: iso(f.startDate), endExclusive: iso(f.endExclusive) }));
@@ -68,7 +68,7 @@ async function calculate(tx, sub, plan, instant, secret) {
     planType: plan.type, referencePrice: bani(plan.price), units: target.grantedActiveDays ?? plan.sessionLimit,
     referenceDays: target.referenceDays,
   }, carry);
-  const basis = await conversionBasis(tx, sub, instant);
+  const basis = await conversionBasis(tx, sub, instant, options);
   if (basis.unpaidPositiveAdjustment) throw new Error('UNPAID_POSITIVE_ADJUSTMENT');
   // D-047/D-058: only a negative settlement can worsen a verified deficit.
   if (-quote.settlement > basis.available) throw new Error('INSUFFICIENT_REFUND_BASIS');
@@ -285,7 +285,7 @@ export async function confirmConversion(db, context, sourceId, body, key, secret
       if (await tx.financialEntry.findUnique({ where: { operatorId_operationKey } })) throw new Error('KEY_CONFLICT');
       const { sub, plan } = await inputs(tx, sourceId, request.targetPlanId, accountId);
       const instant = new Date();
-      const quote = await calculate(tx, sub, plan, instant, secret);
+      const quote = await calculate(tx, sub, plan, instant, secret, { confirming: true });
       if (quote.previewVersion !== request.previewVersion || quote.difference !== request.acceptedDifference) {
         const reason = quote.previewVersion !== request.previewVersion ? 'CONDITIONS_CHANGED' : 'ACCEPTED_DIFFERENCE_MISMATCH';
         return { status: 409, body: { code: 'PREVIEW_STALE', reason } };

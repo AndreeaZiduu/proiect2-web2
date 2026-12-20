@@ -257,6 +257,10 @@ function verifiedBalance(rows, root, collected, verifiedInitial, history) {
   return null;
 }
 
+function registeredBy(payment, instant) {
+  return payment.recordedAt instanceof Date && payment.recordedAt.getTime() <= instant.getTime();
+}
+
 // Follow the already priced chain. Check the cap at each confirmation,
 // before any later correction or receipt can change the available funds.
 function conversionHistory(chain, entries, initial, corrections, price) {
@@ -290,7 +294,7 @@ function conversionHistory(chain, entries, initial, corrections, price) {
       if (correction.approved > approved) continue;
       if (correction.approved === approved && correction.difference !== 0n) return null;
       if (correction.difference > 0n && (!correction.payment ||
-          correction.payment.occurredAt >= confirmedAt || correction.payment.recordedAt > confirmedAt)) return null;
+          correction.payment.occurredAt >= confirmedAt || !registeredBy(correction.payment, confirmedAt))) return null;
       available += correction.difference;
     }
     if (difference < 0n && available + difference < 0n) return null;
@@ -302,7 +306,7 @@ function conversionHistory(chain, entries, initial, corrections, price) {
 
 // Validate the full evidence first. A future settlement remains linked even
 // when it has no economic effect yet at the requested instant.
-function historicalBasis(rows, root, receipts, result, asOf) {
+function historicalBasis(rows, root, receipts, result, asOf, confirming) {
   const cutoff = asOf instanceof Date ? asOf.getTime() : NaN;
   if (!Number.isFinite(cutoff)) throw new Error('INVALID_DATE');
   const failure = { ...result, collected: null, fullyPaid: false };
@@ -357,7 +361,12 @@ function historicalBasis(rows, root, receipts, result, asOf) {
   // cash totals below still follow occurredAt alone (D-056).
   const unpaidPositiveAdjustment = corrections.some(({ approved, difference, payment }) =>
     approved <= cutoff && difference > 0n && !(payment && payment.occurredAt <= asOf &&
-      payment.recordedAt instanceof Date && payment.recordedAt <= asOf));
+      registeredBy(payment, asOf)));
+  // C-014: a new confirmation must be replayable by conversionHistory.
+  // Registration may coincide with confirmation, economic events must precede it.
+  if (confirming && !unpaidPositiveAdjustment && corrections.some(({ approved, difference, payment }) =>
+    (difference !== 0n && approved === cutoff) ||
+    (approved < cutoff && difference > 0n && payment.occurredAt.getTime() === cutoff))) return failure;
   let subscriptionId = root.id;
   let collected = 0n;
   for (const entry of initial.values()) {
@@ -400,7 +409,7 @@ export function refundDue(approved) {
   return iso(date);
 }
 
-export function chainBasis(rows, { asOf } = {}) {
+export function chainBasis(rows, { asOf, confirming = false } = {}) {
   const root = rows.find(row => row.id === row.rootSubscriptionId) ?? rows[0];
   const receipts = initialReceipts(root);
   const seen = new Map();
@@ -419,7 +428,7 @@ export function chainBasis(rows, { asOf } = {}) {
   try {
     result.fullyPaid = !conflictingReceipt && collected > 0n && collected === bani(root.purchasePrice) &&
       receipts.every(e => e.currency === root.currency);
-    if (asOf !== undefined) return historicalBasis(rows, root, receipts, result, asOf);
+    if (asOf !== undefined) return historicalBasis(rows, root, receipts, result, asOf, confirming);
     if (result.fullyPaid && root.id === root.rootSubscriptionId) {
       const single = rows.length === 1 && !root.outgoing;
       const movements = single ? classifyInitialMovements(root) : null;
@@ -473,12 +482,12 @@ export { include as financialRelations };
 
 // Read the entire verified chain in the caller's transaction, using the
 // same instant as the contract and validity calculation.
-export async function conversionBasis(tx, source, asOf) {
+export async function conversionBasis(tx, source, asOf, { confirming = false } = {}) {
   if (!source?.rootSubscriptionId) throw new Error('INSUFFICIENT_BASIS');
   const rows = await tx.subscription.findMany({ where: {
     accountId: source.accountId, rootSubscriptionId: source.rootSubscriptionId,
   }, include });
-  const result = chainBasis(rows, { asOf });
+  const result = chainBasis(rows, { asOf, confirming });
   if (result.subscriptionId !== source.id || !result.fullyPaid || result.refundable == null) {
     throw new Error('INSUFFICIENT_BASIS');
   }

@@ -775,6 +775,7 @@ it('P35-TW13 integrates a ten-day freeze, a paid upgrade and an independent ten-
     return subscription;
   };
   const monthly = await buyAndPay(four, '270.00');
+  vi.setSystemTime(new Date('2027-03-19T09:01:00Z'));
   const pack = await buyAndPay(ten, '620.00');
   const mine = '/api/me/subscriptions';
   const read = path => api.get(path).set('Cookie', member.cookie).expect(200);

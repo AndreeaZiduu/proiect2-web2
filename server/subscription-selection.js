@@ -19,8 +19,8 @@ export function validWindows(windows) {
     w.startMinute >= 0 && w.startMinute < w.endMinute && w.endMinute <= 1440);
 }
 
-function offPeakEligible(row, instant) {
-  const { durationMinutes, offPeakWindows } = row;
+function offPeakEligible(row, instant, durationMinutes) {
+  const { offPeakWindows } = row;
   if (!validWindows(offPeakWindows) || !Number.isInteger(durationMinutes) || durationMinutes <= 0 ||
       durationMinutes > 1500 || !(instant instanceof Date) || !Number.isFinite(+instant)) return false;
   const date = studioDate(instant);
@@ -41,11 +41,11 @@ function offPeakEligible(row, instant) {
   });
 }
 
-export function selectEligibleSubscription(rows, serviceId, policy, selectedId = null, classStart) {
+export function selectEligibleSubscription(rows, serviceId, policy, selectedId = null, classStart, durationMinutes) {
   const preferred = row => (row.planType === 'UNLIMITED') === (policy === 'UNLIMITED_FIRST');
   const eligible = rows.filter(row => row.serviceId === serviceId && row.state === 'ACTIVE' && !row.replacedAt &&
     (row.planType === 'UNLIMITED' || (row.remaining > 0 && (row.planType === 'PACKAGE' ||
-      (row.planType === 'OFF_PEAK' && offPeakEligible(row, classStart))))));
+      (row.planType === 'OFF_PEAK' && offPeakEligible(row, classStart, durationMinutes))))));
   eligible.sort((a, b) => Number(preferred(b)) - Number(preferred(a)) ||
     a.effectiveExpiry.localeCompare(b.effectiveExpiry) ||
     (a.activatedAt ?? a.startDate) - (b.activatedAt ?? b.startDate) || a.id.localeCompare(b.id));

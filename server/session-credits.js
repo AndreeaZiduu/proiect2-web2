@@ -65,9 +65,10 @@ async function prepare(tx, context, input) {
 }
 
 export async function consumeSession(tx, context, input) {
-  const { classStart } = input;
+  const { classStart, durationMinutes } = input;
   if (!isUuid(input.serviceId) || (input.selectedId != null && !isUuid(input.selectedId)) ||
-      !(classStart instanceof Date) || !Number.isFinite(+classStart)) throw new Error('INVALID_REQUEST');
+      !(classStart instanceof Date) || !Number.isFinite(+classStart) ||
+      !Number.isInteger(durationMinutes) || durationMinutes <= 0 || durationMinutes > 1500) throw new Error('INVALID_REQUEST');
   const serviceId = input.serviceId.toLowerCase();
   const selectedId = input.selectedId?.toLowerCase() ?? null;
   const { id, reservationId, policy, use, refund } = await prepare(tx, context, input);
@@ -75,7 +76,7 @@ export async function consumeSession(tx, context, input) {
       +use.classStart !== +classStart))) throw new Error('KEY_CONFLICT');
   if (use) return use;
   const rows = await portfolio(tx, context.accountId, studioDate(classStart));
-  const sub = selectEligibleSubscription(rows, serviceId, policy, selectedId, classStart);
+  const sub = selectEligibleSubscription(rows, serviceId, policy, selectedId, classStart, durationMinutes);
   return tx.sessionCreditEntry.create({ data: {
     id, reservationId, kind: 'USE', serviceId, selectedId, classStart,
     subscriptionId: sub.id, createdById: context.accountId,

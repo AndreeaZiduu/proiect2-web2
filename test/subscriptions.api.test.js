@@ -562,8 +562,10 @@ async function operations(owner) {
   const { consumeSession, refundSession } = await import('../server/session-credits.js');
   const context = await sessionContext(db, owner.cookie.split('=')[1]);
   const run = (fn, input) => db.$transaction(tx => fn(tx, context, input));
+  const durationMinutes = (await db.service.findUniqueOrThrow({ where: { id: serviceId },
+    select: { durationMinutes: true } })).durationMinutes;
   const booking = { id: randomUUID(), reservationId: randomUUID(), serviceId,
-    classStart: new Date('2090-01-05T12:00:00Z') };
+    classStart: new Date('2090-01-05T12:00:00Z'), durationMinutes };
   return { booking, use: input => run(consumeSession, input),
     refund: input => run(refundSession, input), context, consumeSession };
 }
@@ -709,7 +711,9 @@ it('checks the composite reference with otherwise valid reservation and subscrip
   const { booking, use } = await operations(owner);
   const debit = await use({ ...booking, selectedId: original.id });
   for (const change of [{ reservationId: randomUUID() }, { subscriptionId: second.id }]) {
-    const data = { ...booking, id: randomUUID(), createdById: owner.id, kind: 'REFUND', originalKind: 'USE',
+    const data = { id: randomUUID(), reservationId: change.reservationId ?? booking.reservationId,
+      serviceId: booking.serviceId, classStart: booking.classStart, createdById: owner.id,
+      kind: 'REFUND', originalKind: 'USE',
       reversalOfId: debit.id, subscriptionId: original.id, cancelledAt: new Date('2090-01-01'), ...change };
     await expect(db.sessionCreditEntry.create({ data })).rejects.toMatchObject({ code: 'P2003' });
   }

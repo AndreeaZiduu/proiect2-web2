@@ -568,9 +568,11 @@ it('C-011 consumes the active corrected grant after its original expiry', async 
   await approve(await approval(source)).expect(201);
   const context = { roles: ['MEMBER'], activeRole: 'MEMBER', accountId: member.id,
     tokenHash: hashToken(member.cookie.split('=')[1]) };
+  const durationMinutes = (await db.service.findUniqueOrThrow({ where: { id: eight.serviceId },
+    select: { durationMinutes: true } })).durationMinutes;
   const consume = selectedId => db.$transaction(tx => consumeSession(tx, context, {
     reservationId: randomUUID(), id: randomUUID(), serviceId: eight.serviceId, selectedId,
-    classStart: new Date('2027-05-03T11:00:00Z'),
+    classStart: new Date('2027-05-03T11:00:00Z'), durationMinutes,
   }));
   expect((await consume(null)).subscriptionId).toBe(end);
   expect((await consume(end)).subscriptionId).toBe(end);
@@ -687,10 +689,12 @@ it('protects the debit committed by a waiting C-011 writer before approval', asy
   const data = await approval(id);
   const context = { roles: ['MEMBER'], activeRole: 'MEMBER', accountId: member.id,
     tokenHash: hashToken(member.cookie.split('=')[1]) };
+  const durationMinutes = (await db.service.findUniqueOrThrow({ where: { id: eight.serviceId },
+    select: { durationMinutes: true } })).durationMinutes;
   const write = async () => {
     const use = await db.$transaction(tx => consumeSession(tx, context, {
       reservationId: randomUUID(), id: randomUUID(), serviceId: eight.serviceId, selectedId: id,
-      classStart: new Date('2027-04-03T11:00:00Z'),
+      classStart: new Date('2027-04-03T11:00:00Z'), durationMinutes,
     }));
     expect(use.subscriptionId).toBe(id);
     return use;
@@ -780,11 +784,13 @@ it('P35-TW13 integrates a ten-day freeze, a paid upgrade and an independent ten-
   const mine = '/api/me/subscriptions';
   const read = path => api.get(path).set('Cookie', member.cookie).expect(200);
   const credits = async sub => (await read(mine + '/' + sub.id + '/credits')).body;
+  const durationMinutes = (await db.service.findUniqueOrThrow({ where: { id: four.serviceId },
+    select: { durationMinutes: true } })).durationMinutes;
   const context = { roles: ['MEMBER'], activeRole: 'MEMBER', accountId: member.id,
     tokenHash: hashToken(member.cookie.split('=')[1]) };
   const use = (date, selectedId) => db.$transaction(tx => consumeSession(tx, context, {
     reservationId: randomUUID(), id: randomUUID(), serviceId: four.serviceId, selectedId,
-    classStart: new Date(date + 'T09:00:00Z'),
+    classStart: new Date(date + 'T09:00:00Z'), durationMinutes,
   }));
   expect(monthly.originalExpiryDate).toBe('2027-04-19');
   expect(pack.originalExpiryDate).toBe('2027-05-07');

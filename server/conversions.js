@@ -1,5 +1,6 @@
 import { projectGrant, terminalGrant } from './contract-corrections.js';
 import { createHmac, randomUUID } from 'node:crypto';
+import { verifiedReversal } from './session-credits.js';
 import { validWindows } from './subscription-selection.js';
 import { lockSettings } from './consumption-settings.js';
 import { canManageSubscriptions, lockOperator, permits } from './authorization.js';
@@ -47,7 +48,11 @@ async function calculate(tx, sub, plan, instant, secret, options) {
   checkCompatibility(sub, plan);
   const date = studioDate(instant);
   const freezes = sub.freezes.map(f => ({ id: f.id, startDate: iso(f.startDate), endExclusive: iso(f.endExclusive) }));
-  const uses = sub.creditEntries;
+  const uses = sub.creditEntries.filter(use => {
+    const refunds = use.reversals ?? [];
+    if (refunds.length > 1) throw new Error('AMBIGUOUS_ACCESS');
+    return refunds.length === 0 || !verifiedReversal(use, refunds[0]);
+  });
   // C-011 debits are not check-ins. Do not recover possibly exercised access.
   if (uses.some(e => e.classStart > instant ||
       (sub.planType === 'UNLIMITED' && studioDate(e.classStart) === date))) throw new Error('AMBIGUOUS_ACCESS');
@@ -126,8 +131,7 @@ async function inputs(tx, subscriptionId, targetPlanId, accountId) {
       correctedGrants: terminalGrant,
       incoming: { select: { remainderNumerator: true, remainderDenominator: true } },
       freezes: { where: { processedAt: null }, orderBy: { id: 'asc' } },
-      creditEntries: { where: { kind: 'USE', reversals: { none: {} } },
-        select: { id: true, classStart: true }, orderBy: { id: 'asc' } },
+      creditEntries: { where: { kind: 'USE' }, include: { reversals: true }, orderBy: { id: 'asc' } },
     },
   });
   if (!sub) throw new Error('SUBSCRIPTION_NOT_FOUND');

@@ -198,9 +198,11 @@ it('debits a selected off-peak purchase using its snapshot after catalog windows
   const context = await sessionContext(db, member.cookie.split('=')[1]);
   const sub = sources.get(off);
   const monday = day(8 - day(0).getUTCDay());
+  const durationMinutes = (await db.service.findUniqueOrThrow({ where: { id: sub.serviceId },
+    select: { durationMinutes: true } })).durationMinutes;
   const booking = { serviceId: sub.serviceId, selectedId: sub.id };
   const use = time => db.$transaction(tx => consumeSession(tx, context, {
-    ...booking, id: randomUUID(), reservationId: randomUUID(), classStart: time,
+    ...booking, id: randomUUID(), reservationId: randomUUID(), classStart: time, durationMinutes,
   }));
   const start = new Date(monday.toISOString().slice(0,10) + 'T10:10:00Z');
   // Convert the synthetic Monday 10:10 local start using that Monday's UTC offset.
@@ -508,7 +510,7 @@ it.each(['settings','role','price','freeze','use','refund','activation','collect
         if (change === 'price') await tx.subscriptionPlan.update({ where, data: { price: '501' } });
         if (change === 'activation') await activateSubscription(tx, member.id, plans.get(twelve).id, new Date());
         if (change === 'use') await consumeSession(tx, context, { id: randomUUID(), reservationId: randomUUID(),
-          serviceId: sub.serviceId, selectedId: sub.id, classStart: new Date() });
+          serviceId: sub.serviceId, selectedId: sub.id, classStart: new Date(), durationMinutes: sub.durationMinutes });
         if (change === 'refund') await refundSession(tx, context, { id: randomUUID(), reservationId: use.reservationId,
           cancelledAt: new Date(+use.classStart - 86400000) });
         if (change === 'freeze' || change === 'collection') {
@@ -568,7 +570,7 @@ it('C-014 preserves credit history and rejects new operations on the replaced so
   await expect(db.$transaction(tx => refundSession(tx, context, { id: randomUUID(), reservationId: use.reservationId,
     cancelledAt: new Date(+use.classStart - 86400000) }))).rejects.toThrow('SUBSCRIPTION_REPLACED');
   await expect(db.$transaction(tx => consumeSession(tx, context, { id: randomUUID(), reservationId: randomUUID(),
-    serviceId: sub.serviceId, classStart: new Date(), selectedId: sub.id }))).rejects.toThrow('INELIGIBLE');
+    serviceId: sub.serviceId, classStart: new Date(), durationMinutes: sub.durationMinutes, selectedId: sub.id }))).rejects.toThrow('INELIGIBLE');
 });
 
 it('C-014 rejects stale midnight acceptance and computes calendar due dates over New Year', async () => {
@@ -884,4 +886,27 @@ it('D-058 control: identical offers without corrections have the expected signed
   } finally {
     await db.subscriptionPlan.update({ where, data: { price: plans.get(four).price } });
   }
+});
+
+
+it('C-013/C-014 reject an invalid use reversal without changing contract or finance', async () => {
+  const sub = await purchase(plans.get(four));
+  const { body: accepted } = await preview(sub, plans.get(eight)).expect(200);
+  const use = await debit(sub, new Date(Date.now() - 2 * 86400000));
+  await db.sessionCreditEntry.create({ data: { id: randomUUID(), reservationId: use.reservationId,
+    kind: 'REFUND', reversalOfId: use.id, subscriptionId: sub.id, serviceId: sub.serviceId,
+    originalKind: 'USE', classStart: use.classStart,
+    cancelledAt: new Date(+use.classStart - 23 * 60 * 60 * 1000),
+    createdById: member.id } });
+  const names = ['subscription', 'subscriptionConversion', 'sessionCreditEntry', 'financialEntry', 'financialAdjustment', 'refundObligation'];
+  const snapshot = () => Promise.all(names.map(model => db[model].findMany()));
+  const before = await snapshot();
+  const path = '/api/subscriptions/' + sub.id + '/conversions';
+  expect((await preview(sub, plans.get(eight)).expect(422)).body).toMatchObject({ code: 'AMBIGUOUS_ACCESS' });
+  const confirmation = { targetPlanId: accepted.targetPlanId, previewVersion: accepted.previewVersion,
+    acceptedDifference: accepted.difference, ...(accepted.financialAction === 'COLLECT' ? { paymentReceived: true } : {}) };
+  const result = await post(path, desk, randomUUID(), confirmation);
+  expect(result.status).toBe(422);
+  expect(result.body).toMatchObject({ code: 'AMBIGUOUS_ACCESS' });
+  expect(await snapshot()).toEqual(before);
 });

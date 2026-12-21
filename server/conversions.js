@@ -1,3 +1,4 @@
+import { projectGrant, terminalGrant } from './contract-corrections.js';
 import { createHmac, randomUUID } from 'node:crypto';
 import { validWindows } from './subscription-selection.js';
 import { lockSettings } from './consumption-settings.js';
@@ -59,9 +60,11 @@ async function calculate(tx, sub, plan, instant, secret, options) {
   }
   const consumedUnits = unlimited ? calendar.consumedActiveDays : uses.length;
   if (consumedUnits >= source.units) throw new Error('SUBSCRIPTION_EXHAUSTED');
+  const correction = sub.correctedGrants[0];
+  const prior = correction ?? sub.incoming;
   const carry = sub.incoming ? {
-    numerator: BigInt(sub.incoming.remainderNumerator.toFixed()),
-    denominator: BigInt(sub.incoming.remainderDenominator.toFixed()),
+    numerator: BigInt(prior.remainderNumerator.toFixed()),
+    denominator: BigInt(prior.remainderDenominator.toFixed()),
   } : undefined;
   const { target, sourceEffectiveExpiry, effectiveExpiry } = calendar;
   const quote = priceConversion(source, consumedUnits, {
@@ -99,7 +102,7 @@ async function calculate(tx, sub, plan, instant, secret, options) {
   // Ordered projections exclude request time, operator and unrelated contracts.
   // Bind the signed position even when availability stays zero. Payment
   // of an already recognized obligation does not change this position.
-  const snapshot = { result, balance: basis.balance, obligations: basis.obligations,
+  const snapshot = { result, correctionId: correction?.adjustmentId, balance: basis.balance, obligations: basis.obligations,
     root: sub.rootSubscriptionId, service: sub.serviceId,
     start: sub.startDate, activation: sub.activatedAt, expiry: sub.originalExpiryDate,
     duration: sub.durationMinutes, sourceWindows: sub.offPeakWindows, sourceFreeze: sub.freezeEligible,
@@ -120,6 +123,7 @@ async function inputs(tx, subscriptionId, targetPlanId, accountId) {
     where: { id: subscriptionId, accountId,
       account: { enabled: true, roles: { some: { role: 'MEMBER' } } } },
     include: {
+      correctedGrants: terminalGrant,
       incoming: { select: { remainderNumerator: true, remainderDenominator: true } },
       freezes: { where: { processedAt: null }, orderBy: { id: 'asc' } },
       creditEntries: { where: { kind: 'USE', reversals: { none: {} } },
@@ -133,7 +137,8 @@ async function inputs(tx, subscriptionId, targetPlanId, accountId) {
       orderBy: [{ weekday: 'asc' }, { startMinute: 'asc' }, { endMinute: 'asc' }] },
   } });
   if (!plan) throw new Error('PLAN_NOT_FOUND');
-  return { sub, plan };
+  const correction = sub.correctedGrants[0];
+  return { sub: projectGrant(sub, correction), plan };
 }
 
 export async function previewConversion(db, context, subscriptionId, targetPlanId, secret) {
@@ -251,7 +256,7 @@ async function persist(tx, context, operationKey, request, sub, plan, q, confirm
     differenceNumerator: difference.numerator, differenceDenominator: difference.denominator,
     previousNumerator: previousRemainder.numerator, previousDenominator: previousRemainder.denominator,
     remainderNumerator: remainder.numerator, remainderDenominator: remainder.denominator,
-    snapshot: { request, quote: q, response },
+    snapshot: { request, quote: q, response, correctionId: sub.correctedGrants[0]?.adjustmentId ?? null },
   } });
   await applyFreezes(tx, sub, q, conversionId, target.id, confirmedAt);
   if (financial.entryId) await tx.financialEntry.create({ data: {
@@ -282,7 +287,8 @@ export async function confirmConversion(db, context, sourceId, body, key, secret
         return { status: 201, body: response };
       }
       await checkReferences(tx, { operationKey });
-      if (await tx.financialEntry.findUnique({ where: { operatorId_operationKey } })) throw new Error('KEY_CONFLICT');
+      if (await tx.financialEntry.findUnique({ where: { operatorId_operationKey } }) ||
+          await tx.financialAdjustment.findFirst({ where: { ...operatorId_operationKey, contractCorrection: { isNot: null } } })) throw new Error('KEY_CONFLICT');
       const { sub, plan } = await inputs(tx, sourceId, request.targetPlanId, accountId);
       const instant = new Date();
       const quote = await calculate(tx, sub, plan, instant, secret, { confirming: true });

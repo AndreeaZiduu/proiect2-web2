@@ -1,3 +1,4 @@
+import { projectGrant, versions } from './contract-corrections.js';
 import { lockOperator, permits } from './authorization.js';
 import { chainBasis, financialRelations, refundDue } from './collections.js';
 import { validWindows } from './subscription-selection.js';
@@ -141,8 +142,22 @@ async function contractHistory(tx, context, accountId, subscriptionId, asOf) {
   }
   if (remaining.size) throw new Error('INSUFFICIENT_BASIS');
   const today = studioDate(asOf);
+  const revision = versions(ordered[0]).at(-1);
+  const corrected = new Map(revision?.snapshot.corrected.subscriptions.map(s => [s.subscriptionId, s]));
   return { ...project(ordered, context.activeRole, asOf),
-    subscriptions: ordered.map(s => subscriptionTerms(s, today)),
+    subscriptions: ordered.map(s => {
+      const row = revision?.contractCorrection.subscriptionId === s.id ? projectGrant(s, revision.contractCorrection) : s;
+      const terms = subscriptionTerms(row, today);
+      const grant = corrected.get(s.id);
+      if (grant && s.replacedAt && s.id !== revision.contractCorrection.subscriptionId) {
+        terms.effectiveExpiry = grant.effectiveExpiryDate;
+        terms.originalExpiryDate = grant.originalExpiryDate;
+        terms.contractNumerator = grant.contractValue.numerator;
+        terms.contractDenominator = grant.contractValue.denominator;
+        if (s.planType === 'UNLIMITED') terms.grantedActiveDays = grant.grantedUnits;
+      }
+      return terms;
+    }),
     conversions: ordered.flatMap(s => s.outgoing ? [conversionTerms(s.outgoing)] : []) };
 }
 

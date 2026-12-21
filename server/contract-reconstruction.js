@@ -1,3 +1,5 @@
+import { versions } from './contract-corrections.js';
+import { isDeepStrictEqual } from 'node:util';
 import { verifiedReversal } from './session-credits.js';
 import { bani, chainBasis, contract, money } from './collections.js';
 import { priceConversion } from './conversion-pricing.js';
@@ -32,7 +34,7 @@ function orderedChain(rows) {
       requireHistory(row.grantedActiveDays === granted.end - granted.start &&
         row.referenceDays === reference.end - reference.start);
     } else requireHistory(row.initialSessionLimit > 1);
-    if (row.adjustments.some(a => a.snapshot?.action !== 'REPORT')) {
+    if (row.adjustments.some(a => a.snapshot?.action !== 'REPORT' && !a.contractCorrection)) {
       // Existing financial snapshots do not demonstrate previously corrected grants and freezes.
       throw new Error('UNVERIFIED_PRIOR_ADJUSTMENT');
     }
@@ -119,6 +121,7 @@ function elapsed(start, date, expiry, freezes) {
 // A transferred freeze is counted only in the grant where it ends. Replay the
 // schedule, mapping retained copies to their persisted ids for the next step.
 function replay(chain, other, asOf, candidate) {
+  const previous = versions(chain[0]).at(-1)?.snapshot.corrected;
   const subscriptions = [], conversions = [], counted = [...other];
   let base = iso(chain[0].originalExpiryDate);
   let source = contract(chain[0]);
@@ -165,7 +168,7 @@ function replay(chain, other, asOf, candidate) {
     subscriptions.push({ subscriptionId: row.id, planType: row.planType, startDate,
       originalExpiryDate: base, effectiveExpiryDate: expiry, state: getSubscriptionState(state, date),
       grantedUnits: source.units, consumedUnits: consumed, remainingUnits: source.units - consumed,
-      contractValue: fraction(source.contractValue), referencePrice: money(source.referencePrice), freezes,
+      contractValue: fraction(source.contractValue), referencePrice: money(source.referencePrice), referenceDays: source.referenceDays ?? null, freezes,
       resetApplied: chain[index - 1]?.outgoing.resetApplied ?? false });
     if (!next) {
       counted.push(...freezes);
@@ -178,7 +181,8 @@ function replay(chain, other, asOf, candidate) {
       destination.referenceDays = calendar.target.referenceDays;
     }
     const quote = priceConversion(source, consumed, destination, carry);
-    if (!candidate) verifyConversion(row, next, calendar, quote, consumed);
+    const saved = previous?.conversions[index];
+    if (!candidate && !saved) verifyConversion(row, next, calendar, quote, consumed);
     const { difference, previousRemainder, remainder, unusedValue, consumedValue, unitValue } = quote;
     const exact = { difference, previousRemainder, remainder, unusedValue, consumedValue, unitValue,
       sourceContractValue: source.contractValue, targetContractValue: quote.target.contractValue };
@@ -187,6 +191,10 @@ function replay(chain, other, asOf, candidate) {
       resetApplied: calendar.resetApplied, settlement: money(quote.settlement),
       exactBani: Object.fromEntries(Object.entries(exact).map(([k, v]) => [k, fraction(v)])),
       transferred: calendar.target.freezes, cancelled: calendar.cancelledFreezes });
+    if (!candidate && saved) {
+      // Snapshot dates are ISO strings after persistence. Freeze array order is contractual.
+      requireHistory(isDeepStrictEqual(saved, JSON.parse(JSON.stringify(conversions.at(-1)))));
+    }
     inherited = calendar.target.freezes.map(f => ({ ...f,
       id: row.freezes.find(x => x.id === f.id)?.transferredToId ?? f.id }));
     base = calendar.target.originalExpiryDate;
@@ -201,26 +209,34 @@ function cents(value) {
   return BigInt(value.replace('.', ''));
 }
 
+// D-061: settlement already includes carry. Never add grant or remainder deltas.
+export function aggregateSettlements(changes) {
+  const ids = new Set();
+  let total = 0n, positive = false, negative = false;
+  for (const { conversionId, difference } of changes) {
+    requireHistory(conversionId && !ids.has(conversionId));
+    ids.add(conversionId);
+    const delta = cents(difference);
+    total += delta;
+    positive ||= delta > 0n;
+    negative ||= delta < 0n;
+  }
+  return { economicDecisionRequired: false, economicDifference: money(total), mixedSigns: positive && negative };
+}
+
 function compare(before, corrected, basis, start) {
   const settlementChanges = corrected.conversions.slice(start).map((c, i) => {
     const prior = before.conversions[start + i].settlement;
     return { conversionId: c.conversionId, before: prior, corrected: c.settlement,
       difference: money(cents(c.settlement) - cents(prior)) };
   });
-  const changes = settlementChanges.map(c => cents(c.difference)).filter(n => n !== 0n);
+  const economic = aggregateSettlements(settlementChanges);
   const position = { netFinancialBalance: basis.netFinancialBalance, financialDeficit: basis.financialDeficit,
     totalRefundObligations: basis.totalRefundObligations, outstandingRefunds: basis.outstandingRefunds,
     netCashFlow: basis.netCashFlow, refundable: basis.refundable };
   before.financialPosition = position;
-  // Q-020: no netting or recognition policy for multiple economic effects.
-  const unresolved = changes.length > 1;
-  const effects = { settlementChanges, economicDecisionRequired: unresolved,
-    mixedSigns: changes.some(n => n > 0n) && changes.some(n => n < 0n) };
-  if (unresolved) {
-    corrected.financialPosition = null;
-    return effects;
-  }
-  const delta = changes[0] ?? 0n;
+  const delta = cents(economic.economicDifference);
+  const effects = { settlementChanges, ...economic };
   const refund = delta < 0n ? -delta : 0n;
   const net = cents(position.netFinancialBalance) - refund;
   corrected.financialPosition = { ...position, netFinancialBalance: money(net),

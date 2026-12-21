@@ -67,6 +67,8 @@
 - D-058 · Conversii care nu agravează deficitul
 - D-059 · Înghețări retroactive omise și lanțul afectat
 - D-060 · Continuitatea valorilor exacte după corecție
+- D-061 · O ajustare economică pentru o înghețare retroactivă omisă
+- D-062 · Persistența corecțiilor contractuale aprobate
 
 ---
 

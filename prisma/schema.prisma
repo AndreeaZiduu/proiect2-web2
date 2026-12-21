@@ -97,6 +97,8 @@ model SubscriptionPlan {
 }
 
 model Subscription {
+  correctionHistory ContractCorrection[] @relation("CorrectionRoot")
+  correctedGrants ContractCorrection[] @relation("CorrectedGrant")
   creditEntries       SessionCreditEntry[]
   freezeEligible      Boolean?
   id                  String                  @id @default(uuid()) @db.Uuid
@@ -144,6 +146,7 @@ model Subscription {
 }
 
 model SubscriptionFreeze {
+  contractCorrection ContractCorrection?
   overrideMinimumDuration Boolean                 @default(false)
   overrideAnnualLimit     Boolean?
   excessDays              Int?
@@ -291,6 +294,7 @@ model RefundObligation {
 }
 
 model FinancialAdjustment {
+  contractCorrection ContractCorrection?
   id              String                  @id @default(uuid()) @db.Uuid
   operationKey    String                  @db.Uuid
   subscriptionId  String                  @db.Uuid
@@ -310,5 +314,30 @@ model FinancialAdjustment {
   settlement      FinancialEntry?         @relation("AdjustmentSettlement", fields: [settlementId], references: [id], onDelete: Restrict)
 
   @@unique([operatorId, operationKey])
+  @@index([subscriptionId])
+}
+
+model ContractCorrection {
+  adjustmentId         String   @id @db.Uuid
+  rootSubscriptionId   String   @db.Uuid
+  subscriptionId       String   @db.Uuid
+  freezeId             String   @unique @db.Uuid
+  previousAdjustmentId String?  @unique @db.Uuid
+  baseExpiryDate       DateTime @db.Date
+  contractNumerator    Decimal  @db.Decimal
+  contractDenominator  Decimal  @db.Decimal
+  grantedActiveDays    Int?
+  referenceDays        Int?
+  remainderNumerator   Decimal  @db.Decimal
+  remainderDenominator Decimal  @db.Decimal
+
+  adjustment   FinancialAdjustment @relation(fields: [adjustmentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  root         Subscription @relation("CorrectionRoot", fields: [rootSubscriptionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  subscription Subscription @relation("CorrectedGrant", fields: [subscriptionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  freeze       SubscriptionFreeze @relation(fields: [freezeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  previous     ContractCorrection? @relation("CorrectionSequence", fields: [previousAdjustmentId], references: [adjustmentId], onDelete: Restrict, onUpdate: Restrict)
+  next         ContractCorrection? @relation("CorrectionSequence")
+
+  @@index([rootSubscriptionId])
   @@index([subscriptionId])
 }

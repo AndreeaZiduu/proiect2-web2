@@ -1,3 +1,4 @@
+import { versions, projectGrant } from './contract-corrections.js';
 import { lockOperator, permits } from './authorization.js';
 import { priceConversion } from './conversion-pricing.js';
 import { iso, isUuid, lockMember, requireMember, studioDate } from './subscriptions.js';
@@ -27,7 +28,7 @@ function matches(value, numerator, denominator) {
   return value.numerator * BigInt(denominator.toFixed()) === value.denominator * BigInt(numerator.toFixed());
 }
 
-function initialReceipts(row) {
+export function initialReceipts(row) {
   return row.financialEntries.filter(e => !e.conversionId && !e.resolvedAdjustment &&
     e.kind === 'COLLECTION' && !e.adjustments.some(a => a.snapshot?.action === 'REPORT'));
 }
@@ -109,6 +110,31 @@ function documented(change, amount) {
 function initialCorrection(root, receipts, item) {
   const { originalEntryId, before, corrected, calculation, approval, action } = item.snapshot ?? {};
   const receipt = receipts.find(entry => entry.id === originalEntryId);
+  if (item.contractCorrection) {
+    const { identity, version, kind } = item.snapshot;
+    const approved = item.recordedAt.getTime();
+    if (version !== 1 || kind !== 'OMITTED_FREEZE' || action !== 'RETROACTIVE' ||
+        identity.adjustmentId !== item.id || item.originalEntryId !== originalEntryId || !receipt ||
+        root.id !== item.subscriptionId || root.currency !== item.currency || item.conversionId ||
+        item.operatorId !== approval.operatorId || approval.role !== 'MANAGER' ||
+        approved !== Date.parse(approval.approvedAt) || approved < receipt.occurredAt.getTime() ||
+        !receipt.adjustments.some(link => link.id === item.id)) return null;
+    const difference = bani(item.amount);
+    const deltas = calculation.settlementChanges;
+    const start = before.subscriptions.findIndex(s => s.subscriptionId === item.snapshot.request.subscriptionId);
+    if (start < 0 || deltas.length !== before.conversions.length - start ||
+        corrected.conversions.length !== before.conversions.length) return null;
+    let sum = 0n;
+    for (const [i, delta] of deltas.entries()) {
+      const prior = before.conversions[start + i], after = corrected.conversions[start + i];
+      if (prior.conversionId !== delta.conversionId || after.conversionId !== delta.conversionId ||
+          prior.settlement !== delta.before || after.settlement !== delta.corrected) return null;
+      const change = BigInt(after.settlement.replace('.', '')) - BigInt(prior.settlement.replace('.', ''));
+      if (money(change) !== delta.difference) return null;
+      sum += change;
+    }
+    return sum === difference && money(sum) === calculation.economicDifference ? { approved, difference } : null;
+  }
   if (action !== 'RETROACTIVE' || !nonempty(item.id) || !nonempty(originalEntryId) || !receipt ||
       item.originalEntryId !== originalEntryId || item.subscriptionId !== root.id ||
       item.currency !== root.currency || item.conversionId ||
@@ -217,13 +243,15 @@ function initialObligations(root, receipts) {
     byId.set(item.id, change);
     if (change.difference < 0n) recognized -= change.difference;
   }
-  if (!uniqueSequence(byId.values())) return null;
+  const corrections = versions(root);
+  if (corrections.length ? corrections.length !== byId.size : !uniqueSequence(byId.values())) return null;
   const payments = adjustmentPayments(root, receipts, byId);
   return payments && { recognized, ...payments, changes: byId };
 }
 
 // Follow links, not timestamps (several conversions can occur on the same day).
 function verifiedBalance(rows, root, collected, verifiedInitial, history) {
+  const corrected = new Map(versions(root).map(a => [a.contractCorrection.subscriptionId, a.contractCorrection]));
   const grants = new Map(rows.map(row => [row.id, row]));
   let current = root, balance = collected, carry;
   const initial = contract(root);
@@ -240,7 +268,11 @@ function verifiedBalance(rows, root, collected, verifiedInitial, history) {
     if (!change) return grants.size ? null : { balance, subscriptionId: current.id };
     const next = grants.get(change.targetId);
     if (!next || change.currency !== root.currency) return null;
-    const source = contract(current), target = contract(next);
+    const revision = corrected.get(current.id);
+    if ((change.snapshot?.correctionId ?? null) !== (revision?.adjustmentId ?? null)) return null;
+    if (revision) carry = { numerator: BigInt(revision.remainderNumerator.toFixed()),
+      denominator: BigInt(revision.remainderDenominator.toFixed()) };
+    const source = contract(projectGrant(current, revision)), target = contract(next);
     if (change.grantedUnits !== source.units || bani(change.sourceReferencePrice) !== source.referencePrice ||
         bani(change.targetReferencePrice) !== target.referencePrice) return null;
     const quote = priceConversion(source, change.consumedUnits, target, carry);
@@ -428,6 +460,13 @@ export function chainBasis(rows, { asOf, confirming = false } = {}) {
   try {
     result.fullyPaid = !conflictingReceipt && collected > 0n && collected === bani(root.purchasePrice) &&
       receipts.every(e => e.currency === root.currency);
+    if (asOf === undefined && root.adjustments.some(a => a.contractCorrection)) {
+      // Aggregate callers include all known events independently of the wall clock.
+      const last = rows.reduce((time, row) => Math.max(time, row.outgoing?.confirmedAt?.getTime() ?? 0,
+        ...row.adjustments.map(a => a.recordedAt.getTime()),
+        ...row.financialEntries.flatMap(e => [+e.occurredAt, +e.recordedAt])), 0);
+      return historicalBasis(rows, root, receipts, result, new Date(last), confirming);
+    }
     if (asOf !== undefined) return historicalBasis(rows, root, receipts, result, asOf, confirming);
     if (result.fullyPaid && root.id === root.rootSubscriptionId) {
       const single = rows.length === 1 && !root.outgoing;
@@ -475,7 +514,7 @@ export function chainBasis(rows, { asOf, confirming = false } = {}) {
 const include = {
   financialEntries: { include: { adjustments: true, resolvedAdjustment: true } },
   outgoing: { include: { movement: true, refund: true } },
-  adjustments: true,
+  adjustments: { include: { contractCorrection: true } },
 };
 
 export { include as financialRelations };
@@ -577,7 +616,7 @@ function checkPurchase(sub, op) {
 // C-016 settles a contractual debt, including on an idempotent retry.
 async function checkAdjustment(tx, op, previous) {
   const adjustment = await tx.financialAdjustment.findUnique({
-    where: { id: op.adjustmentId }, include: { originalEntry: true },
+    where: { id: op.adjustmentId }, include: { originalEntry: true, contractCorrection: true },
   });
   if (!adjustment || adjustment.subscriptionId !== op.subscriptionId) throw new Error('ADJUSTMENT_NOT_FOUND');
   if (adjustment.settlementId !== (previous?.id ?? null)) throw new Error('KEY_CONFLICT');
@@ -653,6 +692,8 @@ export function recordFinancialOperation(db, context, body, key, id) {
       return result;
     }
     await checkReferences(tx, op);
+    if (await tx.financialAdjustment.findFirst({ where: { operatorId, operationKey,
+      contractCorrection: { isNot: null } } })) throw new Error('KEY_CONFLICT');
     const sub = await tx.subscription.findUnique({ where: { id: subscriptionId }, include });
     if (!sub || sub.accountId !== target.accountId) throw new Error('SUBSCRIPTION_NOT_FOUND');
     if (op.action === 'REPORT' && sub.currency !== currency) throw new Error('INSUFFICIENT_BASIS');

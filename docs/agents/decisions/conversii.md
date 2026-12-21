@@ -141,3 +141,17 @@ Reguli academice aprobate pentru implementare după 4.0. [Oferta reală](../../.
 - **Why:** O corecție poate schimba și fracțiunea de ban transmisă conversiei următoare. Suma decontată singură nu permite reconstituirea calculului.
 - **Evidence:** Propunerea B din analiza 4.7.3.9.1, aprobată de titulară la 20.12.2026, [C-018](../contracts/conversii.md).
 - **Confirmed:** 2026-12-20
+
+## D-061 · O ajustare economică pentru o înghețare retroactivă omisă
+- **Status:** approved
+- **Rule:** Pentru o singură înghețare omisă aprobată conform D-059, pe același lanț contractual și în aceeași monedă, recunoaștem o singură ajustare economică. Suma este totalul diferențelor individuale demonstrabile de decontare (corectată minus anterioară pentru fiecare conversie afectată). Păstrăm integral diferențele, valorile exacte, resturile matematice și situațiile before și corrected conform D-042 și D-060. Regula acoperă semne identice, semne opuse și rezultat zero, cu audit fără mișcare de numerar la zero conform D-051. Nu compensăm obligații, ajustări sau incidente deja recunoscute și nici efectele unor aprobări distincte.
+- **Why:** Recalcularea unei singure omisiuni poate modifica mai multe decontări succesive. Stabilim valoarea corecției o singură dată, fără a adăuga separat valorile propagate între conversii.
+- **Evidence:** Alegerea comercială a titularei proiectului din 20.12.2026, varianta B pentru [Q-020](../questions/conversii.md), aplicabilă [C-018](../contracts/conversii.md).
+- **Confirmed:** 2026-12-20
+
+## D-062 · Persistența corecțiilor contractuale aprobate
+- **Status:** approved
+- **Rule:** Pentru fiecare aprobare D-061 legăm înghețarea omisă și ajustarea financiară de o singură ContractCorrection. Snapshot-ul versionat al ajustării păstrează lanțul complet anterior și corectat. Materializăm relațional baza expirării, valoarea exactă, drepturile Unlimited aplicabile și restul la capătul lanțului din momentul aprobării. Legăm explicit versiunile succesive pe rădăcină. Verificăm concordanța, unicitatea și imutabilitatea în PostgreSQL. Conversia următoare folosește exclusiv restul aplicabil, verificat de check_conversion_chain(). Păstrăm istoricul original și permitem asocierea ulterioară a plății reale.
+- **Why:** D-060 cere continuitate demonstrabilă inclusiv când se schimbă fracțiunea transmisă. Originalul rămâne disponibil pentru audit.
+- **Evidence:** Modelul restrâns P3 și migrarea incrementală aprobate de titulară pentru 4.7.3.9.3–4.7.3.9.4, [C-018](../contracts/conversii.md).
+- **Confirmed:** 2026-12-20

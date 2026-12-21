@@ -221,17 +221,32 @@ export async function listSubscriptions(db, accountId, date, subscriptionId = nu
   day(date);
   // A concurrent purchase and freeze must appear together or neither should appear.
   const rows = await db.$queryRaw`
-    SELECT s.*, incoming."sourceId", outgoing."targetId", COALESCE((
+    SELECT s.*, coalesce(c."baseExpiryDate", (prior.data->>'originalExpiryDate')::date) AS "correctedBase",
+      (prior.data->>'effectiveExpiryDate')::date AS "correctedExpiry", c."grantedActiveDays" AS "correctedDays",
+      c."contractNumerator" AS "correctedNumerator", c."contractDenominator" AS "correctedDenominator", incoming."sourceId", outgoing."targetId", COALESCE((
       SELECT json_agg(json_build_object('startDate', f."startDate", 'endExclusive', f."endExclusive"))
       FROM "SubscriptionFreeze" f WHERE f."subscriptionId" = s.id AND f."processedAt" IS NULL
     ), '[]'::json) AS history
     FROM "Subscription" s
+    LEFT JOIN "ContractCorrection" c ON c."subscriptionId" = s.id AND NOT EXISTS
+      (SELECT FROM "ContractCorrection" n WHERE n."previousAdjustmentId" = c."adjustmentId")
+    LEFT JOIN LATERAL (
+      SELECT data FROM "ContractCorrection" head
+      JOIN "FinancialAdjustment" a ON a.id=head."adjustmentId",
+      jsonb_array_elements(a.snapshot #> '{corrected,subscriptions}') data
+      WHERE s."replacedAt" IS NOT NULL AND head."rootSubscriptionId"=s."rootSubscriptionId"
+        AND head."subscriptionId" <> s.id AND data->>'subscriptionId'=s.id::text
+        AND NOT EXISTS (SELECT FROM "ContractCorrection" n WHERE n."previousAdjustmentId"=head."adjustmentId")
+    ) prior ON true
     LEFT JOIN "SubscriptionConversion" incoming ON incoming."targetId" = s.id
     LEFT JOIN "SubscriptionConversion" outgoing ON outgoing."sourceId" = s.id
     WHERE s."accountId" = ${accountId}::uuid AND (${subscriptionId}::uuid IS NULL OR s.id = ${subscriptionId}::uuid)
     ORDER BY s."startDate" DESC, s.id ASC`;
-  return rows.map(({ history, ...row }) => {
-    const effectiveExpiry = calculateEffectiveExpiry(iso(row.originalExpiryDate), history);
+  return rows.map(({ history, correctedBase, correctedExpiry, correctedDays, correctedNumerator, correctedDenominator, ...row }) => {
+    if (correctedBase) row.originalExpiryDate = correctedBase;
+    if (correctedNumerator) Object.assign(row, { grantedActiveDays: correctedDays,
+      contractNumerator: correctedNumerator, contractDenominator: correctedDenominator });
+    const effectiveExpiry = correctedExpiry ? iso(correctedExpiry) : calculateEffectiveExpiry(iso(row.originalExpiryDate), history);
     const state = row.replacedAt ? 'REPLACED' : calendarState(iso(row.startDate), effectiveExpiry, history, date);
     return { ...row, state, effectiveExpiry };
   });

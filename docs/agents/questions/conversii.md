@@ -8,8 +8,8 @@
 - **Who answers:** Profesorul, prin titulara proiectului.
 
 ## Q-020 · Care este unitatea economică a unei înghețări omise care modifică mai multe conversii?
-- **Status:** investigating
-- **Evidence:** D-051, D-057, D-059, D-060 și [C-018](../contracts/conversii.md). În exemplul din planul 4.7.3.9.2, aceeași omisiune modifică două decontări cu +120 RON și −120 RON. Suma aritmetică nu stabilește tratamentul economic.
-- **Partial answer:** Simularea păstrează diferențele individuale și separă rezultatele matematice de efectele economice nedecise. Rămâne de stabilit dacă se recunoaște câte o ajustare per conversie afectată sau o singură ajustare pentru corecția factuală, inclusiv în cazul semnelor opuse.
-- **Blocks:** Aprobarea și persistența efectelor economice multiple în 4.7.3.9.3–4.7.3.9.4. Simularea fără scrieri poate continua.
+- **Status:** answered
+- **Answer:** Titulara a ales varianta B. O singură aprobare produce o singură ajustare pe lanț și monedă conform [D-061](../decisions/conversii.md). Pentru +120 RON și −120 RON din aceeași corecție păstrăm ambele diferențe și auditul, cu rezultat economic zero. Aprobările distincte rămân independente.
+- **Evidence:** Confirmarea explicită a titularei din 20.12.2026 pentru 4.7.3.9.3–4.7.3.9.4. Simularea de la 5c609b2 încă semnalează decizia în așteptare pentru diferențe multiple. Alinierea la D-061 urmează în implementare.
 - **Who answers:** Titulara proiectului.
+- **Confirmed:** 2026-12-20

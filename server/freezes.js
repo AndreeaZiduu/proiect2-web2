@@ -1,3 +1,4 @@
+import { terminalGrant } from './contract-corrections.js';
 import { verifiedReversal } from './session-credits.js';
 import { lockOperator, permits } from './authorization.js';
 import {
@@ -34,7 +35,7 @@ export async function freezeHistory(db, context, accountId, subscriptionId, staf
     if (!await lockOperator(tx, context)) throw new Error('ACCESS_DENIED');
     const sub = await tx.subscription.findFirst({
       where: { id: subscriptionId, accountId },
-      select: { originalExpiryDate: true, freezeEligible: true, initialSessionLimit: true,
+      select: { replacedAt: true, rootSubscriptionId: true, correctedGrants: terminalGrant, originalExpiryDate: true, freezeEligible: true, initialSessionLimit: true,
         freezes: { orderBy: { startDate: 'asc' } } },
     });
     if (!sub) throw new Error('SUBSCRIPTION_NOT_FOUND');
@@ -45,10 +46,14 @@ export async function freezeHistory(db, context, accountId, subscriptionId, staf
     const freezes = sub.freezes.map(row => view(row, staff));
     const active = freezes.filter((_, i) => !sub.freezes[i].processedAt);
     const { others } = await memberHistory(tx, accountId, subscriptionId, true);
-    const originalExpiryDate = iso(sub.originalExpiryDate);
+    const head = sub.replacedAt && sub.rootSubscriptionId && !sub.correctedGrants.length
+      ? await tx.contractCorrection.findFirst({ where: { rootSubscriptionId: sub.rootSubscriptionId, next: null },
+        select: { adjustment: { select: { snapshot: true } } } }) : null;
+    const past = head?.adjustment.snapshot.corrected.subscriptions.find(s => s.subscriptionId === subscriptionId);
+    const originalExpiryDate = past?.originalExpiryDate ?? iso(sub.correctedGrants[0]?.baseExpiryDate ?? sub.originalExpiryDate);
     const asOf = studioDate(new Date());
     return { asOf, freezes, originalExpiryDate, freezeEligible: sub.initialSessionLimit === 1 ? false : sub.freezeEligible,
-      effectiveExpiry: calculateEffectiveExpiry(originalExpiryDate, active),
+      effectiveExpiry: past?.effectiveExpiryDate ?? calculateEffectiveExpiry(originalExpiryDate, active),
       annualUsage: annualUsage([...active, ...others], freezePolicy.maxDays, Number(asOf.slice(0, 4))) };
   }, { isolationLevel: 'RepeatableRead' });
 }
@@ -68,6 +73,8 @@ async function lockSubscription(tx, context, subscriptionId, id) {
   if (!sub) throw new Error('SUBSCRIPTION_NOT_FOUND');
   if (!await lockOperator(tx, context)) throw new Error('ACCESS_DENIED');
   await requireMember(tx, sub.accountId);
+  const revision = await tx.contractCorrection.findFirst({ where: { subscriptionId, next: null } });
+  if (revision) sub.originalExpiryDate = revision.baseExpiryDate;
   return sub;
 }
 

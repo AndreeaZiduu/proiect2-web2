@@ -1,7 +1,7 @@
 import { confirmConversion, previewConversion } from './conversions.js';
 import { recordFinancialOperation } from './collections.js';
 import { listRefunds, settleRefund } from './refunds.js';
-import { previewRetroactive } from './financial-adjustments.js';
+import { approveRetroactive, previewRetroactive } from './financial-adjustments.js';
 import { financialHistory } from './financial-history.js';
 import { managerSettings } from './consumption-settings.js';
 import { creditHistory } from './session-credits.js';
@@ -292,6 +292,11 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
     });
 
   async function recordPayment(request, response) {
+    if (request.route.path === '/api/financial-reconciliations' && request.body?.action === 'APPROVE_RETROACTIVE') {
+      const result = await approveRetroactive(db, response.locals.context, request.body,
+        request.get('Idempotency-Key'), authSecret);
+      return response.status(result.status).json(result.body);
+    }
     if (request.route.path === '/api/financial-reconciliations' && request.body?.action === 'PREVIEW_RETROACTIVE') {
       const result = await previewRetroactive(db, response.locals.context, request.body, authSecret);
       return response.status(result.status).json(result.body);

@@ -1,3 +1,7 @@
+import { consumeSession } from '../server/session-credits.js';
+import pg from 'pg';
+import { readFileSync, readdirSync } from 'node:fs';
+import { portfolio } from '../server/subscriptions.js';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -140,16 +144,15 @@ it('simulates positive adapted Unlimited without exposing historical audit or wr
   expect(await snapshot()).toEqual(old);
 });
 
-it('keeps opposite differences and leaves recognition unresolved (Q-020)', async () => {
+it('keeps opposite differences with one zero adjustment (D-061)', async () => {
   const { source, current } = await adapted();
   await convert(current, eight, '2027-04-21');
   const old = await snapshot();
   const { body } = await preview(source).expect(200);
   expect(body.effects.settlementChanges.map(c => c.difference)).toEqual(['120.00', '-120.00']);
-  expect(body.effects).toMatchObject({ mixedSigns: true, economicDecisionRequired: true });
-  expect(body.effects).not.toHaveProperty('additionalRefundObligations');
-  expect(body.effects).not.toHaveProperty('additionalCollectionsRequired');
-  expect(body.corrected.financialPosition).toBeNull();
+  expect(body.effects).toMatchObject({ mixedSigns: true, economicDecisionRequired: false,
+    economicDifference: '0.00', additionalRefundObligations: '0.00', additionalCollectionsRequired: '0.00' });
+  expect(body.corrected.financialPosition).toEqual(body.before.financialPosition);
   expect(body.corrected.subscriptions.at(-1).effectiveExpiryDate).toBe('2027-05-05');
   expect(await snapshot()).toEqual(old);
 });
@@ -343,4 +346,389 @@ it.each([
     }
     expect(await snapshot()).toEqual(before);
   }
+});
+
+async function approval(id, fields = {}) {
+  const { body } = await preview(id, fields).expect(200);
+  return { ...input(id), ...fields, action: 'APPROVE_RETROACTIVE', previewVersion: body.previewVersion };
+}
+const approve = (data, key = randomUUID(), actor = manager) => post(route, data, actor).set('Idempotency-Key', key);
+
+it('D-048 reset cannot restore a cancelled extension through an earlier omitted freeze', async () => {
+  const id = await buy(twelve);
+  await freeze(id, '2027-05-13', '2027-05-17').expect(201);
+  await convert(id, four, '2027-04-11');
+  const { body } = await preview(id).expect(200);
+  expect(body.before.conversions[0].cancelled).toEqual(body.corrected.conversions[0].cancelled);
+  expect(body.corrected.conversions[0].cancelled).toHaveLength(1);
+});
+
+it('approves once under concurrent retries and rejects changes to the accepted request', async () => {
+  const id = await buy(eight);
+  clock('2027-04-10');
+  const data = await approval(id), key = randomUUID();
+  await approve(data, key, desk).expect(403);
+  await approve({ ...data, amount: '0.00' }, key).expect(400);
+  const responses = await Promise.all([approve(data, key), approve(data, key)]);
+  for (const r of responses) expect(r.status).toBe(201);
+  expect(responses[0].body).toEqual(responses[1].body);
+  expect(responses[0].body.amount).toBe('0.00');
+  expect((await approve({ ...data, reason: 'different' }, key).expect(409)).body.code).toBe('KEY_CONFLICT');
+  expect(await db.subscriptionFreeze.count({ where: { subscriptionId: id } })).toBe(1);
+  expect(await db.financialAdjustment.count({ where: { subscriptionId: id } })).toBe(1);
+  expect(await db.financialEntry.count({ where: { subscriptionId: id } })).toBe(1);
+});
+
+it('refuses stale approval without writing', async () => {
+  const id = await buy(eight);
+  clock('2027-04-10');
+  const data = await approval(id);
+  await freeze(id, '2027-04-14', '2027-04-18').expect(201);
+  const before = await snapshot();
+  expect((await approve(data).expect(409)).body.code).toBe('PREVIEW_STALE');
+  expect(await snapshot()).toEqual(before);
+});
+
+it('settles a negative successor correction once through C-016 and preserves earlier conversions', async () => {
+  const root = await buy(four);
+  const source = await convert(root, unlimited, '2027-04-01');
+  await convert(source, eight, '2027-04-21');
+  clock('2027-04-22');
+  const data = await approval(source, { startDate: '2027-04-05', endExclusive: '2027-04-09' });
+  const original = await snapshot(), key = randomUUID();
+  const { body } = await approve(data, key).expect(201);
+  expect(body).toMatchObject({ amount: '-120.00', dueDate: '2027-05-01' });
+  expect((await snapshot())[1]).toEqual(original[1]);
+  await post('/api/refunds/' + body.adjustmentId + '/settle', {}).expect(201);
+  expect((await approve(data, key).expect(201)).body).toEqual(body);
+  const next = await preview(source, { startDate: '2027-04-11', endExclusive: '2027-04-15' }).expect(200);
+  expect(next.body.before.financialPosition.netFinancialBalance).toBe('980.00');
+  expect(next.body.effects.economicDifference).toBe('-120.00');
+});
+
+it('uses corrected Unlimited after SETTLE then reconstructs a second correction across a conversion', async () => {
+  const { source, current } = await adapted();
+  clock('2027-04-12');
+  const data = await approval(source);
+  const { body } = await approve(data).expect(201);
+  expect(body.amount).toBe('120.00');
+  const path = '/api/subscriptions/' + current + '/conversions/preview';
+  expect((await post(path, { targetPlanId: eight.id }).expect(422)).body.code).toBe('UNPAID_POSITIVE_ADJUSTMENT');
+  const receipt = { action: 'SETTLE', subscriptionId: body.rootSubscriptionId, adjustmentId: body.adjustmentId,
+    amount: '120.00', currency: 'RON', evidence: randomUUID(), occurredAt: new Date().toISOString() };
+  const key = randomUUID();
+  await post(route, receipt).set('Idempotency-Key', key).expect(201);
+  await convert(current, eight, '2027-04-21');
+  await post(route, receipt).set('Idempotency-Key', key).expect(201);
+  clock('2027-04-23');
+  const next = await approval(current, { startDate: '2027-04-13', endExclusive: '2027-04-17' });
+  const second = await approve(next).expect(201);
+  expect(second.body.amount).toBe('-120.00');
+  const rows = await db.contractCorrection.findMany({ where: { rootSubscriptionId: body.rootSubscriptionId } });
+  expect(rows.find(r => r.adjustmentId === second.body.adjustmentId).previousAdjustmentId).toBe(body.adjustmentId);
+});
+
+it('waits for the member lock and authorizes again after revocation', async () => {
+  const id = await buy(eight), actor = await session('MANAGER');
+  clock('2027-04-10');
+  const data = await approval(id), before = await snapshot();
+  let pending;
+  await db.$transaction(async tx => {
+    await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${member.id}::text, 1))`;
+    pending = approve(data, randomUUID(), actor).then(r => r);
+    await expect.poll(async () => (await tx.$queryRaw`SELECT count(*)::int AS n FROM pg_locks
+      WHERE NOT granted AND locktype='advisory' AND pg_backend_pid()=ANY(pg_blocking_pids(pid))`)[0].n,
+    { timeout: 3000 }).toBeGreaterThan(0);
+    await tx.account.update({ where: { id: actor.id }, data: { enabled: false } });
+  });
+  expect((await pending).status).toBe(403);
+  expect(await snapshot()).toEqual(before);
+});
+
+it('migrates a populated prior schema with a confirmed conversion and preserves immutability', async () => {
+  const root = await buy(four);
+  await convert(root, eight, '2027-04-04');
+  const name = 'before_' + randomUUID().replaceAll('-', '');
+  const url = new URL(process.env.DATABASE_URL);
+  expect(url.pathname).toBe('/app_test');
+  const conn = new pg.Client({ connectionString: url.href });
+  await conn.connect();
+  try {
+    await conn.query(`CREATE SCHEMA "${name}"`);
+    await conn.query(`SET search_path TO "${name}"`);
+    const all = readdirSync('prisma/migrations').filter(n => /^\d/.test(n)).sort();
+    const apply = n => conn.query(readFileSync('prisma/migrations/' + n + '/migration.sql', 'utf8'));
+    const boundary = all.indexOf('20261220020000_contract_corrections');
+    expect(boundary).toBeGreaterThan(0);
+    for (const n of all.slice(0, boundary)) await apply(n);
+    for (const [table, filter] of [
+      ['Account', ''], ['Service', ''], ['SubscriptionPlan', ''],
+      ['Subscription', 'WHERE "rootSubscriptionId"=$1'], ['SubscriptionConversion', 'WHERE "rootSubscriptionId"=$1'],
+      ['FinancialEntry', 'WHERE "subscriptionId" IN (SELECT id FROM "Subscription")'],
+    ]) {
+      await conn.query(`INSERT INTO "${table}" SELECT (json_populate_record(NULL::"${table}",row_to_json(x))).*
+        FROM "${schema}"."${table}" x ${filter}`, filter.includes('$1') ? [root] : []);
+    }
+    const read = async () => (await conn.query(`SELECT row_to_json(s) AS grant, row_to_json(c) AS sale,
+      row_to_json(e) AS receipt FROM "Subscription" s LEFT JOIN "SubscriptionConversion" c ON c."sourceId"=s.id
+      JOIN "FinancialEntry" e ON e."subscriptionId"=s.id ORDER BY e.id`)).rows;
+    const before = await read();
+    expect(before.some(row => row.sale && row.receipt)).toBe(true);
+    await apply(all[boundary]);
+    expect(await read()).toEqual(before);
+    expect((await conn.query('SELECT * FROM "ContractCorrection"')).rowCount).toBe(0);
+    for (const table of ['SubscriptionConversion', 'FinancialEntry']) {
+      await expect(conn.query(`UPDATE "${table}" SET id=id`)).rejects.toMatchObject({ code: '23514' });
+    }
+  } finally {
+    await conn.query('ROLLBACK');
+    await conn.query(`DROP SCHEMA "${name}" CASCADE`);
+    await conn.end();
+  }
+}, 30000);
+
+it('rolls back both inserts on a snapshot mismatch and keeps the key reusable', async () => {
+  const id = await buy(eight);
+  clock('2027-04-10');
+  const data = await approval(id), key = randomUUID(), before = await snapshot();
+  let attempted = false;
+  const fault = client(db.$extends({ query: { contractCorrection: {
+    async create({ args, query }) {
+      attempted = true;
+      return query({ ...args, data: { ...args.data, contractNumerator: '1' } });
+    },
+  } } }));
+  await fault.post(route).set('Cookie', manager.cookie + '; ' + csrf.headers['set-cookie'][0].split(';')[0])
+    .set('Origin', origin).set('X-CSRF-Token', csrf.body.token).set('Idempotency-Key', key).send(data).expect(500);
+  expect(attempted).toBe(true);
+  expect(await snapshot()).toEqual(before);
+  expect(await db.contractCorrection.count({ where: { rootSubscriptionId: id } })).toBe(0);
+  const { body } = await approve(data, key).expect(201);
+  for (const [model, where, change] of [
+    ['contractCorrection', { adjustmentId: body.adjustmentId }, { contractNumerator: '1' }],
+    ['financialAdjustment', { id: body.adjustmentId }, { reason: 'replacement' }],
+    ['subscriptionFreeze', { id: body.freezeId }, { endExclusive: new Date('2027-04-07') }],
+  ]) {
+    await expect(db[model].update({ where, data: change })).rejects.toThrow(/immutable/i);
+    await expect(db[model].delete({ where })).rejects.toThrow(/immutable/i);
+  }
+});
+
+it('serializes competing managers and keeps one factual correction', async () => {
+  const id = await buy(eight);
+  clock('2027-04-10');
+  const data = await approval(id), other = await session('MANAGER');
+  const responses = await Promise.all([approve(data), approve(data, randomUUID(), other)]);
+  expect(responses.map(r => r.status).sort()).toEqual([201, 409]);
+  expect(responses.find(r => r.status === 409).body.code).toBe('FREEZE_OVERLAP');
+  expect(await db.contractCorrection.count({ where: { rootSubscriptionId: id } })).toBe(1);
+});
+
+it('propagates a changed fractional remainder and corrected expiry into subsequent operations', async () => {
+  const root = await buy(unlimited);
+  const target = await convert(root, eight, '2027-04-11');
+  clock('2027-04-12');
+  const { body } = await approve(await approval(root)).expect(201);
+  const row = await db.contractCorrection.findUniqueOrThrow({ where: { adjustmentId: body.adjustmentId } });
+  const original = await db.subscriptionConversion.findUniqueOrThrow({ where: { targetId: target } });
+  expect(row.remainderNumerator.mul(original.remainderDenominator)
+    .equals(original.remainderNumerator.mul(row.remainderDenominator))).toBe(false);
+  await convert(target, twelve, '2027-04-15');
+  const next = await db.subscriptionConversion.findUniqueOrThrow({ where: { sourceId: target } });
+  expect(next.previousNumerator.mul(row.remainderDenominator)
+    .equals(row.remainderNumerator.mul(next.previousDenominator))).toBe(true);
+  expect(next.snapshot.correctionId).toBe(body.adjustmentId);
+});
+
+it('applies a zero mixed correction to the portfolio and history without cash or reopening replaced grants', async () => {
+  const { source, current } = await adapted();
+  const end = await convert(current, eight, '2027-04-21');
+  clock('2027-04-22');
+  const data = await approval(source);
+  const before = await snapshot();
+  const { body } = await approve(data).expect(201);
+  expect(body.amount).toBe('0.00');
+  const after = await snapshot();
+  for (const index of [0, 1, 2, 4, 6]) expect(after[index]).toEqual(before[index]);
+  const portfolioRows = await db.$transaction(tx => portfolio(tx, member.id, '2027-05-03'));
+  expect(portfolioRows.find(s => s.id === end)).toMatchObject({ state: 'ACTIVE', effectiveExpiry: '2027-05-05' });
+  expect(portfolioRows.find(s => s.id === source).state).toBe('REPLACED');
+  const history = await api.get('/api/me/subscriptions/' + source + '/conversions').set('Cookie', member.cookie).expect(200);
+  expect(history.body.subscriptions.at(-1).effectiveExpiry).toBe('2027-05-05');
+  for (const value of ['requestFingerprint', 'snapshot', 'operationKey', data.reason, data.previewVersion]) {
+    expect(JSON.stringify(history.body)).not.toContain(value);
+  }
+  await freeze(end, '2027-05-02', '2027-05-06').expect(201);
+});
+
+it('C-011 consumes the active corrected grant after its original expiry', async () => {
+  const { source, current } = await adapted();
+  const end = await convert(current, eight, '2027-04-21');
+  clock('2027-04-22');
+  await approve(await approval(source)).expect(201);
+  const context = { roles: ['MEMBER'], activeRole: 'MEMBER', accountId: member.id,
+    tokenHash: hashToken(member.cookie.split('=')[1]) };
+  const consume = selectedId => db.$transaction(tx => consumeSession(tx, context, {
+    reservationId: randomUUID(), id: randomUUID(), serviceId: eight.serviceId, selectedId,
+    classStart: new Date('2027-05-03T11:00:00Z'),
+  }));
+  expect((await consume(null)).subscriptionId).toBe(end);
+  expect((await consume(end)).subscriptionId).toBe(end);
+});
+
+it('applies two successive approvals on one grant and invalidates the old conversion quote', async () => {
+  const root = await buy(eight);
+  clock('2027-04-15');
+  const path = '/api/subscriptions/' + root + '/conversions';
+  const targetPlanId = twelve.id;
+  const { body: quote } = await post(path + '/preview', { targetPlanId }).expect(200);
+  const first = await approve(await approval(root)).expect(201);
+  const second = await approve(await approval(root, { startDate: '2027-04-06', endExclusive: '2027-04-10' })).expect(201);
+  expect(first.body.amount).toBe('0.00');
+  expect(second.body.amount).toBe('0.00');
+  const stale = await post(path, { targetPlanId, acceptedDifference: quote.difference,
+    previewVersion: quote.previewVersion, paymentReceived: true }).expect(409);
+  expect(stale.body.code).toBe('PREVIEW_STALE');
+  await convert(root, twelve, '2027-04-16');
+  const change = await db.subscriptionConversion.findUniqueOrThrow({ where: { sourceId: root } });
+  expect(change.snapshot.correctionId).toBe(second.body.adjustmentId);
+});
+
+it('rejects a forged predecessor version in the conversion trigger and rolls back replacement', async () => {
+  const root = await buy(unlimited);
+  const target = await convert(root, eight, '2027-04-11');
+  clock('2027-04-12');
+  await approve(await approval(root)).expect(201);
+  clock('2027-04-15');
+  const path = '/api/subscriptions/' + target + '/conversions', targetPlanId = twelve.id;
+  const { body } = await post(path + '/preview', { targetPlanId }).expect(200);
+  const before = await snapshot();
+  let attempted = false;
+  const fault = client(db.$extends({ query: { subscriptionConversion: {
+    async create({ args, query }) {
+      attempted = true;
+      args.data.snapshot.correctionId = null;
+      return query(args);
+    },
+  } } }));
+  await fault.post(path).set('Cookie', manager.cookie + '; ' + csrf.headers['set-cookie'][0].split(';')[0])
+    .set('Origin', origin).set('X-CSRF-Token', csrf.body.token).set('Idempotency-Key', randomUUID())
+    .send({ targetPlanId, previewVersion: body.previewVersion, acceptedDifference: body.difference,
+      ...(body.financialAction === 'COLLECT' ? { paymentReceived: true } : {}) }).expect(500);
+  expect(attempted).toBe(true);
+  expect(await snapshot()).toEqual(before);
+});
+
+// Put the real writer first in PostgreSQL's member-lock queue; both requests
+// must be waiting before we release it. No timing assumption about HTTP.
+async function raceWriter(write, data, status = 409, code = 'PREVIEW_STALE') {
+  let first, second;
+  await db.$transaction(async tx => {
+    await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${member.id}::text, 1))`;
+    const waiting = async () => (await tx.$queryRaw`SELECT count(*)::int AS n FROM pg_locks
+      WHERE NOT granted AND locktype='advisory' AND pg_backend_pid()=ANY(pg_blocking_pids(pid))`)[0].n;
+    first = write().then(r => r);
+    await expect.poll(waiting, { timeout: 3000 }).toBe(1);
+    second = approve(data).then(r => r);
+    await expect.poll(waiting, { timeout: 3000 }).toBe(2);
+  }, { timeout: 8000 });
+  const [written, refused] = await Promise.all([first, second]);
+  if (written.status !== undefined) expect(written.status).toBe(201);
+  expect(refused.status).toBe(status);
+  expect(refused.body.code).toBe(code);
+}
+
+it('reconstructs after a concurrent C-014 confirmation', async () => {
+  const root = await buy(eight);
+  clock('2027-04-15');
+  const data = await approval(root), targetPlanId = twelve.id;
+  const path = '/api/subscriptions/' + root + '/conversions';
+  const { body } = await post(path + '/preview', { targetPlanId }).expect(200);
+  await raceWriter(() => post(path, { targetPlanId, acceptedDifference: body.difference,
+    previewVersion: body.previewVersion, paymentReceived: true }), data);
+  expect(await db.contractCorrection.count({ where: { rootSubscriptionId: root } })).toBe(0);
+});
+
+it('rechecks the annual total after a concurrent C-008 on another purchase', async () => {
+  const root = await buy(eight), other = await buy(twelve);
+  clock('2027-04-10');
+  const data = await approval(root);
+  await raceWriter(() => freeze(other, '2027-04-11', '2027-04-16'), data);
+  expect(await db.subscriptionFreeze.count({ where: { subscriptionId: root } })).toBe(0);
+});
+
+it('observes concurrent C-016 payment without losing or doubling the existing debt', async () => {
+  const root = await buy(four);
+  const source = await convert(root, unlimited, '2027-04-01');
+  await convert(source, eight, '2027-04-21');
+  clock('2027-04-22');
+  const initial = await approval(source, { startDate: '2027-04-05', endExclusive: '2027-04-09' });
+  const { body } = await approve(initial).expect(201);
+  const next = await approval(source, { startDate: '2027-04-11', endExclusive: '2027-04-15' });
+  await raceWriter(() => post('/api/refunds/' + body.adjustmentId + '/settle', {}), next);
+  expect(await db.contractCorrection.count({ where: { rootSubscriptionId: root } })).toBe(1);
+  expect(await db.financialEntry.count({ where: { subscriptionId: root, kind: 'REFUND' } })).toBe(1);
+});
+
+it('observes concurrent C-018 collection before attempting a second approval', async () => {
+  const { source } = await adapted();
+  clock('2027-04-13');
+  const { body } = await approve(await approval(source)).expect(201);
+  const next = await approval(source, { startDate: '2027-04-06', endExclusive: '2027-04-10' });
+  await raceWriter(() => post(route, { subscriptionId: body.rootSubscriptionId, adjustmentId: body.adjustmentId,
+    action: 'SETTLE', amount: '120.00', currency: 'RON', evidence: randomUUID(),
+    occurredAt: new Date().toISOString() }), next);
+  expect(await db.contractCorrection.count({ where: { rootSubscriptionId: body.rootSubscriptionId } })).toBe(1);
+});
+
+it('protects the debit committed by a waiting C-011 writer before approval', async () => {
+  const id = await buy(eight);
+  clock('2027-04-10');
+  const data = await approval(id);
+  const context = { roles: ['MEMBER'], activeRole: 'MEMBER', accountId: member.id,
+    tokenHash: hashToken(member.cookie.split('=')[1]) };
+  const write = async () => {
+    const use = await db.$transaction(tx => consumeSession(tx, context, {
+      reservationId: randomUUID(), id: randomUUID(), serviceId: eight.serviceId, selectedId: id,
+      classStart: new Date('2027-04-03T11:00:00Z'),
+    }));
+    expect(use.subscriptionId).toBe(id);
+    return use;
+  };
+  await raceWriter(write, data, 422, 'AMBIGUOUS_ACCESS');
+  expect(await db.subscriptionFreeze.count({ where: { subscriptionId: id } })).toBe(0);
+  expect(await db.sessionCreditEntry.count({ where: { subscriptionId: id } })).toBe(1);
+});
+
+it('rejects a concurrent excess over 30 days and records only the explicitly approved excess', async () => {
+  const root = await buy(eight), other = await buy(twelve);
+  clock('2027-04-10');
+  const data = await approval(root);
+  await raceWriter(() => freeze(other, '2027-04-11', '2027-05-08'), data, 409, 'ANNUAL_LIMIT_EXCEEDED');
+  expect(await db.subscriptionFreeze.count({ where: { subscriptionId: root } })).toBe(0);
+  const revised = await approval(root, { overrideAnnualLimit: true });
+  const { body } = await approve(revised).expect(201);
+  expect(await db.subscriptionFreeze.findUniqueOrThrow({ where: { id: body.freezeId } }))
+    .toMatchObject({ overrideAnnualLimit: true, excessDays: 1 });
+});
+
+it('keeps negative approvals separate across a local day boundary and invalidates yesterday’s due date', async () => {
+  const root = await buy(four);
+  const source = await convert(root, unlimited, '2027-04-01');
+  await convert(source, eight, '2027-04-21');
+  const fields = { startDate: '2027-04-05', endExclusive: '2027-04-09' };
+  vi.setSystemTime(new Date('2027-04-21T20:59:59.999Z'));
+  const yesterday = await approval(source, fields);
+  vi.setSystemTime(new Date('2027-04-21T21:00:00.000Z'));
+  expect((await approve(yesterday).expect(409)).body.code).toBe('PREVIEW_STALE');
+  const first = await approve(await approval(source, fields)).expect(201);
+  expect(first.body.dueDate).toBe('2027-05-01');
+  const second = await approve(await approval(source, {
+    startDate: '2027-04-11', endExclusive: '2027-04-15',
+  })).expect(201);
+  expect(second.body.financialPosition.netFinancialBalance).toBe('860.00');
+  const result = await api.get('/api/refunds').query({ memberId: member.id }).set('Cookie', manager.cookie).expect(200);
+  const pending = result.body.refunds.filter(r => r.origin === 'RETROACTIVE');
+  expect(pending.map(r => r.id).sort()).toEqual([first.body.adjustmentId, second.body.adjustmentId].sort());
+  expect(pending.every(r => r.amount === '120.00' && r.status === 'PENDING')).toBe(true);
 });

@@ -166,8 +166,21 @@ async function activateInTransaction(tx, accountId, planId, instant, id, context
   if (context) await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${id}::text, 0))`;
   await lockMember(tx, accountId);
   const settings = await lockSettings(tx);
-  // Wait for offer changes before taking the snapshot used to create the purchase.
-  await tx.$queryRaw`SELECT id FROM "SubscriptionPlan" WHERE id = ${planId}::uuid FOR KEY SHARE`;
+  // One statement keeps the commercial terms and service in the same PostgreSQL snapshot.
+  const readPlan = () => tx.$queryRaw`
+    SELECT p."freezeEligible", p.source, p.type, p.price, p.currency, p."sessionLimit", p."serviceId",
+           p."validityUnit", p."validityValue", s.type AS "serviceType", s."durationMinutes",
+           (SELECT json_agg(json_build_object('weekday', w.weekday, 'startMinute', w."startMinute",
+               'endMinute', w."endMinute") ORDER BY w.weekday, w."startMinute", w."endMinute")
+            FROM "OffPeakWindow" w WHERE w."planId" = p.id) AS windows
+    FROM "SubscriptionPlan" p LEFT JOIN "Service" s ON s.id = p."serviceId"
+    WHERE p.id = ${planId}::uuid`;
+  let [plan] = await readPlan();
+  if (plan?.type === 'OFF_PEAK') {
+    // Wait for an off-peak update, then read the windows from a fresh statement.
+    await tx.$queryRaw`SELECT id FROM "SubscriptionPlan" WHERE id = ${planId}::uuid FOR KEY SHARE`;
+    [plan] = await readPlan();
+  }
   if (context) {
     if (!canManageSubscriptions(context) || !await lockOperator(tx, context)) throw new Error('ACCESS_DENIED');
     const receipt = await tx.subscription.findUnique({ where: { id } });
@@ -187,15 +200,6 @@ async function activateInTransaction(tx, accountId, planId, instant, id, context
     if (current.some(row => !row.planType)) throw new Error('UNKNOWN_TERMS');
   }
 
-  // One statement keeps the commercial terms and service in the same PostgreSQL snapshot.
-  const [plan] = await tx.$queryRaw`
-    SELECT p."freezeEligible", p.source, p.type, p.price, p.currency, p."sessionLimit", p."serviceId",
-           p."validityUnit", p."validityValue", s.type AS "serviceType", s."durationMinutes",
-           (SELECT json_agg(json_build_object('weekday', w.weekday, 'startMinute', w."startMinute",
-               'endMinute', w."endMinute") ORDER BY w.weekday, w."startMinute", w."endMinute")
-            FROM "OffPeakWindow" w WHERE w."planId" = p.id) AS windows
-    FROM "SubscriptionPlan" p LEFT JOIN "Service" s ON s.id = p."serviceId"
-    WHERE p.id = ${planId}::uuid`;
   if (!plan) throw new Error('PLAN_NOT_FOUND');
   if (!canActivatePlan(plan)) throw new Error('INCOMPLETE_PLAN');
   const expiry = calculateOriginalExpiry(startDate, plan.validityValue, plan.validityUnit);

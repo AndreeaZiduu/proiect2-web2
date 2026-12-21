@@ -198,6 +198,31 @@ Vezi [contractul motorului](docs/agents/CONTRACTS.md#c-011--selecție-utilizare-
 
 Ambele cer rolul activ MANAGER. PUT cere originea autorizată și protecția CSRF. Parametrii de interogare și datele invalide produc 400, lipsa sesiunii 401, iar lipsa autorizării 403. Limita corpului JSON este 4 KiB (413). Politica se aplică selecțiilor viitoare. Dezactivarea simultaneității păstrează drepturile existente.
 
+## C-015 · Istoric contractual
+
+Titularul consultă propriul lanț prin `GET /api/me/subscriptions/:subscriptionId/conversions`.
+Recepția și managerul folosesc `GET /api/members/:memberId/subscriptions/:subscriptionId/conversions`.
+Citirea funcționează de la orice verigă, inclusiv una REPLACED, și include achiziția,
+conversiile, condițiile istorice, expirările, încasările, obligațiile și ajustările.
+Achizițiile independente au istorice distincte. Proiecția titularului exclude auditul
+intern. Managerul vede indicatorii financiari ai lanțului verificat.
+
+## C-016 · Registrul și achitarea restituirilor
+
+`GET /api/refunds` cere rol activ MANAGER și acceptă filtrele `memberId` și
+`status` (PENDING, OVERDUE, SETTLED). `refunds` conține obligațiile din conversii
+și ajustări retroactive verificabile. Scadența se calculează în zile calendaristice
+în Europe/Bucharest.
+
+`POST /api/refunds/:refundId/settle` înregistrează plata integrală deja efectuată.
+Cere manager activ, origine autorizată, CSRF și `Idempotency-Key` UUID. Trimiteți
+`{}` pentru plata curentă sau `occurredAt`, `reason` și `evidence` pentru plata
+istorică documentată. Suma și moneda provin din obligație. Răspunsul 201 include
+identificatorul plății și starea SETTLED. Reluarea autorizată cu aceeași cheie
+returnează rezultatul inițial. O cheie diferită pentru o obligație achitată produce
+409. Plata modifică numerarul și obligațiile neachitate. Soldul contractual rămâne
+cel stabilit la recunoașterea obligației.
+
 ## C-018 · Încasări și reconciliere
 
 Cele trei rute cer sesiune și rol activ. Pentru POST sunt obligatorii originea autorizată și protecția CSRF. Scrierile cer și `Idempotency-Key` UUID. Folosiți aceeași cheie la reluarea aceleiași operații după o întrerupere. După reverificarea accesului, reluarea identică întoarce același rezultat (201), iar datele incompatibile produc 409. Sumele încasate sau restituite sunt șiruri pozitive cu două zecimale, iar moneda trebuie să corespundă înregistrării. Folosiți o referință unică a mișcării în `evidence`, fără date personale. O referință deja folosită produce 409.
@@ -221,7 +246,7 @@ Managerul folosește `POST /api/financial-reconciliations` cu `action: PREVIEW_R
 `POST /api/financial-reconciliations` este rezervat managerului. Pentru `REPORT` și `SETTLE` trimiteți `subscriptionId`, `amount`, `currency`, `evidence`, `occurredAt` și `action`. Răspunsul conține `entry` și `adjustmentId`.
 
 - `REPORT` cere și `originalOperationKey` pentru operația eșuată și `reason`. Verificați întâi rezultatul operației inițiale. O cheie deja folosită de o mișcare financiară, o conversie sau o aprobare retroactivă, inclusiv una fără numerar, produce 409 `KEY_CONFLICT`. Încasarea fizică rămasă fără conversie și ajustarea se înregistrează atomic. Incidentul apare imediat în istoric cu `settlementId` null. Suma rămâne în afara bazei rambursabile a abonamentului.
-- `SETTLE` cere și `adjustmentId`. Confirmați numai mișcarea efectiv realizată, cu propria referință și o cheie nouă. Sensul rezultă din ajustare. Pentru un incident raportat astfel se înregistrează returnarea integrală, o singură dată. API-ul nu transferă bani.
+- `SETTLE` cere și `adjustmentId`. Confirmați numai mișcarea efectiv realizată, cu propria referință și o cheie nouă. Pentru un incident REPORT se înregistrează o singură returnare integrală. Pentru o ajustare retroactivă pozitivă verificată se înregistrează o singură încasare integrală. Obligațiile contractuale negative se achită prin C-016. API-ul înregistrează operațiuni efectuate în afara aplicației.
 
 Erorile uzuale sunt 400 pentru cereri invalide, 401 pentru sesiune absentă, 403 pentru acces refuzat, 404 pentru resurse inexistente, 409 pentru conflicte și 422 pentru incompatibilități financiare. Erorile interne produc un răspuns generic 500.
 

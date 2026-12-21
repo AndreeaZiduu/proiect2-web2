@@ -12,13 +12,15 @@ Ordinea aprobată urmează Laboratorul 2, pp. 13 și 20. [Matricea](docs/REQUIRE
 ## Nucleu · obiectiv 20 decembrie
 - [x] 4.7.3.9 · Simulare, aprobare tranzacțională și aplicarea ajustărilor pentru înghețări retroactive omise (D-059–D-062, ed8f1f9). [CI verificat](https://github.com/AndreeaZiduu/proiect2-web2/actions/runs/50741047535). Q-019 rămâne deschisă.
 - [x] Model, intervale normalizate, expirare și teste locale pentru limite și concurență.
-- [ ] Confirmă Q-013 și Q-016, integrează regulile în API și UI. Continuă cu pro-rata, pachete, prezențe și plata instructorilor pe baza regulilor confirmate.
+- [x] Etapa 4 · Conversii și pro-rata, integrare financiară 4.7, C-017 și scenariul API P35-TW13. [Validarea consolidată a codului](https://github.com/AndreeaZiduu/proiect2-web2/actions/runs/50747965633) a trecut cu 640 de teste pe `8d2c23f`.
+- [ ] PR unic din `feat/stage4-conversions` în `main` după aprobarea raportului. Verifică rezultatele joburilor de testare și scanare a secretelor pe PR. Q-019 rămâne deschisă.
+- [ ] Integrează în rezervări durata verificată a clasei și selecția C-011. Leagă prezențele și check-in-ul de rezervări, apoi expune fluxurile de membru și personal în UI și verifică demonstrația live.
 - [x] Machete aprobate pentru login și selectarea rolului. API C-002, deconectare și Q-015 implementate local.
 - [x] Integrare locală React pentru DS-p35-login, DS-p35-role-selection și DS-p35-active-role, cu C-002 și C-003.
 - [ ] Planifică separat dashboardul membrului.
 - [ ] Completează accesul D-007 și matricea rol × rută pe operațiile de studio confirmate în Q-014.
 - [ ] Clase recurente, rezervări concurente, promovare automată cu termen, QR, prezențe și penalizări.
-- [ ] Încasări manuale, PDF, restanțe, remindere și rapoarte. Verifică o lună reală cu managerul.
+- [ ] Interfața pentru încasări și istoricul financiar, PDF, restanțe, remindere și rapoarte. Verifică o lună reală cu managerul.
 - [ ] Completează administrarea personalului, profilul și protecția ultimului manager. Verifică fezabilitatea e-mailului înainte de integrare.
 - [ ] Seed real autorizat, demo live cu managerul, feedback și corecții.
 

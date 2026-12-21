@@ -104,19 +104,30 @@ TODO indică lipsa implementării sau a dovezii. PARTIAL indică acoperire incom
 
 | ID | Cerință | Status | Cod (fișier:linie) | Test (nume) | Dovadă live sau pas de verificare |
 |---|---|---|---|---|---|
-| P35-TW01 | Expirare corectă la orice dată după înghețări | PARTIAL | server/subscriptions.js:35, server/subscriptions.js:118 | reports the current freeze through C-007 and preserves the original expiry | Expirarea se recalculează din istoricul abonamentului. De demonstrat live. |
+| P35-TW01 | Expirare corectă la orice dată după înghețări | PARTIAL | server/subscriptions.js, server/freezes.js | [Scenariul API P35-TW13](../test/financial-adjustments.api.test.js) | Înghețarea [23 martie, 2 aprilie) extinde expirarea de la 19 la 29 aprilie. |
 | P35-TW02 | Respingerea înghețărilor suprapuse | PARTIAL | server/subscriptions.js:27, server/freezes.js:70 | serializes competing writes (%j) with a single winner | Suprapunerile pe același abonament sunt respinse. Pe abonamente diferite zilele se adună. Repetă în CI. |
 | P35-TW03 | Maximum N zile pe an | PARTIAL | server/subscriptions.js:46, server/freezes.js:70 | serializes competing writes on different plans and rejects the second over budget | N = 30 pe membru și an. Teste locale pentru repartizare, concurență și derogare anuală independentă. Dacă se încalcă și M, ambele autorizări sunt obligatorii. Confirmă în CI. |
 | P35-TW04 | Minimum M zile pe înghețare | PARTIAL | server/subscriptions.js:62 | enforces four days, adjacency, overlap and the purchased eligibility snapshot | M = 4 implicit. Pentru 1–3 zile, doar managerul cu justificare și autorizare explicită. Audit și idempotență verificate local în test/subscriptions.api.test.js. Confirmă în CI. |
 | P35-TW05 | Retroactiv doar pentru manager cu motiv | PARTIAL | server/subscriptions.js:77, server/freezes.js:70 | requires separate authority for retrospective dates and excess days | Retroactivitatea necesită manager și justificare. Depășirea N necesită și opțiunea explicită. De demonstrat live. |
-| P35-TW06 | Upgrade în cursul unui abonament înghețat | TODO | — | — | Reconstituie scenariul din fișă și compară cu calculul validat. |
-| P35-TW07 | Suma pro-rata corectă la orice dată | TODO | — | — | Compară rezultatele înainte și după schimbarea planului. |
-| P35-TW08 | Abonament lunar și pachet separat de 10 ședințe simultan | PARTIAL | server/subscriptions.js:162 | serializes competing purchases, preserves receipts and existing rights when disabled | C-012 verificat local. De demonstrat în interfață și live. |
-| P35-TW09 | Soldul ședințelor și expirarea independentă a pachetului | PARTIAL | server/session-credits.js:6 | protects the last credit, retry identity, cancellation boundary and unique refund | Sold și restituire verificate local. Rămâne demonstrația cu rezervări reale. |
-| P35-TW10 | Ordinea de consum stabilită de studio | PARTIAL | server/subscription-selection.js:9 | integrates both policies, ten frozen days, manual choice and independent expiry | Ambele politici și alegerea manuală funcționează intern. Rămâne integrarea la rezervare. |
+| P35-TW06 | Upgrade în cursul unui abonament înghețat | PARTIAL | server/conversions.js | [Scenariul API P35-TW13](../test/financial-adjustments.api.test.js) | În timpul suspendării simularea indică SUBSCRIPTION_FROZEN conform D-048. Conversia după suspendare trece și expiră exclusiv la 8 mai. Interpretarea enunțului rămâne în Q-019. |
+| P35-TW07 | Suma pro-rata corectă la orice dată | PARTIAL | server/conversion-pricing.js, server/conversions.js | [Scenariul API P35-TW13](../test/financial-adjustments.api.test.js) și [teste de precizie](../test/conversion-pricing.test.js) | O ședință consumată din patru lasă 202,50 RON credit contractual. Trecerea la Unlimited de 900 RON cere 697,50 RON. Dovezile unitare acoperă rotunjirile și lunile de 28 și 31 de zile. |
+| P35-TW08 | Abonament lunar și pachet separat de 10 ședințe simultan | PARTIAL | server/subscriptions.js | [Scenariul API P35-TW13](../test/financial-adjustments.api.test.js) | Abonamentul de patru ședințe și pachetul de zece sunt activate și încasate separat. La upgrade apar două lanțuri financiare independente, 967,50 RON și 620 RON. |
+| P35-TW09 | Soldul ședințelor și expirarea independentă a pachetului | PARTIAL | server/session-credits.js | [Scenariul API P35-TW13](../test/financial-adjustments.api.test.js) | Pachetul are opt ședințe la expirarea exclusivă din 7 mai. Unlimited rămâne activ până la expirarea exclusivă din 8 mai. |
+| P35-TW10 | Ordinea de consum stabilită de studio | PARTIAL | server/subscription-selection.js, server/session-credits.js | [Scenariul API P35-TW13](../test/financial-adjustments.api.test.js) | C-011 verifică selecția implicită Unlimited, politica PACKAGE_FIRST și alegerea manuală. Apelul intern folosește identificatori de test, iar integrarea cu rezervările reale rămâne ulterioară. |
 | P35-TW11 | Plata pe baza prezenților, distinct de rezervări | TODO | — | — | Ambele metode sunt configurabile. Calculul după participanți trebuie să funcționeze integral și implicit. Include o rezervare fără prezență. |
 | P35-TW12 | Plata clasei anulate târziu | TODO | — | — | Compară cu politica reală. |
-| P35-TW13 | Scenariu combinat cu înghețare de 10 zile, upgrade și pachet separat | PARTIAL | server/session-credits.js:55 | integrates both policies, ten frozen days, manual choice and independent expiry | Înghețare, selecție, consum și expirări verificate împreună. Rămân upgrade, pro-rata și demonstrația live. |
+| P35-TW13 | Scenariu combinat cu înghețare de 10 zile, upgrade și pachet separat | PARTIAL | server/freezes.js, server/conversions.js, server/financial-history.js | [Scenariul API P35-TW13](../test/financial-adjustments.api.test.js) | În PostgreSQL izolat, C-006, C-008, C-010, C-012–C-015 și C-018 acoperă fluxul integrat cu motorul intern C-011. Dovezile pe SHA-ul predat, demonstrația live și Q-019 rămân de verificat. |
+
+#### Exemplul academic de 200 RON pe 30 de zile
+
+Acest exemplu folosește datele sintetice din enunț. O înghețare în [ziua 5, ziua 15) lasă la începutul zilei 20 nouă zile active consumate și 21 rămase, în valoare de 140 RON (200 × 21 / 30).
+
+| Situație conform D-041–D-044 | Valoare acordată la tariful nou | Diferență de plată | Expirare exclusivă |
+|---|---:|---:|---|
+| Prima conversie, cu resetarea disponibilă | 300 RON | 160 RON | Ziua 50 |
+| Conversie pe un lanț cu resetarea consumată | 210 RON | 70 RON | Ziua 41 |
+
+Ambele calcule sunt exercitate în [testele motorului de valabilitate și preț](../test/conversion-validity.test.js). [Q-019](agents/questions/conversii.md#q-019--ce-convenție-de-durată-și-ce-demonstrație-a-upgrade-ului-lunar-așteaptă-evaluatorul) rămâne deschisă pentru confirmarea convenției așteptate de profesor.
 
 ### Input uman și variabile · catalog pp. 99–101
 

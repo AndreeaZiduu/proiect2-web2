@@ -765,3 +765,91 @@ it('rejects REPORT referencing a successful retroactive approval even without a 
   expect(await snapshot()).toEqual(before);
   expect((await approve(data, key).expect(201)).body).toEqual(body);
 });
+
+it('P35-TW13 integrates a ten-day freeze, a paid upgrade and an independent ten-session pack', async () => {
+  const ten = await db.subscriptionPlan.findUniqueOrThrow({ where: { catalogKey: 'ACADEMIC-GROUP-PACKAGE-10' } });
+  const buyAndPay = async (plan, amount) => {
+    const { body: { subscription } } = await post('/api/members/' + member.id + '/subscriptions',
+      { planId: plan.id }, desk).expect(201);
+    await post('/api/subscriptions/' + subscription.id + '/collections', { amount, currency: 'RON' }, desk).expect(201);
+    return subscription;
+  };
+  const monthly = await buyAndPay(four, '270.00');
+  const pack = await buyAndPay(ten, '620.00');
+  const mine = '/api/me/subscriptions';
+  const read = path => api.get(path).set('Cookie', member.cookie).expect(200);
+  const credits = async sub => (await read(mine + '/' + sub.id + '/credits')).body;
+  const context = { roles: ['MEMBER'], activeRole: 'MEMBER', accountId: member.id,
+    tokenHash: hashToken(member.cookie.split('=')[1]) };
+  const use = (date, selectedId) => db.$transaction(tx => consumeSession(tx, context, {
+    reservationId: randomUUID(), id: randomUUID(), serviceId: four.serviceId, selectedId,
+    classStart: new Date(date + 'T09:00:00Z'),
+  }));
+  expect(monthly.originalExpiryDate).toBe('2027-04-19');
+  expect(pack.originalExpiryDate).toBe('2027-05-07');
+  const { body: frozen } = await freeze(monthly.id, '2027-03-23', '2027-04-02').expect(201);
+  expect(frozen).toMatchObject({ freeze: { days: 10 }, effectiveExpiry: '2027-04-29' });
+
+  const path = '/api/subscriptions/' + monthly.id + '/conversions';
+  const targetPlanId = unlimited.id;
+  clock('2027-03-25');
+  const suspended = await post(path + '/preview', { targetPlanId }, desk);
+  expect(suspended.body).toMatchObject({ eligible: false, reasons: ['SUBSCRIPTION_FROZEN'] });
+  expect((await use('2027-03-25')).subscriptionId).toBe(pack.id);
+  clock('2027-04-03');
+  expect((await use('2027-04-03', monthly.id)).subscriptionId).toBe(monthly.id);
+
+  clock('2027-04-08');
+  const { body: quote } = await post(path + '/preview', { targetPlanId }, desk).expect(200);
+  expect(quote).toMatchObject({ eligible: true, direction: 'UPGRADE', consumedUnits: 1,
+    grantedUnits: 4, unusedValue: '202.50', difference: '697.50', financialAction: 'COLLECT',
+    sourceExpiry: '2027-04-29', targetExpiry: '2027-05-08', validityResetApplied: true });
+  const { body: confirmed } = await post(path, { targetPlanId, previewVersion: quote.previewVersion,
+    acceptedDifference: '697.50', paymentReceived: true }, desk).expect(201);
+  expect(confirmed.destination).toMatchObject({ originalExpiryDate: '2027-05-08', planType: 'UNLIMITED' });
+  const destination = confirmed.destination;
+
+  clock('2027-04-09');
+  expect((await use('2027-04-09')).subscriptionId).toBe(destination.id);
+  const policy = value => {
+    const req = api.put('/api/settings/consumption').set('Cookie', manager.cookie + '; ' + csrf.headers['set-cookie'][0].split(';')[0]);
+    return req.set('Origin', origin).set('X-CSRF-Token', csrf.body.token)
+      .send({ simultaneous: true, policy: value }).expect(200);
+  };
+  await policy('PACKAGE_FIRST');
+  try {
+    clock('2027-04-10');
+    expect((await use('2027-04-10')).subscriptionId).toBe(pack.id);
+    expect((await use('2027-04-10', destination.id)).subscriptionId).toBe(destination.id);
+  } finally {
+    await policy('UNLIMITED_FIRST');
+  }
+  expect(await credits(monthly)).toMatchObject({ state: 'REPLACED', consumed: 1, remaining: 3, available: 0 });
+  expect(await credits(pack)).toMatchObject({ state: 'ACTIVE', consumed: 2, remaining: 8,
+    available: 8, effectiveExpiry: '2027-05-07' });
+  expect(await credits(destination)).toMatchObject({ state: 'ACTIVE', consumed: 2, effectiveExpiry: '2027-05-08' });
+
+  const { body: chain } = await read(mine + '/' + monthly.id + '/conversions');
+  expect(chain.subscriptions.map(sub => sub.id)).toEqual([monthly.id, destination.id]);
+  expect(chain.conversions).toMatchObject([{ sourceId: monthly.id, targetId: destination.id, direction: 'UPGRADE' }]);
+  expect(chain.entries.map(entry => entry.amount)).toEqual(['270.00', '697.50']);
+  expect(chain.obligations).toEqual([]);
+
+  const { body: finance } = await api.get('/api/members/' + member.id + '/financial-history')
+    .set('Cookie', manager.cookie).expect(200);
+  expect(finance.chains).toHaveLength(2);
+  expect(finance.chains).toEqual(expect.arrayContaining([
+    expect.objectContaining({ rootSubscriptionId: monthly.id, collected: '270.00',
+      totalCollected: '967.50', netCashFlow: '967.50', totalRefundObligations: '0.00' }),
+    expect.objectContaining({ rootSubscriptionId: pack.id, collected: '620.00',
+      totalCollected: '620.00', netCashFlow: '620.00', totalRefundObligations: '0.00' }),
+  ]));
+  expect(finance.entries.map(entry => entry.amount)).toEqual(['270.00', '620.00', '697.50']);
+  expect(finance.obligations).toEqual([]);
+
+  clock('2027-05-07');
+  expect(await credits(pack)).toMatchObject({ state: 'EXPIRED', remaining: 8, available: 0 });
+  expect(await credits(destination)).toMatchObject({ state: 'ACTIVE' });
+  clock('2027-05-08');
+  expect(await credits(destination)).toMatchObject({ state: 'EXPIRED' });
+});

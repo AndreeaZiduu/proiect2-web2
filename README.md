@@ -40,7 +40,7 @@ conturile folosite. Nu modifică datele de producție.
 
 ## Twist și date reale
 
-Stadiu PARTIAL. Etapa 4.3 adaugă schema conversiilor și a istoricului financiar. Calculele financiare și calendaristice sunt testate separat. Confirmarea conversiilor, încasările, rezervările și demonstrația integrală rămân de implementat sau verificat. Vezi [matricea P35](docs/REQUIREMENTS.md).
+Stadiu PARTIAL. Am închis 4.7.3.9 pentru mecanismul contractual și financiar al înghețărilor retroactive omise. Conversiile, încasările și restituirile sunt integrate în API. Rezervările și demonstrația integrală a twist-ului rămân de realizat. Vezi [matricea P35](docs/REQUIREMENTS.md).
 
 [Interviul](INTERVIEW.md) și [planurile](PLANS.md) separă oferta NOR de produsele academice. Local, după migrare și verificarea bazei indicate de `DATABASE_URL`, `npm run db:seed-catalog` încarcă serviciile și cele 8 oferte NOR. Apoi `npm run db:seed-academic-catalog` adaugă cele 12 oferte academice. Repetarea comenzilor păstrează prețurile editate. Niciuna nu creează ferestre off-peak sau încasări.
 

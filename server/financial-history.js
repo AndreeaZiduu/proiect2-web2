@@ -65,7 +65,9 @@ function project(rows, role, asOf) {
         }
         const approvedAt = new Date(item.snapshot.approval.approvedAt);
         const payment = movements.get(settlementId);
-        const adjustment = { id, amount: amount.toFixed(2), currency, approvedAt, explanation: null };
+        const explanation = owner && item.snapshot.version === 1 && item.snapshot.kind === 'OMITTED_FREEZE'
+          ? 'Recalculare determinată de înregistrarea unei perioade de suspendare omise.' : null;
+        const adjustment = { id, amount: amount.toFixed(2), currency, approvedAt, explanation };
         if (approvedAt > asOf) continue;
         if (amount.lt(0)) {
           const state = paymentState(refundDue(approvedAt), payment, asOf);

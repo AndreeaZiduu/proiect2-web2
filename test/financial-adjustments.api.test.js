@@ -732,3 +732,21 @@ it('keeps negative approvals separate across a local day boundary and invalidate
   expect(pending.map(r => r.id).sort()).toEqual([first.body.adjustmentId, second.body.adjustmentId].sort());
   expect(pending.every(r => r.amount === '120.00' && r.status === 'PENDING')).toBe(true);
 });
+
+it('D-054 explains an approved omitted freeze to its owner without exposing internal evidence', async () => {
+  const id = await buy(eight);
+  clock('2027-04-10');
+  const data = await approval(id, { reason: 'Internal manager note for audit only' });
+  const key = randomUUID();
+  const { body: accepted } = await approve(data, key).expect(201);
+  const path = '/api/me/subscriptions/' + id + '/conversions';
+  const { body } = await api.get(path).set('Cookie', member.cookie).expect(200);
+  expect(body.adjustments).toMatchObject([{ id: accepted.adjustmentId,
+    explanation: 'Recalculare determinată de înregistrarea unei perioade de suspendare omise.' }]);
+  for (const privateValue of [data.reason, data.previewVersion, key, manager.id, 'requestFingerprint',
+    'operatorId', 'operationKey', 'snapshot', 'evidence', 'financialDeficit']) {
+    expect(JSON.stringify(body)).not.toContain(privateValue);
+  }
+  const other = await session('MEMBER');
+  await api.get(path).set('Cookie', other.cookie).expect(404);
+});

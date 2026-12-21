@@ -10,6 +10,5 @@
 ## Q-020 · Care este unitatea economică a unei înghețări omise care modifică mai multe conversii?
 - **Status:** answered
 - **Answer:** Titulara a ales varianta B. O singură aprobare produce o singură ajustare pe lanț și monedă conform [D-061](../decisions/conversii.md). Pentru +120 RON și −120 RON din aceeași corecție păstrăm ambele diferențe și auditul, cu rezultat economic zero. Aprobările distincte rămân independente.
-- **Evidence:** Confirmarea explicită a titularei din 20.12.2026 pentru 4.7.3.9.3–4.7.3.9.4. Simularea de la 5c609b2 încă semnalează decizia în așteptare pentru diferențe multiple. Alinierea la D-061 urmează în implementare.
+- **Evidence:** Confirmarea explicită a titularei din 20.12.2026 pentru 4.7.3.9.3–4.7.3.9.4. În ed8f1f9, [aggregateSettlements](../../../server/contract-reconstruction.js) aplică D-061. [Testele unitare](../../../test/contract-corrections.test.js) verifică semnele și precizia, iar [testul API](../../../test/financial-adjustments.api.test.js) confirmă aprobarea cu rezultat zero și fără mișcare de numerar.
 - **Who answers:** Titulara proiectului.
-- **Confirmed:** 2026-12-20

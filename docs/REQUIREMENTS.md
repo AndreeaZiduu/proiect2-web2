@@ -2,7 +2,7 @@
 
 Acest document consemnează regulile generale aprobate pentru P35 în urma evaluării P10. [Commitul P10 evaluat](https://github.com/AndreeaZiduu/proiect-web2/commit/e27ed539a6f9c1509abf6f41e4449199370873ca) este citat **doar pentru informare**. Vezi [scopul și stack-ul](../README.md). REQ-001–025 păstrează starea inițială. [Matricea P35](#matrice-p35) urmărește progresul separat.
 
-**Condiție obligatorie din catalog.** Minimum **10 teste relevante trebuie să treacă în GitHub Actions**. Dovada este o rulare reușită asociată commitului predat, cu numărul de teste vizibil în sumar sau în raportul suitei. Rularea locală completează această dovadă.
+**Praguri de testare.** REQ-001 și P35-G08 cer minimum **10 teste relevante în GitHub Actions** pentru revizia predată. P35-DOD02 cere minimum **8 teste dedicate pro-rata și înghețărilor**, inclusiv suprapuneri respinse și lună de 28 de zile (catalog, p. 101). Aceleași teste relevante pot conta la ambele praguri dacă trec în CI. Opt teste singure nu acoperă pragul general. [CI pe ed8f1f9](https://github.com/AndreeaZiduu/proiect2-web2/actions/runs/50741047535) a raportat 633 teste trecute, inclusiv 40 în conversion-pricing și 27 în conversion-validity. Reverificăm dovezile pe SHA-ul predat.
 
 Statusul `neimplementat` indică o regulă generală pentru care lipsește încă mecanismul de aplicare. `De verificat` indică o regulă cu dovadă de colectat. `Aplicabil condiționat` indică o regulă care se activează dacă funcționalitatea respectivă intră în scopul aprobat.
 
@@ -131,7 +131,7 @@ TODO indică lipsa implementării sau a dovezii. PARTIAL indică acoperire incom
 | ID | Cerință | Status | Cod (fișier:linie) | Test (nume) | Dovadă live sau pas de verificare |
 |---|---|---|---|---|---|
 | P35-DOD01 | Orar și abonamente reale live, rezervare și check-in QR de pe telefon | TODO | — | — | Parcurge fluxul integral pe URL-ul public. |
-| P35-DOD02 | Cel puțin 8 teste pro-rata și înghețări, inclusiv suprapuneri respinse și lună de 28 zile | PARTIAL | server/subscriptions.js:35 | recomputes expiry from the original after successful writes and preserves history | Testele locale de înghețare există. Lipsesc testele pro-rata și confirmarea în CI pentru revizia predată. Identifică testele în CI. |
+| P35-DOD02 | Cel puțin 8 teste pro-rata și înghețări, inclusiv suprapuneri respinse și lună de 28 zile | PARTIAL | test/conversion-pricing.test.js:66, test/conversion-validity.test.js:20,148 | 28 zile, rotunjiri și respingerea suprapunerilor | Prag demonstrat în CI pe ed8f1f9. De reconfirmat pe revizia predată. |
 | P35-DOD03 | Promovare automată cu termen | TODO | — | — | Test cu timp simulat și verificare live. |
 | P35-DOD04 | Plata unei luni reale coincide cu calculul manual al managerului sau diferența este explicată | TODO | — | — | Atașează comparația verificabilă. |
 | P35-DOD05 | Validarea regulilor de către manager | TODO | — | — | Înregistrează feedbackul după demo în INTERVIEW.md. |

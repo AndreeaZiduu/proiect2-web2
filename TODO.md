@@ -10,6 +10,7 @@ Ordinea aprobată urmează Laboratorul 2, pp. 13 și 20. [Matricea](docs/REQUIRE
 - [ ] Verifică pe revizia predată existența documentelor, istoricul pe minimum trei zile și predarea checkpointului.
 
 ## Nucleu · obiectiv 20 decembrie
+- [x] 4.7.3.9 · Simulare, aprobare tranzacțională și aplicarea ajustărilor pentru înghețări retroactive omise (D-059–D-062, ed8f1f9). [CI verificat](https://github.com/AndreeaZiduu/proiect2-web2/actions/runs/50741047535). Q-019 rămâne deschisă.
 - [x] Model, intervale normalizate, expirare și teste locale pentru limite și concurență.
 - [ ] Confirmă Q-013 și Q-016, integrează regulile în API și UI. Continuă cu pro-rata, pachete, prezențe și plata instructorilor pe baza regulilor confirmate.
 - [x] Machete aprobate pentru login și selectarea rolului. API C-002, deconectare și Q-015 implementate local.

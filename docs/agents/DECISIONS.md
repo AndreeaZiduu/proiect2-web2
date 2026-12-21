@@ -46,6 +46,31 @@
 - D-039 · Configurarea simultaneității
 - D-040 · Alegerea manuală
 
+### [Conversii](decisions/conversii.md)
+- D-041 · Catalog și compatibilitate
+- D-042 · Pro-rata și rotunjire pe lanț
+- D-043 · Durata și resetarea unică
+- D-044 · Unlimited adaptat și zile active
+- D-045 · Direcția comercială și rolul activ
+- D-046 · Încasări dovedite și reconciliere
+- D-047 · Restituiri în nouă zile calendaristice
+- D-048 · Reconcilierea înghețărilor
+- D-049 · Configurarea și selecția off-peak
+- D-050 · Înlocuire atomică și independența achizițiilor
+- D-051 · Reconstituirea și corectarea drepturilor contractuale
+- D-052 · Obligația retroactivă și scadența locală
+- D-053 · Restituirea efectivă și titularul dezactivat
+- D-054 · Vizibilitatea istoricului financiar
+- D-055 · Sold contractual, obligații și flux de numerar
+- D-056 · Reconcilierea indicatorilor pe perioade
+- D-057 · Ajustări pozitive neachitate
+- D-058 · Conversii care nu agravează deficitul
+- D-059 · Înghețări retroactive omise și lanțul afectat
+- D-060 · Continuitatea valorilor exacte după corecție
+- D-061 · O ajustare economică pentru o înghețare retroactivă omisă
+- D-062 · Persistența corecțiilor contractuale aprobate
+- D-063 · Actualizarea ferestrelor off-peak cere o listă nevidă
+
 ---
 
 ## D-001 · AWS Lightsail pentru producția P35

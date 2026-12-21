@@ -1,4 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import { canManageSubscriptions, lockOperator } from './authorization.js';
+import { validWindows } from './subscription-selection.js';
 import { lockSettings } from './consumption-settings.js';
 // Inputs are already normalized civil dates (YYYY-MM-DD), never local timestamps.
 // endExclusive is the first day outside a freeze. The studio uses civil days in Europe/Bucharest.
@@ -164,6 +166,21 @@ async function activateInTransaction(tx, accountId, planId, instant, id, context
   if (context) await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${id}::text, 0))`;
   await lockMember(tx, accountId);
   const settings = await lockSettings(tx);
+  // One statement keeps the commercial terms and service in the same PostgreSQL snapshot.
+  const readPlan = () => tx.$queryRaw`
+    SELECT p."freezeEligible", p.source, p.type, p.price, p.currency, p."sessionLimit", p."serviceId",
+           p."validityUnit", p."validityValue", s.type AS "serviceType", s."durationMinutes",
+           (SELECT json_agg(json_build_object('weekday', w.weekday, 'startMinute', w."startMinute",
+               'endMinute', w."endMinute") ORDER BY w.weekday, w."startMinute", w."endMinute")
+            FROM "OffPeakWindow" w WHERE w."planId" = p.id) AS windows
+    FROM "SubscriptionPlan" p LEFT JOIN "Service" s ON s.id = p."serviceId"
+    WHERE p.id = ${planId}::uuid`;
+  let [plan] = await readPlan();
+  if (plan?.type === 'OFF_PEAK') {
+    // Wait for an off-peak update, then read the windows from a fresh statement.
+    await tx.$queryRaw`SELECT id FROM "SubscriptionPlan" WHERE id = ${planId}::uuid FOR KEY SHARE`;
+    [plan] = await readPlan();
+  }
   if (context) {
     if (!canManageSubscriptions(context) || !await lockOperator(tx, context)) throw new Error('ACCESS_DENIED');
     const receipt = await tx.subscription.findUnique({ where: { id } });
@@ -174,7 +191,8 @@ async function activateInTransaction(tx, accountId, planId, instant, id, context
     }
   }
   await requireMember(tx, accountId);
-  const startDate = studioDate(context ? new Date() : instant);
+  const activatedAt = context ? new Date() : instant;
+  const startDate = studioDate(activatedAt);
   if (!settings.simultaneous) {
     const current = (await portfolio(tx, accountId, startDate))
       .filter(row => ['ACTIVE', 'FROZEN'].includes(row.state));
@@ -182,20 +200,24 @@ async function activateInTransaction(tx, accountId, planId, instant, id, context
     if (current.some(row => !row.planType)) throw new Error('UNKNOWN_TERMS');
   }
 
-  // One statement keeps the commercial terms and service in the same PostgreSQL snapshot.
-  const [plan] = await tx.$queryRaw`
-    SELECT p."freezeEligible", p.source, p.type, p.price, p.currency, p."sessionLimit", p."serviceId",
-           p."validityUnit", p."validityValue", s.type AS "serviceType", s."durationMinutes"
-    FROM "SubscriptionPlan" p LEFT JOIN "Service" s ON s.id = p."serviceId"
-    WHERE p.id = ${planId}::uuid`;
   if (!plan) throw new Error('PLAN_NOT_FOUND');
   if (!canActivatePlan(plan)) throw new Error('INCOMPLETE_PLAN');
   const expiry = calculateOriginalExpiry(startDate, plan.validityValue, plan.validityUnit);
+  const subscriptionId = id ?? randomUUID();
+  const days = plan.type === 'UNLIMITED' ? day(expiry) - day(startDate) : null;
+  // Express the exact decimal as a fraction of a ban, even for legacy tariff scales.
+  const digits = Math.max(2, plan.price.decimalPlaces());
   return tx.subscription.create({ data: {
-    id, accountId, planId, startDate: new Date(startDate), originalExpiryDate: new Date(expiry),
+    id: subscriptionId, rootSubscriptionId: subscriptionId, activatedAt,
+    validityUnit: plan.validityUnit, validityValue: plan.validityValue, planSource: plan.source,
+    referencePrice: plan.price, contractNumerator: plan.price.toFixed(digits).replace('.', ''),
+    contractDenominator: (10n ** BigInt(digits - 2)).toString(),
+    grantedActiveDays: days, referenceDays: days,
+    offPeakWindows: plan.type === 'OFF_PEAK' ? plan.windows : undefined,
+    accountId, planId, startDate: new Date(startDate), originalExpiryDate: new Date(expiry),
     purchasePrice: plan.price, currency: plan.currency, initialSessionLimit: plan.sessionLimit,
     planType: plan.type, serviceId: plan.serviceId, serviceType: plan.serviceType,
-    freezeEligible: plan.sessionLimit === 1 ? false : plan.freezeEligible,
+    freezeEligible: plan.freezeEligible,
     durationMinutes: plan.durationMinutes,
   } });
 }
@@ -206,34 +228,64 @@ export async function listSubscriptions(db, accountId, date, subscriptionId = nu
   day(date);
   // A concurrent purchase and freeze must appear together or neither should appear.
   const rows = await db.$queryRaw`
-    SELECT s.*, COALESCE((
+    SELECT s.*, coalesce(c."baseExpiryDate", (prior.data->>'originalExpiryDate')::date) AS "correctedBase",
+      (prior.data->>'effectiveExpiryDate')::date AS "correctedExpiry", c."grantedActiveDays" AS "correctedDays",
+      c."contractNumerator" AS "correctedNumerator", c."contractDenominator" AS "correctedDenominator", incoming."sourceId", outgoing."targetId", COALESCE((
       SELECT json_agg(json_build_object('startDate', f."startDate", 'endExclusive', f."endExclusive"))
-      FROM "SubscriptionFreeze" f WHERE f."subscriptionId" = s.id
+      FROM "SubscriptionFreeze" f WHERE f."subscriptionId" = s.id AND f."processedAt" IS NULL
     ), '[]'::json) AS history
     FROM "Subscription" s
+    LEFT JOIN "ContractCorrection" c ON c."subscriptionId" = s.id AND NOT EXISTS
+      (SELECT FROM "ContractCorrection" n WHERE n."previousAdjustmentId" = c."adjustmentId")
+    LEFT JOIN LATERAL (
+      SELECT data FROM "ContractCorrection" head
+      JOIN "FinancialAdjustment" a ON a.id=head."adjustmentId",
+      jsonb_array_elements(a.snapshot #> '{corrected,subscriptions}') data
+      WHERE s."replacedAt" IS NOT NULL AND head."rootSubscriptionId"=s."rootSubscriptionId"
+        AND head."subscriptionId" <> s.id AND data->>'subscriptionId'=s.id::text
+        AND NOT EXISTS (SELECT FROM "ContractCorrection" n WHERE n."previousAdjustmentId"=head."adjustmentId")
+    ) prior ON true
+    LEFT JOIN "SubscriptionConversion" incoming ON incoming."targetId" = s.id
+    LEFT JOIN "SubscriptionConversion" outgoing ON outgoing."sourceId" = s.id
     WHERE s."accountId" = ${accountId}::uuid AND (${subscriptionId}::uuid IS NULL OR s.id = ${subscriptionId}::uuid)
     ORDER BY s."startDate" DESC, s.id ASC`;
-  return rows.map(({ history, ...row }) => {
-    const effectiveExpiry = calculateEffectiveExpiry(iso(row.originalExpiryDate), history);
-    const state = calendarState(iso(row.startDate), effectiveExpiry, history, date);
+  return rows.map(({ history, correctedBase, correctedExpiry, correctedDays, correctedNumerator, correctedDenominator, ...row }) => {
+    if (correctedBase) row.originalExpiryDate = correctedBase;
+    if (correctedNumerator) Object.assign(row, { grantedActiveDays: correctedDays,
+      contractNumerator: correctedNumerator, contractDenominator: correctedDenominator });
+    const effectiveExpiry = correctedExpiry ? iso(correctedExpiry) : calculateEffectiveExpiry(iso(row.originalExpiryDate), history);
+    const state = row.replacedAt ? 'REPLACED' : calendarState(iso(row.startDate), effectiveExpiry, history, date);
     return { ...row, state, effectiveExpiry };
   });
 }
 
-function canActivatePlan(plan) {
-  // Off-peak windows and single-session validity are still open in Q-013.
-  return !(!plan.source || !plan.serviceId || !plan.validityUnit || !plan.validityValue ||
-      !/^[A-Z]{3}$/.test(plan.currency ?? '') || !plan.price.isFinite() || plan.price.isNegative() ||
-      plan.type === 'OFF_PEAK' || (plan.type === 'PACKAGE') !== (plan.sessionLimit !== null));
+export function canActivatePlan(plan) {
+  if (!plan.source || !plan.serviceId || !plan.validityUnit || !plan.validityValue ||
+      !/^[A-Z]{3}$/.test(plan.currency ?? '') || !plan.price.isFinite() || plan.price.isNegative()) return false;
+  if (plan.type === 'UNLIMITED') return plan.sessionLimit === null;
+  // Single sessions belong to a concrete booking, even if an old plan has a duration.
+  if (!(plan.sessionLimit > 1)) return false;
+  return plan.type === 'PACKAGE' || (plan.type === 'OFF_PEAK' && validWindows(plan.windows));
 }
 
-export async function publicCatalog(db) {
+export function publicCatalog(db) {
+  return listCatalog(db, false);
+}
+
+export function commercialCatalog(db) {
+  return listCatalog(db, true);
+}
+
+async function listCatalog(db, commercial) {
   const rows = await db.$queryRaw`
     SELECT s.name AS "serviceName", s.type AS "serviceType", s."durationMinutes",
            p."serviceId", p.id, p.name, p.type, p.price, p.currency, p."sessionLimit",
-           p."validityUnit", p."validityValue", p.source
+           p."validityUnit", p."validityValue", p.source,
+           (SELECT json_agg(json_build_object('weekday', w.weekday, 'startMinute', w."startMinute",
+               'endMinute', w."endMinute"))
+            FROM "OffPeakWindow" w WHERE w."planId" = p.id AND ${commercial}::boolean) AS windows
     FROM "Service" s JOIN "SubscriptionPlan" p ON p."serviceId" = s.id
-    WHERE p.source = 'NOR' ORDER BY s.name, s.id, p.price, p.id`;
+    WHERE p.source = 'NOR' OR (${commercial}::boolean AND p.source = 'ACADEMIC') ORDER BY s.name, s.id, p.price, p.id`;
   const services = new Map();
   for (const row of rows) {
     const { serviceId, serviceName, serviceType, durationMinutes, id, name, type, price,
@@ -241,8 +293,15 @@ export async function publicCatalog(db) {
     if (!services.has(serviceId)) {
       services.set(serviceId, { id: serviceId, name: serviceName, type: serviceType, durationMinutes, plans: [] });
     }
+    const canActivate = canActivatePlan(row);
+    let unavailableReason = null;
+    if (!canActivate) {
+      if (sessionLimit === 1) unavailableReason = 'BOOKING_REQUIRED';
+      else if (type === 'OFF_PEAK' && !validWindows(row.windows)) unavailableReason = 'OFF_PEAK_NOT_CONFIGURED';
+      else unavailableReason = 'INCOMPLETE_PLAN';
+    }
     services.get(serviceId).plans.push({ id, name, type, price: money(price), currency,
-      sessionLimit, validityUnit, validityValue, canActivate: canActivatePlan(row) });
+      sessionLimit, validityUnit, validityValue, canActivate, ...(commercial ? { source: row.source, unavailableReason } : {}) });
   }
   return [...services.values()];
 }
@@ -256,6 +315,8 @@ export function subscriptionView(row) {
   const { id, planId, serviceId, planType, serviceType, durationMinutes, currency, initialSessionLimit } = row;
   const originalExpiryDate = iso(row.originalExpiryDate);
   return { id, planId, serviceId, planType, serviceType, durationMinutes, currency, initialSessionLimit,
+    ...(row.sourceId || row.targetId ? { rootSubscriptionId: row.rootSubscriptionId,
+      sourceId: row.sourceId, targetId: row.targetId } : {}),
     purchasePrice: money(row.purchasePrice), startDate: iso(row.startDate), originalExpiryDate,
     effectiveExpiry: row.effectiveExpiry ?? originalExpiryDate, state: row.state ?? 'ACTIVE' };
 }

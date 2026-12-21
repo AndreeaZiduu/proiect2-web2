@@ -36,11 +36,27 @@ authentication and a PostgreSQL-backed health check.
 
 ## Catalog și activare · D-022–D-024
 
-După migrare, comanda `npm run db:seed-catalog` încarcă în baza indicată de DATABASE_URL cele două servicii și cele opt opțiuni NOR din [PLANS.md](../../PLANS.md). Este o operație explicită, într-o singură tranzacție. Cheile stabile previn duplicatele. La repetare se inserează doar pozițiile lipsă. Prețurile modificate rămân intacte. Produsele academice sunt distincte și nu primesc tarife implicite.
+După migrare, comanda `npm run db:seed-catalog` încarcă în baza indicată de DATABASE_URL cele două servicii și cele opt opțiuni NOR din [PLANS.md](../../PLANS.md). Este o operație explicită, într-o singură tranzacție. Cheile stabile previn duplicatele. La repetare se inserează doar pozițiile lipsă. Prețurile modificate rămân intacte. Comanda separată `npm run db:seed-academic-catalog` folosește serviciile existente și adaugă numai ofertele academice lipsă. Migrările nu rulează aceste comenzi.
 
-Motorul intern primește un instant de activare de la server și o tranzacție Prisma. Verifică titularul activ cu rol MEMBER, apoi salvează condițiile achiziției și expirarea inițială. Duratele comune ambelor servicii sunt o decizie de produs. Valabilitatea necunoscută pentru ședința separată și lipsa ferestrelor off-peak împiedică activarea acestor produse. Datele istorice fără condiții cunoscute rămân citibile cu câmpuri nule.
+Motorul intern primește un instant de activare de la server și o tranzacție Prisma. Verifică titularul activ cu rol MEMBER, apoi salvează condițiile achiziției și expirarea inițială. Duratele comune ambelor servicii sunt o decizie de produs. Ședința unică se va cumpăra la rezervare. Un pachet off-peak se poate activa numai cu ferestre configurate. Citim planul, serviciul și ferestrele într-o singură instrucțiune și păstrăm condițiile acordate. Datele istorice fără condiții cunoscute rămân citibile cu câmpuri nule.
 
 Listarea pe membru determină starea calendaristică la data cerută (NOT_STARTED, ACTIVE, FROZEN sau EXPIRED). ACTIVE nu garantează soldul sau eligibilitatea pentru o clasă. Aceste verificări și autorizarea HTTP urmează separat.
+
+## Persistența conversiilor · Etapa 4.3
+
+Conexiunile adaptorului Prisma folosesc UTC pentru momentele absolute. Datele comerciale se determină în Europe/Bucharest. OffPeakWindow păstrează ziua ISO (luni = 1) și limitele în minute locale [început, sfârșit). Activarea creează o rădăcină proprie și păstrează prețul de referință, fracția exactă în bani, valabilitatea și, după caz, zilele Unlimited sau ferestrele acordate. Migrarea nu deduce aceste câmpuri pentru achiziții istorice.
+
+SubscriptionConversion leagă sursa și destinația prin aceeași rădăcină, același titular și același serviciu. Cheile unice, indexul parțial pentru resetare și verificarea predecesorului protejează lanțul. Diferența și resturile sunt fracții cu componente întregi NUMERIC. Decontarea este în unități monetare cu cel mult două zecimale. SubscriptionFreeze păstrează legătura spre intervalul transferat sau motivul anulării.
+
+FinancialEntry consemnează o mișcare efectivă, RefundObligation o datorie cu scadență locală, iar FinancialAdjustment o ajustare motivată. Activarea nu generează o încasare. Funcțiile și constrângerile SQL din migrări completează relațiile Prisma. C-018 tratează încasările inițiale și incidentele financiare.
+
+## Confirmarea conversiilor · C-014
+
+[conversions.js](../../server/conversions.js) reutilizează citirile ordonate și calculul C-013. Simularea este o citire REPEATABLE READ. Confirmarea folosește READ COMMITTED și blochează cheia, membrul, setările, abonamentele în ordinea ID, oferta, serviciul și ferestrele. Blocarea planului FOR UPDATE protejează și inserările de ferestre prin cheia externă. După reverificarea rolului și sesiunii, reluarea autorizată citește rezultatul salvat înaintea verificării stării sursei.
+
+O operație nouă recalculează drepturile și baza financiară la momentul confirmării. Verifică versiunea și suma acceptate, apoi înregistrează în aceeași tranzacție înlocuirea, condițiile acordate, conversia, auditul și efectele asupra înghețărilor și banilor. Calculul următor folosește fracția contractuală exactă și restul anterior. Tariful standard rămâne în purchasePrice și referencePrice. Încasarea curentă folosește momentul confirmării pentru occurredAt și păstrează separat recordedAt.
+
+Istoricul păstrează sursa REPLACED și intervalele procesate. Calculul expirării și al plafonului anual include numai intervalele cu processedAt nul, inclusiv cele încheiate. Intervalele viitoare transferate prelungesc o singură dată expirarea inițială a destinației. Cele anulate eliberează zilele pe anii corespunzători.
 
 ## Abonamente · D-012 și D-013
 

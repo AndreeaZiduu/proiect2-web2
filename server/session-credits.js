@@ -3,6 +3,18 @@ import { refundable, selectEligibleSubscription } from './subscription-selection
 import { lockOperator, permits } from './authorization.js';
 import { isUuid, listSubscriptions, lockMember, portfolio, requireMember, studioDate } from './subscriptions.js';
 
+// A verified cancellation reverses a ledger debit. It does not record attendance.
+export function verifiedReversal(use, refund) {
+  if (!refund) return false;
+  const valid = refund.kind === 'REFUND' && refund.reversalOfId === use.id &&
+    refund.reservationId === use.reservationId && refund.subscriptionId === use.subscriptionId &&
+    refund.serviceId === use.serviceId && +refund.classStart === +use.classStart &&
+    refund.cancelledAt instanceof Date && Number.isFinite(+refund.cancelledAt) &&
+    refundable(use.classStart, refund.cancelledAt);
+  if (!valid) throw new Error('AMBIGUOUS_ACCESS');
+  return true;
+}
+
 export function balance({ planType, initialSessionLimit: purchased, state }, debited, refunded) {
   if (!planType) return null;
   const consumed = debited - refunded;
@@ -53,9 +65,10 @@ async function prepare(tx, context, input) {
 }
 
 export async function consumeSession(tx, context, input) {
-  const { classStart } = input;
+  const { classStart, durationMinutes } = input;
   if (!isUuid(input.serviceId) || (input.selectedId != null && !isUuid(input.selectedId)) ||
-      !(classStart instanceof Date) || !Number.isFinite(+classStart)) throw new Error('INVALID_REQUEST');
+      !(classStart instanceof Date) || !Number.isFinite(+classStart) ||
+      !Number.isInteger(durationMinutes) || durationMinutes <= 0 || durationMinutes > 1500) throw new Error('INVALID_REQUEST');
   const serviceId = input.serviceId.toLowerCase();
   const selectedId = input.selectedId?.toLowerCase() ?? null;
   const { id, reservationId, policy, use, refund } = await prepare(tx, context, input);
@@ -63,7 +76,7 @@ export async function consumeSession(tx, context, input) {
       +use.classStart !== +classStart))) throw new Error('KEY_CONFLICT');
   if (use) return use;
   const rows = await portfolio(tx, context.accountId, studioDate(classStart));
-  const sub = selectEligibleSubscription(rows, serviceId, policy, selectedId);
+  const sub = selectEligibleSubscription(rows, serviceId, policy, selectedId, classStart, durationMinutes);
   return tx.sessionCreditEntry.create({ data: {
     id, reservationId, kind: 'USE', serviceId, selectedId, classStart,
     subscriptionId: sub.id, createdById: context.accountId,
@@ -78,6 +91,8 @@ export async function refundSession(tx, context, input) {
   if (use.id === id || (refund && +refund.cancelledAt !== +cancelledAt)) throw new Error('KEY_CONFLICT');
   if (refund) return refund;
   if (!refundable(use.classStart, cancelledAt)) return null;
+  const source = await tx.subscription.findUniqueOrThrow({ where: { id: use.subscriptionId }, select: { replacedAt: true } });
+  if (source.replacedAt) throw new Error('SUBSCRIPTION_REPLACED');
   return tx.sessionCreditEntry.create({ data: {
     id, reservationId, cancelledAt, kind: 'REFUND', originalKind: 'USE', reversalOfId: use.id,
     subscriptionId: use.subscriptionId, serviceId: use.serviceId, classStart: use.classStart,

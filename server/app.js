@@ -1,7 +1,13 @@
+import { confirmConversion, previewConversion } from './conversions.js';
+import { recordFinancialOperation } from './collections.js';
+import { listRefunds, settleRefund } from './refunds.js';
+import { approveRetroactive, previewRetroactive } from './financial-adjustments.js';
+import { financialHistory } from './financial-history.js';
+import { listOffPeakSettings, replaceOffPeakWindows } from './commercial-catalog.js';
 import { managerSettings } from './consumption-settings.js';
 import { creditHistory } from './session-credits.js';
 import { freezeHistory, recordFreeze } from './freezes.js';
-import { activateSubscription, isUuid, listSubscriptions, publicCatalog, studioDate, subscriptionView } from './subscriptions.js';
+import { activateSubscription, commercialCatalog, isUuid, listSubscriptions, publicCatalog, studioDate, subscriptionView } from './subscriptions.js';
 import { canManageSubscriptions, permits, hashToken, selectRole, sessionContext, startSession } from './authorization.js';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -231,6 +237,17 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
     };
   }
 
+  app.get('/api/commercial-catalog', authenticated, subscriptionAccess(['MEMBER', 'RECEPTIONIST', 'MANAGER']),
+    async (_request, response) => response.json({ services: await commercialCatalog(db) }));
+
+  const offPeakPath = '/api/settings/off-peak';
+  const offPeakManager = subscriptionAccess(['MANAGER']);
+  app.get(offPeakPath, authenticated, offPeakManager,
+    async (_request, response) => response.json(await listOffPeakSettings(db)));
+  app.put(offPeakPath, authenticated, csrf, offPeakManager, async (request, response) => {
+    response.json(await replaceOffPeakWindows(db, response.locals.context, request.body));
+  });
+
   const settingsPath = '/api/settings/consumption';
   app.get(settingsPath, authenticated, subscriptionAccess(['MANAGER']), async (_request, response) => {
     response.json(await managerSettings(db, response.locals.context));
@@ -241,6 +258,67 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
         Object.keys(request.body).length !== 2) return response.status(400).json({ code: 'INVALID_REQUEST' });
     response.json(await managerSettings(db, response.locals.context, { policy, simultaneous }));
   });
+
+  app.post('/api/subscriptions/:subscriptionId/conversions/preview', authenticated, csrf,
+    subscriptionAccess(['MEMBER', 'RECEPTIONIST', 'MANAGER']), async (request, response) => {
+      const { targetPlanId } = request.body ?? {};
+      if (!isUuid(targetPlanId) || Object.keys(request.body).length !== 1) {
+        return response.status(400).json({ code: 'INVALID_REQUEST' });
+      }
+      const result = await previewConversion(db, response.locals.context,
+        request.params.subscriptionId.toLowerCase(), targetPlanId.toLowerCase(), authSecret);
+      response.status(result.status).json(result.body);
+    });
+
+  const commercial = subscriptionAccess(['RECEPTIONIST', 'MANAGER']);
+  app.post('/api/subscriptions/:subscriptionId/conversions', authenticated, csrf, commercial, async (request, response) => {
+    const result = await confirmConversion(db, response.locals.context, request.params.subscriptionId.toLowerCase(),
+      request.body, request.get('Idempotency-Key'), authSecret);
+    response.status(result.status).json(result.body);
+  });
+
+  app.get('/api/me/subscriptions/:subscriptionId/conversions', authenticated, subscriptionAccess(['MEMBER']),
+    async (request, response) => {
+      const { context } = response.locals;
+      response.json(await financialHistory(db, context, context.accountId, request.params.subscriptionId.toLowerCase()));
+    });
+  app.get('/api/members/:memberId/subscriptions/:subscriptionId/conversions', authenticated, commercial,
+    async (request, response) => {
+      response.json(await financialHistory(db, response.locals.context, request.params.memberId.toLowerCase(),
+        request.params.subscriptionId.toLowerCase()));
+    });
+
+  app.get('/api/members/:memberId/financial-history', authenticated, commercial, async (request, response) => {
+    response.json(await financialHistory(db, response.locals.context, request.params.memberId.toLowerCase()));
+  });
+
+  app.get('/api/refunds', authenticated, async (request, response) => {
+    response.json(await listRefunds(db, response.locals.context, request.query));
+  });
+
+  app.post('/api/refunds/:refundId/settle', authenticated, csrf, subscriptionAccess(['MANAGER']),
+    async (request, response) => {
+      const result = await settleRefund(db, response.locals.context, request.params.refundId.toLowerCase(),
+        request.body, request.get('Idempotency-Key'));
+      response.status(201).json(result);
+    });
+
+  async function recordPayment(request, response) {
+    if (request.route.path === '/api/financial-reconciliations' && request.body?.action === 'APPROVE_RETROACTIVE') {
+      const result = await approveRetroactive(db, response.locals.context, request.body,
+        request.get('Idempotency-Key'), authSecret);
+      return response.status(result.status).json(result.body);
+    }
+    if (request.route.path === '/api/financial-reconciliations' && request.body?.action === 'PREVIEW_RETROACTIVE') {
+      const result = await previewRetroactive(db, response.locals.context, request.body, authSecret);
+      return response.status(result.status).json(result.body);
+    }
+    const result = await recordFinancialOperation(db, response.locals.context, request.body,
+      request.get('Idempotency-Key'), request.params.subscriptionId);
+    response.status(201).json(result);
+  }
+  app.post('/api/subscriptions/:subscriptionId/collections', authenticated, csrf, commercial, recordPayment);
+  app.post('/api/financial-reconciliations', authenticated, csrf, subscriptionAccess(['MANAGER']), recordPayment);
 
   const writeFreeze = '/api/subscriptions/:subscriptionId/freezes';
   app.post(writeFreeze, authenticated, csrf, subscriptionAccess(['MEMBER', 'RECEPTIONIST', 'MANAGER']),
@@ -287,11 +365,14 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
     });
 
   app.use('/api', (error, request, response, next) => {
-    if (request.route?.path !== settingsPath && !/\/(freezes|credits)$/.test(request.route?.path)) return next(error);
+    if (request.route?.path !== settingsPath && request.route?.path !== offPeakPath && !/\/(freezes|credits|conversions|collections|financial-history|financial-reconciliations|refunds|settle)$/.test(request.route?.path)) return next(error);
     const errors = {
+      PLAN_NOT_FOUND: [404], NOT_OFF_PEAK: [422],
+      AMBIGUOUS_ACCESS: [422], REFUND_NOT_FOUND: [404], REFUND_ALREADY_SETTLED: [409], AMBIGUOUS_REFUND: [409],
+      UNVERIFIED_FINANCIAL_BASIS: [409], INVALID_REQUEST: [400], MEMBER_NOT_FOUND: [404], ADJUSTMENT_NOT_FOUND: [404], INSUFFICIENT_BASIS: [422],
       INVALID_DATE: [400], INVALID_INTERVAL: [400], REASON_REQUIRED: [400],
       ACCESS_DENIED: [403], MANAGER_REQUIRED: [403], SUBSCRIPTION_NOT_FOUND: [404],
-      MEMBER_REQUIRED: [409], INELIGIBLE: [409], OUTSIDE_VALIDITY: [409], KEY_CONFLICT: [409],
+      SUBSCRIPTION_REPLACED: [409], MEMBER_REQUIRED: [409], INELIGIBLE: [409], OUTSIDE_VALIDITY: [409], KEY_CONFLICT: [409],
       OVERLAP: [409, 'FREEZE_OVERLAP'], MIN_DAYS: [409, 'MINIMUM_DURATION_NOT_MET'],
       MAX_DAYS: [409, 'ANNUAL_LIMIT_EXCEEDED'],
     };

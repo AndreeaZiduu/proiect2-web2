@@ -139,11 +139,24 @@ Calculul este **ilustrativ**. Tariful contractual și timpul plătit pentru o ș
 
 Următoarele cerințe provin din **Catalogul P35, paginile 99–101**. Ele rămân obligatorii inclusiv atunci când diferă de practica NOR Pilates. [Matricea cerințelor](docs/REQUIREMENTS.md) urmărește separat stadiul implementării.
 
-- **Produse și schimbarea planului (D-016).** Abonament lunar nelimitat, pachet separat de 10 ședințe cu expirare, acces în afara orelor de vârf (*off-peak*), produse simultane, ordine de consum și trecere la un plan superior sau inferior cu calcul pro-rata. Prețurile și regulile acestor produse rămân de stabilit separat de oferta studioului.
+- **Produse și schimbarea planului (D-016).** Abonament lunar nelimitat, pachet separat de 10 ședințe cu expirare, acces în afara orelor de vârf (*off-peak*), produse simultane, ordine de consum și trecere la un plan superior sau inferior cu calcul pro-rata. Tarifele de mai jos și regulile din [D-041–D-050](docs/agents/decisions/conversii.md) sunt decizii academice ale titularei.
 - **Orar și acces.** Clase recurente cu excepții și instanțe rezervabile. La intrare, serverul verifică semnătura codului QR, abonamentul activ și intervalul de acces permis.
 - **Rezervări (D-017, D-020).** Penalizare configurabilă la neprezentare și promovare automată de pe lista de așteptare printr-o sarcină de fundal, cu termen de confirmare salvat.
 - **Înghețări (D-012, D-013, D-018).** Recalcularea expirării, verificarea limitelor și respingerea suprapunerilor, inclusiv la cereri concurente. Numai managerul poate înregistra retroactiv o înghețare, cu motiv.
 - **Remunerare (D-021).** Calculul trebuie să țină cont de prezențele efective și de anulările târzii. Raportul pentru o lună reală trebuie comparat cu rezultatul calculului manual al managerei, iar eventualele diferențe trebuie explicate.
+
+### Catalog academic AMA Pilates · separat de oferta NOR
+
+| Produs | Grup (RON) | Individual (RON) | Durată |
+|---|---:|---:|---|
+| 10 ședințe | 620 | 1100 | 7 săptămâni |
+| Unlimited | 900 | 1700 | 1 lună |
+| Off-peak 1 ședință | 60 | 110 | Participare punctuală |
+| Off-peak 4 ședințe | 220 | 390 | 1 lună |
+| Off-peak 8 ședințe | 400 | 750 | 6 săptămâni |
+| Off-peak 12 ședințe | 590 | 1040 | 2 luni |
+
+În aplicație, ședința unică din ambele cataloage este legată de o instanță rezervată, fără durată proprie, înghețare sau conversie. Integrarea aparține etapei rezervărilor. Pentru off-peak, managerul va configura ferestrele înaintea activării. Catalogul nu include ore implicite.
 
 ## 7. Cazuri pentru testarea twist-ului
 
@@ -166,7 +179,7 @@ Tabelul descrie scenarii de verificat. Numerele din prima coloană identifică r
 
 - **Q-011** — orarul complet, capacitatea grupelor, sălile și înlocuirea instructorilor.
 - **Q-012** — anulările la limită, excepțiile, ordinea promovării și termenul de confirmare.
-- **Q-013** — activarea și valabilitatea pachetelor, ordinea de consum, accesul în afara orelor de vârf, calculul pro-rata și excepțiile medicale.
+- **Q-013** — practica NOR privind activarea, valabilitatea și excepțiile, precum și clarificarea drepturilor istorice necunoscute.
 - **Q-014** — atribuțiile rolurilor, tarifele, durata plătită, anulările și validarea raportului lunar.
 - **Q-016** — limitele înghețărilor, calendarul de referință și cumularea între abonamente la cereri simultane.
 - **Q-017** — aplicarea cerinței academice privind prezențele efective în contextul plății la oră.

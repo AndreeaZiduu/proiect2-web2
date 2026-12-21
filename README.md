@@ -40,11 +40,9 @@ conturile folosite. Nu modifică datele de producție.
 
 ## Twist și date reale
 
-Pe feat/subscription-freezes sunt implementate modelul de date, calculul expirării din intervale normalizate și scrierea tranzacțională internă. Stadiu PARTIAL. Lipsesc integrarea API/UI, contextul de autorizare, pro-rata și validarea reală. Folosește volumul Compose dedicat acestei ramuri. Nu reutiliza baza prototipului cu rol unic.
+Stadiu PARTIAL. Am închis 4.7.3.9 pentru mecanismul contractual și financiar al înghețărilor retroactive omise. Conversiile, încasările și restituirile sunt integrate în API. Rezervările și demonstrația integrală a twist-ului rămân de realizat. Vezi [matricea P35](docs/REQUIREMENTS.md).
 
-Pentru un membru cu abonament lunar, înghețări, schimbare de plan și pachet separat, aplicația trebuie să determine la orice dată expirarea, diferența de plată, soldul ședințelor și ordinea consumului. Plata instructorului depinde de prezențele efective și politica de anulare târzie.
-
-Documentarea studioului, a managerului și a instructorului așteaptă acordul pentru utilizarea informațiilor. În INTERVIEW.md vor intra sursa, data, acordul, răspunsurile și feedbackul după demo. PLANS.md va conține planurile și cazurile reale de calcul. Sunt deschise orarul, prețurile, limitele și calendarul înghețărilor, pro-rata, rotunjirea, ordinea consumului, politica de anulare și no-show, intervalele off-peak și plata instructorilor. Vezi [Q-011–Q-014](docs/agents/OPEN-QUESTIONS.md). Datele sintetice sunt rezervate testelor. Nu există seed de studio.
+[Interviul](INTERVIEW.md) și [planurile](PLANS.md) separă oferta NOR de produsele academice. Local, după migrare și verificarea bazei indicate de `DATABASE_URL`, `npm run db:seed-catalog` încarcă serviciile și cele 8 oferte NOR. Apoi `npm run db:seed-academic-catalog` adaugă cele 12 oferte academice. Repetarea comenzilor păstrează prețurile editate. Niciuna nu creează ferestre off-peak sau încasări.
 
 ## Pornire locală în cinci minute
 

@@ -7,15 +7,18 @@ datasource db {
 }
 
 model Account {
-  creditEntries SessionCreditEntry[]
-  id              String               @id @default(uuid()) @db.Uuid
-  email           String               @unique
-  passwordHash    String
-  enabled         Boolean              @default(true)
-  roles           AccountRole[]
-  sessions        Session[]
-  subscriptions   Subscription[]
-  recordedFreezes SubscriptionFreeze[]
+  creditEntries    SessionCreditEntry[]
+  id               String                   @id @default(uuid()) @db.Uuid
+  email            String                   @unique
+  passwordHash     String
+  enabled          Boolean                  @default(true)
+  roles            AccountRole[]
+  sessions         Session[]
+  subscriptions    Subscription[]
+  recordedFreezes  SubscriptionFreeze[]
+  financialEntries FinancialEntry[]
+  conversions      SubscriptionConversion[]
+  adjustments      FinancialAdjustment[]
 }
 
 enum Role {
@@ -77,78 +80,112 @@ model Service {
 
 model SubscriptionPlan {
   freezeEligible Boolean?
-  catalogKey    String?        @unique
-  source        PlanSource?
-  serviceId     String?        @db.Uuid
-  service       Service?       @relation(fields: [serviceId], references: [id], onDelete: Restrict)
-  currency      String?        @db.VarChar(3)
-  validityValue Int?
-  validityUnit  ValidityUnit?
-  id            String         @id @default(uuid()) @db.Uuid
-  name          String
-  type          PlanType
-  price         Decimal        @db.Decimal
-  sessionLimit  Int?
-  subscriptions Subscription[]
+  catalogKey     String?         @unique
+  source         PlanSource?
+  serviceId      String?         @db.Uuid
+  service        Service?        @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  currency       String?         @db.VarChar(3)
+  validityValue  Int?
+  validityUnit   ValidityUnit?
+  id             String          @id @default(uuid()) @db.Uuid
+  name           String
+  type           PlanType
+  price          Decimal         @db.Decimal
+  sessionLimit   Int?
+  subscriptions  Subscription[]
+  windows        OffPeakWindow[]
 }
 
 model Subscription {
-  creditEntries SessionCreditEntry[]
+  correctionHistory ContractCorrection[] @relation("CorrectionRoot")
+  correctedGrants ContractCorrection[] @relation("CorrectedGrant")
+  creditEntries       SessionCreditEntry[]
   freezeEligible      Boolean?
-  id                  String               @id @default(uuid()) @db.Uuid
-  accountId           String               @db.Uuid
-  planId              String               @db.Uuid
-  startDate           DateTime             @db.Date
-  originalExpiryDate  DateTime             @db.Date
+  id                  String                  @id @default(uuid()) @db.Uuid
+  accountId           String                  @db.Uuid
+  planId              String                  @db.Uuid
+  startDate           DateTime                @db.Date
+  originalExpiryDate  DateTime                @db.Date
   // Null for historical purchases whose terms cannot be reconstructed.
-  purchasePrice       Decimal?             @db.Decimal
-  currency            String?              @db.VarChar(3)
+  purchasePrice       Decimal?                @db.Decimal
+  currency            String?                 @db.VarChar(3)
   initialSessionLimit Int?
   planType            PlanType?
-  serviceId           String?              @db.Uuid
-  service             Service?             @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  serviceId           String?                 @db.Uuid
+  service             Service?                @relation(fields: [serviceId], references: [id], onDelete: Restrict)
   serviceType         ServiceType?
   durationMinutes     Int?
-  account             Account              @relation(fields: [accountId], references: [id], onDelete: Restrict)
-  plan                SubscriptionPlan     @relation(fields: [planId], references: [id], onDelete: Restrict)
+  account             Account                 @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  plan                SubscriptionPlan        @relation(fields: [planId], references: [id], onDelete: Restrict)
   freezes             SubscriptionFreeze[]
+  activatedAt         DateTime?               @db.Timestamptz(3)
+  validityUnit        ValidityUnit?
+  validityValue       Int?
+  planSource          PlanSource?
+  referencePrice      Decimal?                @db.Decimal
+  // Exact contract value in bani, including adapted grants.
+  contractNumerator   Decimal?                @db.Decimal
+  contractDenominator Decimal?                @db.Decimal
+  grantedActiveDays   Int?
+  referenceDays       Int?
+  offPeakWindows      Json?
+  financialEntries    FinancialEntry[]
+  // NULL on legacy rows. A new independent purchase references itself.
+  rootSubscriptionId  String?                 @db.Uuid
+  replacedAt          DateTime?               @db.Timestamptz(3)
+  root                Subscription?           @relation("Chain", fields: [rootSubscriptionId, accountId], references: [id, accountId], onDelete: Restrict, onUpdate: Restrict)
+  grants              Subscription[]          @relation("Chain")
+  outgoing            SubscriptionConversion? @relation("Source")
+  incoming            SubscriptionConversion? @relation("Target")
+  adjustments         FinancialAdjustment[]
 
+  @@unique([id, accountId])
+  @@unique([id, rootSubscriptionId, accountId, serviceId], map: "subscription_chain_identity")
   @@index([accountId])
+  @@index([rootSubscriptionId])
 }
 
 model SubscriptionFreeze {
-  overrideMinimumDuration Boolean @default(false)
-  overrideAnnualLimit Boolean?
-  excessDays          Int?
-  id             String       @id @default(uuid()) @db.Uuid
-  subscriptionId String       @db.Uuid
-  startDate      DateTime     @db.Date
-  endExclusive   DateTime     @db.Date
-  reason         String?
-  createdById    String       @db.Uuid
-  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
-  subscription   Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
-  createdBy      Account      @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  contractCorrection ContractCorrection?
+  overrideMinimumDuration Boolean                 @default(false)
+  overrideAnnualLimit     Boolean?
+  excessDays              Int?
+  id                      String                  @id @default(uuid()) @db.Uuid
+  subscriptionId          String                  @db.Uuid
+  startDate               DateTime                @db.Date
+  endExclusive            DateTime                @db.Date
+  reason                  String?
+  createdById             String                  @db.Uuid
+  createdAt               DateTime                @default(now()) @db.Timestamptz(3)
+  subscription            Subscription            @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  createdBy               Account                 @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  conversionId            String?                 @db.Uuid
+  processedAt             DateTime?               @db.Timestamptz(3)
+  cancellationReason      String?
+  transferredToId         String?                 @unique @db.Uuid
+  conversion              SubscriptionConversion? @relation(fields: [conversionId], references: [id], onDelete: Restrict)
+  transferredTo           SubscriptionFreeze?     @relation("Transfer", fields: [transferredToId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  transferredFrom         SubscriptionFreeze?     @relation("Transfer")
 
   @@index([subscriptionId, startDate])
 }
 
 model SessionCreditEntry {
-  id             String   @id @db.Uuid
-  reservationId  String   @db.Uuid
-  subscriptionId String   @db.Uuid
+  id             String               @id @db.Uuid
+  reservationId  String               @db.Uuid
+  subscriptionId String               @db.Uuid
   kind           String
-  serviceId      String   @db.Uuid
-  classStart     DateTime @db.Timestamptz(3)
-  cancelledAt    DateTime? @db.Timestamptz(3)
-  selectedId     String?  @db.Uuid
-  reversalOfId   String?  @unique @db.Uuid
+  serviceId      String               @db.Uuid
+  classStart     DateTime             @db.Timestamptz(3)
+  cancelledAt    DateTime?            @db.Timestamptz(3)
+  selectedId     String?              @db.Uuid
+  reversalOfId   String?              @unique @db.Uuid
   originalKind   String?
-  createdAt      DateTime @default(now()) @db.Timestamptz(3)
-  createdById    String   @db.Uuid
-  subscription   Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
-  createdBy      Account @relation(fields: [createdById], references: [id], onDelete: Restrict)
-  original       SessionCreditEntry? @relation("Reversal", fields: [reversalOfId, reservationId, subscriptionId, originalKind], references: [id, reservationId, subscriptionId, kind], onDelete: Restrict, onUpdate: Restrict)
+  createdAt      DateTime             @default(now()) @db.Timestamptz(3)
+  createdById    String               @db.Uuid
+  subscription   Subscription         @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  createdBy      Account              @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  original       SessionCreditEntry?  @relation("Reversal", fields: [reversalOfId, reservationId, subscriptionId, originalKind], references: [id, reservationId, subscriptionId, kind], onDelete: Restrict, onUpdate: Restrict)
   reversals      SessionCreditEntry[] @relation("Reversal")
 
   @@unique([reservationId, kind])
@@ -157,7 +194,150 @@ model SessionCreditEntry {
 }
 
 model ConsumptionSettings {
-  id           Int @id
+  id           Int     @id
   simultaneous Boolean @default(true)
-  policy       String @default("UNLIMITED_FIRST")
+  policy       String  @default("UNLIMITED_FIRST")
+}
+
+// ISO weekday (1 = Monday), civil minutes in Europe/Bucharest, [start, end).
+model OffPeakWindow {
+  id          String           @id @default(uuid()) @db.Uuid
+  planId      String           @db.Uuid
+  weekday     Int
+  startMinute Int
+  endMinute   Int
+  plan        SubscriptionPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+
+  @@unique([planId, weekday, startMinute, endMinute])
+}
+
+model FinancialEntry {
+  id                 String                  @id @default(uuid()) @db.Uuid
+  operationKey       String                  @db.Uuid
+  subscriptionId     String                  @db.Uuid
+  operatorId         String                  @db.Uuid
+  kind               String
+  amount             Decimal                 @db.Decimal
+  currency           String                  @db.VarChar(3)
+  occurredAt         DateTime                @db.Timestamptz(3)
+  recordedAt         DateTime                @default(now()) @db.Timestamptz(3)
+  evidence           String?
+  reason             String?
+  subscription       Subscription            @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  operator           Account                 @relation(fields: [operatorId], references: [id], onDelete: Restrict)
+  conversionId       String?                 @unique @db.Uuid
+  conversion         SubscriptionConversion? @relation(fields: [conversionId], references: [id], onDelete: Restrict)
+  refund             RefundObligation?
+  adjustments        FinancialAdjustment[]   @relation("OriginalEntry")
+  resolvedAdjustment FinancialAdjustment?    @relation("AdjustmentSettlement")
+
+  @@unique([operatorId, operationKey])
+  @@index([subscriptionId, occurredAt])
+}
+
+model SubscriptionConversion {
+  id                    String                @id @default(uuid()) @db.Uuid
+  operationKey          String                @db.Uuid
+  operatorId            String                @db.Uuid
+  operatorRole          Role
+  accountId             String                @db.Uuid
+  rootSubscriptionId    String                @db.Uuid
+  serviceId             String                @db.Uuid
+  sourceId              String                @unique @db.Uuid
+  targetId              String                @unique @db.Uuid
+  resetApplied          Boolean
+  confirmedAt           DateTime              @db.Timestamptz(3)
+  effectiveDate         DateTime              @db.Date
+  sourceExpiry          DateTime              @db.Date
+  targetExpiry          DateTime              @db.Date
+  direction             String
+  sourceReferencePrice  Decimal               @db.Decimal
+  targetReferencePrice  Decimal               @db.Decimal
+  currency              String                @db.VarChar(3)
+  grantedUnits          Int
+  consumedUnits         Int
+  // Exact difference and both remainders in bani. Settlement is in currency units.
+  differenceNumerator   Decimal               @db.Decimal
+  differenceDenominator Decimal               @db.Decimal
+  previousNumerator     Decimal               @db.Decimal
+  previousDenominator   Decimal               @db.Decimal
+  remainderNumerator    Decimal               @db.Decimal
+  remainderDenominator  Decimal               @db.Decimal
+  settlement            Decimal               @db.Decimal
+  snapshot              Json
+  operator              Account               @relation(fields: [operatorId], references: [id], onDelete: Restrict)
+  source                Subscription          @relation("Source", fields: [sourceId, rootSubscriptionId, accountId, serviceId], references: [id, rootSubscriptionId, accountId, serviceId], onDelete: Restrict, onUpdate: Restrict, map: "conversion_source")
+  target                Subscription          @relation("Target", fields: [targetId, rootSubscriptionId, accountId, serviceId], references: [id, rootSubscriptionId, accountId, serviceId], onDelete: Restrict, onUpdate: Restrict, map: "conversion_target")
+  freezes               SubscriptionFreeze[]
+  movement              FinancialEntry?
+  refund                RefundObligation?
+  adjustments           FinancialAdjustment[]
+
+  @@unique([operatorId, operationKey])
+  @@unique([sourceId, rootSubscriptionId, accountId, serviceId], map: "conversion_source_identity")
+  @@unique([targetId, rootSubscriptionId, accountId, serviceId], map: "conversion_target_identity")
+  @@index([rootSubscriptionId, confirmedAt])
+}
+
+model RefundObligation {
+  id           String                 @id @default(uuid()) @db.Uuid
+  conversionId String                 @unique @db.Uuid
+  amount       Decimal                @db.Decimal
+  currency     String                 @db.VarChar(3)
+  confirmedAt  DateTime               @db.Timestamptz(3)
+  dueDate      DateTime               @db.Date
+  settlementId String?                @unique @db.Uuid
+  conversion   SubscriptionConversion @relation(fields: [conversionId], references: [id], onDelete: Restrict)
+  settlement   FinancialEntry?        @relation(fields: [settlementId], references: [id], onDelete: Restrict)
+
+  @@index([dueDate])
+}
+
+model FinancialAdjustment {
+  contractCorrection ContractCorrection?
+  id              String                  @id @default(uuid()) @db.Uuid
+  operationKey    String                  @db.Uuid
+  subscriptionId  String                  @db.Uuid
+  operatorId      String                  @db.Uuid
+  conversionId    String?                 @db.Uuid
+  originalEntryId String?                 @db.Uuid
+  settlementId    String?                 @unique @db.Uuid
+  reason          String
+  amount          Decimal                 @db.Decimal
+  currency        String                  @db.VarChar(3)
+  snapshot        Json
+  recordedAt      DateTime                @default(now()) @db.Timestamptz(3)
+  subscription    Subscription            @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  operator        Account                 @relation(fields: [operatorId], references: [id], onDelete: Restrict)
+  conversion      SubscriptionConversion? @relation(fields: [conversionId], references: [id], onDelete: Restrict)
+  originalEntry   FinancialEntry?         @relation("OriginalEntry", fields: [originalEntryId], references: [id], onDelete: Restrict)
+  settlement      FinancialEntry?         @relation("AdjustmentSettlement", fields: [settlementId], references: [id], onDelete: Restrict)
+
+  @@unique([operatorId, operationKey])
+  @@index([subscriptionId])
+}
+
+model ContractCorrection {
+  adjustmentId         String   @id @db.Uuid
+  rootSubscriptionId   String   @db.Uuid
+  subscriptionId       String   @db.Uuid
+  freezeId             String   @unique @db.Uuid
+  previousAdjustmentId String?  @unique @db.Uuid
+  baseExpiryDate       DateTime @db.Date
+  contractNumerator    Decimal  @db.Decimal
+  contractDenominator  Decimal  @db.Decimal
+  grantedActiveDays    Int?
+  referenceDays        Int?
+  remainderNumerator   Decimal  @db.Decimal
+  remainderDenominator Decimal  @db.Decimal
+
+  adjustment   FinancialAdjustment @relation(fields: [adjustmentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  root         Subscription @relation("CorrectionRoot", fields: [rootSubscriptionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  subscription Subscription @relation("CorrectedGrant", fields: [subscriptionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  freeze       SubscriptionFreeze @relation(fields: [freezeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  previous     ContractCorrection? @relation("CorrectionSequence", fields: [previousAdjustmentId], references: [adjustmentId], onDelete: Restrict, onUpdate: Restrict)
+  next         ContractCorrection? @relation("CorrectionSequence")
+
+  @@index([rootSubscriptionId])
+  @@index([subscriptionId])
 }

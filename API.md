@@ -47,15 +47,16 @@ Taburile cu același cookie folosesc ultima selecție confirmată de server. Rec
 `GET /api/catalog` întoarce 200 cu `{ services: [...] }`. Lista poate fi goală.
 Fiecare serviciu include `id, name, type, durationMinutes, plans`. Planurile includ
 `id, name, type, price, currency, sessionLimit, validityValue, validityUnit, canActivate`.
-Prețurile sunt șiruri zecimale cu minimum două zecimale. Ședințele fără valabilitate
-stabilită rămân vizibile cu `canActivate: false`. Produsele academice sunt excluse.
+Prețurile sunt șiruri zecimale cu minimum două zecimale. Ședințele unice rămân vizibile cu `canActivate: false`. Produsele academice sunt excluse.
 
 ## C-006 · Activarea unui abonament
 
 `POST /api/members/:memberId/subscriptions` acceptă exclusiv corpul JSON
 `{ "planId": "<UUID>" }`. Sunt necesare sesiunea cu rol activ MANAGER sau
 RECEPTIONIST, originea autorizată și protecția CSRF de la autentificare.
-Se pot activa și planuri academice complete prin UUID. Serverul stabilește
+Se pot activa și planuri academice complete prin UUID. Ședințele unice sunt
+excluse. Un pachet off-peak necesită ferestre configurate, păstrate la activare.
+Activarea nu atestă încasarea. Serverul stabilește
 data în Europe/Bucharest și salvează condițiile achiziției. Răspunsul 201
 conține `{ subscription }` în formatul C-007 la momentul activării.
 
@@ -82,8 +83,10 @@ a datei activării, apoi după ID crescător. Fiecare abonament include
 `id, planId, serviceId, planType, serviceType, durationMinutes, purchasePrice,
 currency, initialSessionLimit, startDate, originalExpiryDate, effectiveExpiry, state`.
 Datele sunt în format YYYY-MM-DD cu expirarea exclusivă. Stările sunt
-NOT_STARTED, ACTIVE, FROZEN și EXPIRED. Condițiile istorice necunoscute rămân
+NOT_STARTED, ACTIVE, FROZEN, EXPIRED și REPLACED. Condițiile istorice necunoscute rămân
 `null`. Motivele înghețărilor și identitatea operatorului rămân private.
+
+În lanțurile convertite, istoricul include `rootSubscriptionId`, `sourceId` și `targetId` pentru identificarea legăturilor. O sursă REPLACED păstrează soldul istoric și are disponibil zero. Pe destinație, `purchasePrice` reprezintă tariful planului la acordare. Valoarea contractuală ajustată și încasarea efectivă se păstrează separat.
 
 C-006 și C-007 resping parametrii de interogare. Erorile includ 400 pentru
 date invalide, 401 pentru sesiune absentă sau expirată, 403 pentru acces refuzat,
@@ -174,6 +177,8 @@ inexistent sau străin și 409 pentru conflict. Exemple de conflicte sunt
 `FREEZE_OVERLAP`, `MINIMUM_DURATION_NOT_MET`, `ANNUAL_LIMIT_EXCEEDED`,
 `OUTSIDE_VALIDITY`, `INELIGIBLE` și `KEY_CONFLICT`.
 
+În C-009, intervalele procesate păstrează `conversionId` și indică transferul prin `transferredToId` sau anularea prin `cancellationReason`. Aceste înregistrări istorice sunt excluse din recalcularea expirării și a consumului anual. O înghețare nouă pe o sursă înlocuită produce 409.
+
 ## C-010 · Sold și istoric de utilizări
 
 - `GET /api/me/subscriptions/:subscriptionId/credits` cere rolul activ MEMBER și abonamentul propriu.
@@ -192,3 +197,100 @@ Vezi [contractul motorului](docs/agents/CONTRACTS.md#c-011--selecție-utilizare-
 `GET /api/settings/consumption` citește configurația. `PUT /api/settings/consumption` o înlocuiește cu exact două câmpuri JSON, `simultaneous` boolean și `policy` din UNLIMITED_FIRST sau PACKAGE_FIRST. Ambele răspund 200 cu obiectul salvat. Implicit simultaneitatea este activă și prioritatea este UNLIMITED_FIRST.
 
 Ambele cer rolul activ MANAGER. PUT cere originea autorizată și protecția CSRF. Parametrii de interogare și datele invalide produc 400, lipsa sesiunii 401, iar lipsa autorizării 403. Limita corpului JSON este 4 KiB (413). Politica se aplică selecțiilor viitoare. Dezactivarea simultaneității păstrează drepturile existente.
+
+## C-015 · Istoric contractual
+
+Titularul consultă propriul lanț prin `GET /api/me/subscriptions/:subscriptionId/conversions`.
+Recepția și managerul folosesc `GET /api/members/:memberId/subscriptions/:subscriptionId/conversions`.
+Citirea funcționează de la orice verigă, inclusiv una REPLACED, și include achiziția,
+conversiile, condițiile istorice, expirările, încasările, obligațiile și ajustările.
+Achizițiile independente au istorice distincte. Proiecția titularului exclude auditul
+intern. Managerul vede indicatorii financiari ai lanțului verificat.
+
+## C-016 · Registrul și achitarea restituirilor
+
+`GET /api/refunds` cere rol activ MANAGER și acceptă filtrele `memberId` și
+`status` (PENDING, OVERDUE, SETTLED). `refunds` conține obligațiile din conversii
+și ajustări retroactive verificabile. Scadența se calculează în zile calendaristice
+în Europe/Bucharest.
+
+`POST /api/refunds/:refundId/settle` înregistrează plata integrală deja efectuată.
+Cere manager activ, origine autorizată, CSRF și `Idempotency-Key` UUID. Trimiteți
+`{}` pentru plata curentă sau `occurredAt`, `reason` și `evidence` pentru plata
+istorică documentată. Suma și moneda provin din obligație. Răspunsul 201 include
+identificatorul plății și starea SETTLED. Reluarea autorizată cu aceeași cheie
+returnează rezultatul inițial. O cheie diferită pentru o obligație achitată produce
+409. Plata modifică numerarul și obligațiile neachitate. Soldul contractual rămâne
+cel stabilit la recunoașterea obligației.
+
+## C-018 · Încasări și reconciliere
+
+Cele trei rute cer sesiune și rol activ. Pentru POST sunt obligatorii originea autorizată și protecția CSRF. Scrierile cer și `Idempotency-Key` UUID. Folosiți aceeași cheie la reluarea aceleiași operații după o întrerupere. După reverificarea accesului, reluarea identică întoarce același rezultat (201), iar datele incompatibile produc 409. Sumele încasate sau restituite sunt șiruri pozitive cu două zecimale, iar moneda trebuie să corespundă înregistrării. Folosiți o referință unică a mișcării în `evidence`, fără date personale. O referință deja folosită produce 409.
+
+### Încasarea inițială
+
+`POST /api/subscriptions/:subscriptionId/collections` permite recepției și managerului să confirme o sumă primită efectiv pentru achiziția inițială. Corpul conține `amount`, `currency` și opțional `evidence`. Pentru o încasare istorică doar managerul poate furniza `occurredAt` (UTC ISO 8601 cu milisecunde și Z) împreună cu referința documentară obligatorie. Serverul păstrează separat `recordedAt`. Răspunsul conține `entry`.
+
+Activarea nu atestă plata. Încasările parțiale se adună numai pe achiziția respectivă, până la prețul contractual. Lipsa prețului sau depășirea acestuia produce 422. Un istoric fără rădăcină contractuală rămâne neverificat inclusiv după documentarea unei încasări.
+
+### Istoricul financiar
+
+`GET /api/members/:memberId/financial-history` oferă recepției și managerului `entries`, `obligations`, `adjustments` și `chains`. În fiecare lanț, `collected` însumează încasările inițiale, iar `fullyPaid` indică achitarea integrală a achiziției. `refundable` este plafonul dovedit al lanțului după verificarea transferurilor, încasărilor și obligațiilor, inclusiv cele deja plătite. Valoarea null indică o bază nedemonstrată. Drepturile existente rămân intacte.
+
+### Corectarea unei înghețări omise
+
+Managerul folosește `POST /api/financial-reconciliations` cu `action: PREVIEW_RETROACTIVE`, `subscriptionId`, `startDate`, `endExclusive`, `reason` și opțional `overrideMinimumDuration` și `overrideAnnualLimit`. Simularea nu scrie date. Pentru `APPROVE_RETROACTIVE` transmiteți aceleași date factuale și `previewVersion`. La 409 `PREVIEW_STALE` reluați simularea. Serverul recalculează suma. La zero, istoricul păstrează aprobarea fără mișcare de numerar, obligație sau câmp de stare a plății.
+
+### Reconcilierea manuală
+
+`POST /api/financial-reconciliations` este rezervat managerului. Pentru `REPORT` și `SETTLE` trimiteți `subscriptionId`, `amount`, `currency`, `evidence`, `occurredAt` și `action`. Răspunsul conține `entry` și `adjustmentId`.
+
+- `REPORT` cere și `originalOperationKey` pentru operația eșuată și `reason`. Verificați întâi rezultatul operației inițiale. O cheie deja folosită de o mișcare financiară, o conversie sau o aprobare retroactivă, inclusiv una fără numerar, produce 409 `KEY_CONFLICT`. Încasarea fizică rămasă fără conversie și ajustarea se înregistrează atomic. Incidentul apare imediat în istoric cu `settlementId` null. Suma rămâne în afara bazei rambursabile a abonamentului.
+- `SETTLE` cere și `adjustmentId`. Confirmați numai mișcarea efectiv realizată, cu propria referință și o cheie nouă. Pentru un incident REPORT se înregistrează o singură returnare integrală. Pentru o ajustare retroactivă pozitivă verificată se înregistrează o singură încasare integrală. Obligațiile contractuale negative se achită prin C-016. API-ul înregistrează operațiuni efectuate în afara aplicației.
+
+Erorile uzuale sunt 400 pentru cereri invalide, 401 pentru sesiune absentă, 403 pentru acces refuzat, 404 pentru resurse inexistente, 409 pentru conflicte și 422 pentru incompatibilități financiare. Erorile interne produc un răspuns generic 500.
+
+## C-013 · Simularea conversiei
+
+`POST /api/subscriptions/:subscriptionId/conversions/preview` primește exclusiv `{"targetPlanId":"<uuid>"}`. Sunt obligatorii sesiunea, originea autorizată și protecția CSRF. Membrul poate simula pentru propriile abonamente. Recepția și managerul pot simula pentru titularul identificat prin abonament. Simularea citește o singură imagine coerentă a datelor, fără a rezerva drepturi, prețuri sau bani.
+
+Răspunsul 200 conține `eligible`, sursa, destinația, proveniența NOR sau ACADEMIC, tarifele de referință, direcția comercială, consumul, valorile contractuale și suma semnată `difference`. Aceasta este exprimată în moneda contractului cu două zecimale. `financialAction` poate fi COLLECT, REFUND sau NONE. `managerApprovalRequired` este adevărat pentru orice downgrade și orice restituire, inclusiv la EQUIVALENT.
+
+Valorile intermediare zecimale sunt pentru afișare, cu maximum zece zecimale prin trunchiere. `exactBani` păstrează fracțiile exacte în bani prin șirurile întregi `numerator` și `denominator`, inclusiv diferența înaintea decontării și resturile anterior și nou. Numai decontarea se rotunjește monetar.
+
+Expirările sunt exclusive în calendarul Europe/Bucharest. Răspunsul include resetarea, ședințele sau zilele acordate, ferestrele off-peak, înghețările păstrate sau anulate, zilele eliberate și avertismentele. `previewVersion` identifică opac calculul și condițiile relevante. Simularea nu constituie confirmarea operației.
+
+Erorile sunt 400 pentru cerere invalidă, 401 pentru sesiune absentă, 403 pentru lipsa permisiunii, 404 pentru resurse inexistente sau inaccesibile, 409 pentru sursă înlocuită și 422 pentru neeligibilitate. Respingerea comercială include `eligible: false`, `code` și `reasons`. Până la integrarea rezervărilor și prezențelor, utilizările viitoare nereversate și utilizările Unlimited ambigue din ziua curentă produc AMBIGUOUS_ACCESS.
+
+## C-014 · Confirmarea conversiei
+
+`POST /api/subscriptions/:subscriptionId/conversions` cere sesiune, rol activ RECEPTIONIST sau MANAGER, protecția CSRF și antetul `Idempotency-Key` UUID. Operatorul confirmă că titulara a acceptat simularea C-013. Se trimit exclusiv `targetPlanId`, `previewVersion` și `acceptedDifference` (diferența semnată în formatul zecimal cu două cifre din simulare). Numai la diferență pozitivă se adaugă `paymentReceived: true`, după încasarea integrală.
+
+Recepția poate confirma upgrade și echivalență cu plată sau zero. Managerul confirmă personal orice downgrade și orice restituire. La succes, răspunsul 201 include `conversion`, `destination` și `financial`. Acțiunea financiară este COLLECT cu `entryId`, NONE fără mișcare de bani sau REFUND cu `obligationId` și `dueDate` (data locală plus nouă zile calendaristice). REFUND creează o obligație. Plata ei se evidențiază separat.
+
+La 409 `PREVIEW_STALE`, `reason` distinge condițiile schimbate (`CONDITIONS_CHANGED`) de suma acceptată incorect (`ACCEPTED_DIFFERENCE_MISMATCH`). Pentru o incompatibilitate comercială sau financiară care împiedică recalcularea, 422 păstrează motivul C-013. În ambele cazuri cereți o simulare validă și o nouă acceptare. Lipsa confirmării încasării pozitive produce 422 `PAYMENT_CONFIRMATION_REQUIRED`.
+
+După pierderea răspunsului, reluați cererea identică cu cheia inițială. Serverul reverifică accesul înainte de a restitui rezultatul inițial. Datele incompatibile, cheile asociate incidentelor și o nouă operație pe o sursă înlocuită produc 409. Anularea tranzacției nu anulează o încasare fizică. Verificați cheia înainte de orice reluare sau raportare conform C-018.
+
+Celelalte erori sunt 400 pentru cerere invalidă, 401 pentru sesiune absentă, 403 pentru acces refuzat, 404 pentru resursă inexistentă și 500 pentru eroare internă.
+
+## C-017 · Catalog comercial și ferestre off-peak
+
+`GET /api/commercial-catalog` cere rol activ MEMBER, RECEPTIONIST sau MANAGER.
+Răspunsul grupează ofertele în `services[].plans`, cu `source` (NOR sau ACADEMIC),
+`canActivate` și `unavailableReason`. Motivele sunt `OFF_PEAK_NOT_CONFIGURED`,
+`BOOKING_REQUIRED` pentru oferta punctuală și `INCOMPLETE_PLAN` pentru date
+contractuale insuficiente. Pentru o ofertă activabilă motivul este null.
+`GET /api/catalog` rămâne public și servește ofertele NOR.
+
+`GET /api/settings/off-peak` oferă managerului activ lista `plans` cu `planId`
+și `windows`, inclusiv ofertele off-peak încă neconfigurate. Prin
+`PUT /api/settings/off-peak`, managerul transmite `{ planId, windows }` și
+înlocuiește atomic ferestrele ofertei. Ruta cere origine autorizată și CSRF.
+Fiecare fereastră conține `weekday` (1 luni, 7 duminică), `startMinute` inclusiv
+și `endMinute` exclusiv, între 0 și 1440, în Europe/Bucharest. Ferestrele sunt
+evaluate individual. Cererile invalide sau cu duplicate exacte primesc 400.
+O listă goală primește 400 `INVALID_REQUEST` și păstrează ferestrele existente.
+Oferta inexistentă primește 404. O ofertă de alt tip primește 422.
+Răspunsul PUT conține `planId` și ferestrele salvate. Achizițiile existente
+își păstrează ferestrele contractuale.

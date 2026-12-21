@@ -3,10 +3,11 @@ import { recordFinancialOperation } from './collections.js';
 import { listRefunds, settleRefund } from './refunds.js';
 import { approveRetroactive, previewRetroactive } from './financial-adjustments.js';
 import { financialHistory } from './financial-history.js';
+import { listOffPeakSettings, replaceOffPeakWindows } from './commercial-catalog.js';
 import { managerSettings } from './consumption-settings.js';
 import { creditHistory } from './session-credits.js';
 import { freezeHistory, recordFreeze } from './freezes.js';
-import { activateSubscription, isUuid, listSubscriptions, publicCatalog, studioDate, subscriptionView } from './subscriptions.js';
+import { activateSubscription, commercialCatalog, isUuid, listSubscriptions, publicCatalog, studioDate, subscriptionView } from './subscriptions.js';
 import { canManageSubscriptions, permits, hashToken, selectRole, sessionContext, startSession } from './authorization.js';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -236,6 +237,17 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
     };
   }
 
+  app.get('/api/commercial-catalog', authenticated, subscriptionAccess(['MEMBER', 'RECEPTIONIST', 'MANAGER']),
+    async (_request, response) => response.json({ services: await commercialCatalog(db) }));
+
+  const offPeakPath = '/api/settings/off-peak';
+  const offPeakManager = subscriptionAccess(['MANAGER']);
+  app.get(offPeakPath, authenticated, offPeakManager,
+    async (_request, response) => response.json(await listOffPeakSettings(db)));
+  app.put(offPeakPath, authenticated, csrf, offPeakManager, async (request, response) => {
+    response.json(await replaceOffPeakWindows(db, response.locals.context, request.body));
+  });
+
   const settingsPath = '/api/settings/consumption';
   app.get(settingsPath, authenticated, subscriptionAccess(['MANAGER']), async (_request, response) => {
     response.json(await managerSettings(db, response.locals.context));
@@ -353,8 +365,9 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
     });
 
   app.use('/api', (error, request, response, next) => {
-    if (request.route?.path !== settingsPath && !/\/(freezes|credits|conversions|collections|financial-history|financial-reconciliations|refunds|settle)$/.test(request.route?.path)) return next(error);
+    if (request.route?.path !== settingsPath && request.route?.path !== offPeakPath && !/\/(freezes|credits|conversions|collections|financial-history|financial-reconciliations|refunds|settle)$/.test(request.route?.path)) return next(error);
     const errors = {
+      PLAN_NOT_FOUND: [404], NOT_OFF_PEAK: [422],
       AMBIGUOUS_ACCESS: [422], REFUND_NOT_FOUND: [404], REFUND_ALREADY_SETTLED: [409], AMBIGUOUS_REFUND: [409],
       UNVERIFIED_FINANCIAL_BASIS: [409], INVALID_REQUEST: [400], MEMBER_NOT_FOUND: [404], ADJUSTMENT_NOT_FOUND: [404], INSUFFICIENT_BASIS: [422],
       INVALID_DATE: [400], INVALID_INTERVAL: [400], REASON_REQUIRED: [400],

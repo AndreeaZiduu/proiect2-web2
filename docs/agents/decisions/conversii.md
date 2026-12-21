@@ -155,3 +155,10 @@ Reguli academice aprobate pentru implementare după 4.0. [Oferta reală](../../.
 - **Why:** D-060 cere continuitate demonstrabilă inclusiv când se schimbă fracțiunea transmisă. Originalul rămâne disponibil pentru audit.
 - **Evidence:** Modelul restrâns P3 și migrarea incrementală aprobate de titulară pentru 4.7.3.9.3–4.7.3.9.4, [C-018](../contracts/conversii.md).
 - **Confirmed:** 2026-12-20
+
+## D-063 · Actualizarea ferestrelor off-peak cere o listă nevidă
+- **Status:** approved
+- **Rule:** În C-017, PUT /api/settings/off-peak cu windows: [] răspunde 400 INVALID_REQUEST și păstrează configurația existentă.
+- **Why:** Titulara a confirmat comportamentul implementat în Activitatea B.
+- **Evidence:** Clarificarea explicită a titularei proiectului din 21.12.2026 pentru [C-017](../contracts/conversii.md), în aplicarea D-049.
+- **Confirmed:** 2026-12-21

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { canManageSubscriptions, lockOperator } from './authorization.js';
+import { validWindows } from './subscription-selection.js';
 import { lockSettings } from './consumption-settings.js';
 // Inputs are already normalized civil dates (YYYY-MM-DD), never local timestamps.
 // endExclusive is the first day outside a freeze. The studio uses civil days in Europe/Bucharest.
@@ -165,6 +166,8 @@ async function activateInTransaction(tx, accountId, planId, instant, id, context
   if (context) await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${id}::text, 0))`;
   await lockMember(tx, accountId);
   const settings = await lockSettings(tx);
+  // Wait for offer changes before taking the snapshot used to create the purchase.
+  await tx.$queryRaw`SELECT id FROM "SubscriptionPlan" WHERE id = ${planId}::uuid FOR KEY SHARE`;
   if (context) {
     if (!canManageSubscriptions(context) || !await lockOperator(tx, context)) throw new Error('ACCESS_DENIED');
     const receipt = await tx.subscription.findUnique({ where: { id } });
@@ -258,16 +261,27 @@ export function canActivatePlan(plan) {
   if (plan.type === 'UNLIMITED') return plan.sessionLimit === null;
   // Single sessions belong to a concrete booking, even if an old plan has a duration.
   if (!(plan.sessionLimit > 1)) return false;
-  return plan.type === 'PACKAGE' || (plan.type === 'OFF_PEAK' && !!plan.windows?.length);
+  return plan.type === 'PACKAGE' || (plan.type === 'OFF_PEAK' && validWindows(plan.windows));
 }
 
-export async function publicCatalog(db) {
+export function publicCatalog(db) {
+  return listCatalog(db, false);
+}
+
+export function commercialCatalog(db) {
+  return listCatalog(db, true);
+}
+
+async function listCatalog(db, commercial) {
   const rows = await db.$queryRaw`
     SELECT s.name AS "serviceName", s.type AS "serviceType", s."durationMinutes",
            p."serviceId", p.id, p.name, p.type, p.price, p.currency, p."sessionLimit",
-           p."validityUnit", p."validityValue", p.source
+           p."validityUnit", p."validityValue", p.source,
+           (SELECT json_agg(json_build_object('weekday', w.weekday, 'startMinute', w."startMinute",
+               'endMinute', w."endMinute"))
+            FROM "OffPeakWindow" w WHERE w."planId" = p.id AND ${commercial}::boolean) AS windows
     FROM "Service" s JOIN "SubscriptionPlan" p ON p."serviceId" = s.id
-    WHERE p.source = 'NOR' ORDER BY s.name, s.id, p.price, p.id`;
+    WHERE p.source = 'NOR' OR (${commercial}::boolean AND p.source = 'ACADEMIC') ORDER BY s.name, s.id, p.price, p.id`;
   const services = new Map();
   for (const row of rows) {
     const { serviceId, serviceName, serviceType, durationMinutes, id, name, type, price,
@@ -275,8 +289,15 @@ export async function publicCatalog(db) {
     if (!services.has(serviceId)) {
       services.set(serviceId, { id: serviceId, name: serviceName, type: serviceType, durationMinutes, plans: [] });
     }
+    const canActivate = canActivatePlan(row);
+    let unavailableReason = null;
+    if (!canActivate) {
+      if (sessionLimit === 1) unavailableReason = 'BOOKING_REQUIRED';
+      else if (type === 'OFF_PEAK' && !validWindows(row.windows)) unavailableReason = 'OFF_PEAK_NOT_CONFIGURED';
+      else unavailableReason = 'INCOMPLETE_PLAN';
+    }
     services.get(serviceId).plans.push({ id, name, type, price: money(price), currency,
-      sessionLimit, validityUnit, validityValue, canActivate: canActivatePlan(row) });
+      sessionLimit, validityUnit, validityValue, canActivate, ...(commercial ? { source: row.source, unavailableReason } : {}) });
   }
   return [...services.values()];
 }

@@ -69,6 +69,7 @@
 - D-060 · Continuitatea valorilor exacte după corecție
 - D-061 · O ajustare economică pentru o înghețare retroactivă omisă
 - D-062 · Persistența corecțiilor contractuale aprobate
+- D-063 · Actualizarea ferestrelor off-peak cere o listă nevidă
 
 ---
 

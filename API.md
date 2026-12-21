@@ -248,3 +248,24 @@ La 409 `PREVIEW_STALE`, `reason` distinge condițiile schimbate (`CONDITIONS_CHA
 După pierderea răspunsului, reluați cererea identică cu cheia inițială. Serverul reverifică accesul înainte de a restitui rezultatul inițial. Datele incompatibile, cheile asociate incidentelor și o nouă operație pe o sursă înlocuită produc 409. Anularea tranzacției nu anulează o încasare fizică. Verificați cheia înainte de orice reluare sau raportare conform C-018.
 
 Celelalte erori sunt 400 pentru cerere invalidă, 401 pentru sesiune absentă, 403 pentru acces refuzat, 404 pentru resursă inexistentă și 500 pentru eroare internă.
+
+## C-017 · Catalog comercial și ferestre off-peak
+
+`GET /api/commercial-catalog` cere rol activ MEMBER, RECEPTIONIST sau MANAGER.
+Răspunsul grupează ofertele în `services[].plans`, cu `source` (NOR sau ACADEMIC),
+`canActivate` și `unavailableReason`. Motivele sunt `OFF_PEAK_NOT_CONFIGURED`,
+`BOOKING_REQUIRED` pentru oferta punctuală și `INCOMPLETE_PLAN` pentru date
+contractuale insuficiente. Pentru o ofertă activabilă motivul este null.
+`GET /api/catalog` rămâne public și servește ofertele NOR.
+
+`GET /api/settings/off-peak` oferă managerului activ lista `plans` cu `planId`
+și `windows`, inclusiv ofertele off-peak încă neconfigurate. Prin
+`PUT /api/settings/off-peak`, managerul transmite `{ planId, windows }` și
+înlocuiește atomic ferestrele ofertei. Ruta cere origine autorizată și CSRF.
+Fiecare fereastră conține `weekday` (1 luni, 7 duminică), `startMinute` inclusiv
+și `endMinute` exclusiv, între 0 și 1440, în Europe/Bucharest. Ferestrele sunt
+evaluate individual. Cererile invalide sau cu duplicate exacte primesc 400.
+O listă goală primește 400 `INVALID_REQUEST` și păstrează ferestrele existente.
+Oferta inexistentă primește 404. O ofertă de alt tip primește 422.
+Răspunsul PUT conține `planId` și ferestrele salvate. Achizițiile existente
+își păstrează ferestrele contractuale.

@@ -36,8 +36,8 @@ Extinderile 4.7 descriu comportamentul aprobat pentru implementare. Verificăm a
 
 ### C-017 · Catalog comercial și ferestre off-peak
 - **Status:** approved
-- **Interface:** GET /api/commercial-catalog oferă catalogul autentificat rolurilor comerciale și membrului, cu proveniența, disponibilitatea și motivele indisponibilității. GET și PUT /api/settings/off-peak sunt rezervate managerului și gestionează ferestrele ofertelor conform D-049. C-005 rămâne exclusiv NOR.
-- **Evidence:** Planul revizuit al Etapei 4 aprobat de titulară, [decizii](../decisions/conversii.md). Implementare ulterioară subetapei 4.0.
+- **Interface:** GET /api/commercial-catalog oferă catalogul autentificat rolurilor comerciale și membrului, cu proveniența, disponibilitatea și motivele indisponibilității. GET și PUT /api/settings/off-peak sunt rezervate managerului și gestionează ferestrele ofertelor conform D-049. Lista goală la PUT produce 400 și păstrează configurația, conform D-063. C-005 rămâne exclusiv NOR.
+- **Evidence:** Planul revizuit al Etapei 4 aprobat de titulară, [decizii](../decisions/conversii.md). Vezi [rutele](../../../server/app.js) și [testele API](../../../test/commercial-catalog.api.test.js).
 - **Confirmed:** 2026-12-19
 
 ### C-018 · Încasări și reconciliere

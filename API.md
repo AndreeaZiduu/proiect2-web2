@@ -200,7 +200,7 @@ Ambele cer rolul activ MANAGER. PUT cere originea autorizată și protecția CSR
 
 ## C-018 · Încasări și reconciliere
 
-Cele trei rute cer sesiune și rol activ. Pentru POST sunt obligatorii originea autorizată, protecția CSRF și `Idempotency-Key` UUID. Folosiți aceeași cheie la reluarea aceleiași operații după o întrerupere. După reverificarea accesului, reluarea identică întoarce același rezultat (201), iar datele incompatibile produc 409. Sumele sunt șiruri pozitive cu două zecimale, iar moneda trebuie să corespundă înregistrării. Folosiți o referință unică a mișcării în `evidence`, fără date personale. O referință deja folosită produce 409.
+Cele trei rute cer sesiune și rol activ. Pentru POST sunt obligatorii originea autorizată și protecția CSRF. Scrierile cer și `Idempotency-Key` UUID. Folosiți aceeași cheie la reluarea aceleiași operații după o întrerupere. După reverificarea accesului, reluarea identică întoarce același rezultat (201), iar datele incompatibile produc 409. Sumele încasate sau restituite sunt șiruri pozitive cu două zecimale, iar moneda trebuie să corespundă înregistrării. Folosiți o referință unică a mișcării în `evidence`, fără date personale. O referință deja folosită produce 409.
 
 ### Încasarea inițială
 
@@ -212,11 +212,15 @@ Activarea nu atestă plata. Încasările parțiale se adună numai pe achiziția
 
 `GET /api/members/:memberId/financial-history` oferă recepției și managerului `entries`, `obligations`, `adjustments` și `chains`. În fiecare lanț, `collected` însumează încasările inițiale, iar `fullyPaid` indică achitarea integrală a achiziției. `refundable` este plafonul dovedit al lanțului după verificarea transferurilor, încasărilor și obligațiilor, inclusiv cele deja plătite. Valoarea null indică o bază nedemonstrată. Drepturile existente rămân intacte.
 
+### Corectarea unei înghețări omise
+
+Managerul folosește `POST /api/financial-reconciliations` cu `action: PREVIEW_RETROACTIVE`, `subscriptionId`, `startDate`, `endExclusive`, `reason` și opțional `overrideMinimumDuration` și `overrideAnnualLimit`. Simularea nu scrie date. Pentru `APPROVE_RETROACTIVE` transmiteți aceleași date factuale și `previewVersion`. La 409 `PREVIEW_STALE` reluați simularea. Serverul recalculează suma. La zero, istoricul păstrează aprobarea fără mișcare de numerar, obligație sau câmp de stare a plății.
+
 ### Reconcilierea manuală
 
-`POST /api/financial-reconciliations` este rezervat managerului. Trimiteți `subscriptionId`, `amount`, `currency`, `evidence`, `occurredAt` și `action`. Răspunsul conține `entry` și `adjustmentId`.
+`POST /api/financial-reconciliations` este rezervat managerului. Pentru `REPORT` și `SETTLE` trimiteți `subscriptionId`, `amount`, `currency`, `evidence`, `occurredAt` și `action`. Răspunsul conține `entry` și `adjustmentId`.
 
-- `REPORT` cere și `originalOperationKey` pentru operația eșuată și `reason`. Verificați întâi rezultatul operației inițiale. Încasarea fizică rămasă fără conversie și ajustarea se înregistrează atomic. Incidentul apare imediat în istoric cu `settlementId` null. Suma rămâne în afara bazei rambursabile a abonamentului.
+- `REPORT` cere și `originalOperationKey` pentru operația eșuată și `reason`. Verificați întâi rezultatul operației inițiale. O cheie deja folosită de o mișcare financiară, o conversie sau o aprobare retroactivă, inclusiv una fără numerar, produce 409 `KEY_CONFLICT`. Încasarea fizică rămasă fără conversie și ajustarea se înregistrează atomic. Incidentul apare imediat în istoric cu `settlementId` null. Suma rămâne în afara bazei rambursabile a abonamentului.
 - `SETTLE` cere și `adjustmentId`. Confirmați numai mișcarea efectiv realizată, cu propria referință și o cheie nouă. Sensul rezultă din ajustare. Pentru un incident raportat astfel se înregistrează returnarea integrală, o singură dată. API-ul nu transferă bani.
 
 Erorile uzuale sunt 400 pentru cereri invalide, 401 pentru sesiune absentă, 403 pentru acces refuzat, 404 pentru resurse inexistente, 409 pentru conflicte și 422 pentru incompatibilități financiare. Erorile interne produc un răspuns generic 500.

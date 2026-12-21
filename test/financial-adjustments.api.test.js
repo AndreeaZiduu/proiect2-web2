@@ -750,3 +750,18 @@ it('D-054 explains an approved omitted freeze to its owner without exposing inte
   const other = await session('MEMBER');
   await api.get(path).set('Cookie', other.cookie).expect(404);
 });
+
+it('rejects REPORT referencing a successful retroactive approval even without a cash entry', async () => {
+  const subscriptionId = await buy(eight);
+  clock('2027-04-10');
+  const data = await approval(subscriptionId);
+  const key = randomUUID();
+  const { body } = await approve(data, key).expect(201);
+  expect(body.amount).toBe('0.00');
+  const before = await snapshot();
+  await post(route, { action: 'REPORT', subscriptionId, originalOperationKey: key,
+    amount: '50.00', currency: 'RON', evidence: randomUUID(), reason: 'Failed conversion',
+    occurredAt: new Date().toISOString() }).expect(409, { code: 'KEY_CONFLICT' });
+  expect(await snapshot()).toEqual(before);
+  expect((await approve(data, key).expect(201)).body).toEqual(body);
+});

@@ -663,7 +663,9 @@ export async function checkReferences(tx, op) {
   }
   if (op.originalOperationKey) {
     const where = { operationKey: op.originalOperationKey };
-    if (await tx.financialEntry.findFirst({ where }) || await tx.subscriptionConversion.findFirst({ where })) {
+    // A successful approval owns its key even when it moved no cash.
+    if (await tx.financialEntry.findFirst({ where }) || await tx.subscriptionConversion.findFirst({ where }) ||
+        await tx.financialAdjustment.findFirst({ where: { ...where, contractCorrection: { isNot: null } } })) {
       throw new Error('KEY_CONFLICT');
     }
   }

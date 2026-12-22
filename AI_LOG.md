@@ -53,3 +53,21 @@
 - Am primit: Un backend funcțional pentru gestionarea abonamentelor, cu verificarea permisiunilor utilizatorilor și a limitelor de înghețare.
 - Ce am respins sau corectat și de ce: Am modificat durata minimă de înghțare propusă de agent de la 7 la 4 zile și am decis să amân integrarea unor modificări și funcționalități până la clarificarea unor cerințe cu profesorul.
 - Ce am învățat: Faptul că toate testele automate trec nu garantează respectarea integrală a cerințelor și este importantă verificarea conformității implementării cu cerințele obligatorii.
+
+## 2026-12-17 · Soldul ședințelor și politicile de consum ale abonamentelor
+- Am cerut: Planificarea și implementarea evidenței ședințelor disponibile, a politicilor de consum și a gestionării abonamentelor simultane, conform cerințelor profesorului.
+- Am primit: Un plan de implementare pentru gestionarea soldului ședințelor și a celor două politici de consum, însoțit de întrebări privind regulile de selecție a abonamentelor. După clarificarea acestora, agentul a implementat funcționalitățile și a adăugat 33 de teste automate noi.
+- Ce am respins sau corectat și de ce: Pe baza clarificărilor primite de la profesor, am cerut implementarea ambelor politici de consum ale abonamentelor, cu posibilitatea ca managerul să aleagă politica utilizată. De asemenea, am cerut ca membrii să poată selecta manual abonamentul folosit la rezervare și ca posibilitatea de a avea mai multe abonamente active simultan să fie configurabilă, dar activă implicit.
+- Ce am învățat: Că este importan să clarific cerințele obligatorii și să analizez propunerile agentului AI pentru a găsi soluții cît mai potrivite și pentru a ajunge la o combinație între cerințele obligatorii ale proiectului care trebuie respectate și nevoile studioului intervievat.
+
+## 2026-12-19 · Conversii și gestionarea istoricului financiar
+- Am cerut: Implementarea mecanismului de conversie între abonamente, calcularea diferențelor financiare și gestionarea corectă a istoricului contractual.
+- Am primit: Un sistem de simulare și confirmare a conversiilor, cu evidența încasărilor, restituirilor și posibilitatea corectării retroactive a unor operațiuni.
+- Ce am respins sau corectat și de ce: Am cerut verificări suplimentare pentru a mă asigura că operațiunile financiare nu sunt înregistrate de două ori, că istoricul abonamentelor este păstrat și că modificările retroactive nu afectează incorect soldurile.
+- Ce am învățat: Că este importantă păstrarea unui istoric financiar corect, dar și faptul că modificarea unui abonament poate influența mai multe operațiuni ulterioare.
+
+## 2026-12-21 · Verificarea și publicarea funcționalităților de conversie și gestiune financiară
+- Am cerut: Verificarea funcționalităților de conversie a abonamentelor, evidenței financiare și a catalogului comercial, precum și publicarea acestora pe serverul AWS.
+- Am primit: Am preferat actualizarea punctuală a dependenței vulnerabile în locul actualizării forțate a mai multor pachete. De asemenea, am verificat integritatea backupului bazei de date și posibilitatea restaurării acestuia înainte de aplicarea migrărilor și am ales să nu introduc date financiare artificiale în producție pentru testarea conversiilor.
+- Ce am respins sau corectat și de ce: Am preferat actualizarea punctuală a dependenței vulnerabile în locul actualizării forțate a mai multor pachete. De asemenea, am realizat și verificat personal backup-ul bazei de date înainte de aplicarea migrărilor și am ales să nu introduc date financiare artificiale în producție pentru testarea conversiilor.
+- Ce am învățat: Că realizarea unui backup nu este suficientă dacă nu verific și posibilitatea restaurării acestuia. Am înțeles și importanța verificării securității dependențelor și a testării funcționalităților după publicarea aplicației.

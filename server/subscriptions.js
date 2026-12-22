@@ -153,7 +153,8 @@ export async function lockMember(tx, accountId) {
 export async function portfolio(tx, accountId, date) {
   const rows = await listSubscriptions(tx, accountId, date);
   const totals = await tx.sessionCreditEntry.groupBy({
-    by: ['subscriptionId', 'kind'], where: { subscriptionId: { in: rows.map(row => row.id) } }, _count: true,
+    by: ['subscriptionId', 'kind'], where: { subscriptionId: { in: rows.map(row => row.id) },
+      OR: [{ allocation: null }, { allocation: { transferId: null } }] }, _count: true,
   });
   const counts = new Map(totals.map(row => [row.subscriptionId + row.kind, row._count]));
   return rows.map(row => {

@@ -1,9 +1,13 @@
+import { scheduledUseStart } from './class-timing.js';
+import { lockSchedule } from './schedule-lock.js';
+import { activeBookingsForGrant, applyBookingCancellations } from './reservations.js';
+import { refundable } from './subscription-selection.js';
 import { createHash, randomUUID, createHmac } from 'node:crypto';
 import { lockOperator, permits } from './authorization.js';
 import { versions } from './contract-corrections.js';
 import { checkReferences, financialRelations, initialReceipts, lockReferences, refundDue } from './collections.js';
 import { reconstruct } from './contract-reconstruction.js';
-import { checkRetroactiveFreeze, freezePolicy, interval, iso, isUuid, lockMember, requireMember } from './subscriptions.js';
+import { checkRetroactiveFreeze, freezePolicy, interval, iso, isUuid, lockMember, requireMember, studioDate } from './subscriptions.js';
 
 const fields = ['action', 'subscriptionId', 'startDate', 'endExclusive', 'reason',
   'overrideMinimumDuration', 'overrideAnnualLimit'];
@@ -53,16 +57,41 @@ export async function previewRetroactive(db, context, body, secret) {
 async function evaluate(tx, accountId, rootSubscriptionId, request, asOf, secret) {
   const rows = await tx.subscription.findMany({ where: { accountId, rootSubscriptionId }, orderBy: { id: 'asc' },
     include: { ...financialRelations, freezes: { orderBy: { id: 'asc' } },
-      creditEntries: { orderBy: { id: 'asc' } } } });
+      creditEntries: { orderBy: { id: 'asc' },
+        include: { allocation: { include: { reservation: { include: {
+          occurrence: { include: { revisions: { select: { recordedAt: true, before: true } } } },
+        } } } } } } } });
   const others = await tx.subscriptionFreeze.findMany({ where: { processedAt: null, subscription: { accountId },
     subscriptionId: { notIn: rows.map(row => row.id) } }, select: { startDate: true, endExclusive: true } });
   const result = reconstruct(rows, others.map(f => ({ startDate: iso(f.startDate), endExclusive: iso(f.endExclusive) })),
     request, asOf);
+  const tip = result.corrected.subscriptions.at(-1);
+  const bookings = await activeBookingsForGrant(tx, tip.subscriptionId);
+  const affected = bookings.filter(({ reservation }) => {
+    const { startsAt } = reservation.occurrence;
+    const date = studioDate(startsAt);
+    return startsAt > asOf && (date < tip.startDate || date >= tip.effectiveExpiryDate ||
+      tip.freezes.some(f => f.startDate <= date && date < f.endExclusive));
+  }).map(({ id: allocationId, reservation, use }) => ({
+    allocationId, reservationId: reservation.id, occurrenceId: reservation.occurrenceId, useId: use.id,
+    startsAt: reservation.occurrence.startsAt.toISOString(),
+    creditRestored: refundable(reservation.occurrence.startsAt, asOf),
+  }));
+  if (affected.length) {
+    result.effects.reservationsToCancel = affected;
+    if (tip.planType !== 'UNLIMITED') {
+      const refunded = affected.filter(item => item.creditRestored).length;
+      tip.consumedUnits -= refunded;
+      tip.remainingUnits += refunded;
+    }
+  }
   // Bind identities in addition to the projected amounts, without exposing audit data.
   const inputs = rows.map(row => ({
     id: row.id, planId: row.planId, activatedAt: row.activatedAt, serviceId: row.serviceId,
     freezes: row.freezes.map(f => [f.id, f.transferredToId, f.processedAt, f.cancellationReason]),
-    uses: row.creditEntries.map(e => [e.id, e.kind, e.classStart, e.reversalOfId, e.cancelledAt, e.serviceId]),
+    uses: row.creditEntries.map(e => [e.id, e.kind, e.classStart, e.reversalOfId, e.cancelledAt, e.serviceId,
+      ...(e.allocation?.reservation ? [scheduledUseStart(e, row.outgoing?.confirmedAt ?? asOf)] : []),
+    ]),
     movements: row.financialEntries.map(e => [e.id, e.occurredAt, e.recordedAt]).sort(([a], [b]) => a.localeCompare(b)),
   }));
   if (result.effects.economicDifference.startsWith('-')) result.effects.dueDate = refundDue(asOf);
@@ -118,13 +147,16 @@ async function persistApproval(tx, evaluated, request, operatorId, operationKey,
 }
 
 export async function approveRetroactive(db, context, body, key, secret) {
-  const { previewVersion, ...facts } = body;
+  const { previewVersion, acceptReservationCancellations, ...facts } = body;
+  if (acceptReservationCancellations !== undefined && typeof acceptReservationCancellations !== 'boolean') {
+    throw new Error('INVALID_REQUEST');
+  }
   const request = parse(context, facts);
   if (!isUuid(key) || typeof previewVersion !== 'string' || !/^[\w-]{43}$/.test(previewVersion)) {
     throw new Error('INVALID_REQUEST');
   }
   const operationKey = key.toLowerCase(), operatorId = context.accountId;
-  const fingerprint = createHash('sha256').update(JSON.stringify({ request, previewVersion })).digest('hex');
+  const fingerprint = createHash('sha256').update(JSON.stringify({ request, previewVersion, ...(acceptReservationCancellations !== undefined ? { acceptReservationCancellations } : {}) })).digest('hex');
   try {
     return await db.$transaction(async tx => {
       const owner = await tx.subscription.findUnique({ where: { id: request.subscriptionId },
@@ -134,6 +166,7 @@ export async function approveRetroactive(db, context, body, key, secret) {
       await lockReferences(tx, { operationKey });
       await lockMember(tx, accountId);
       await tx.$queryRaw`SELECT id FROM "Subscription" WHERE "accountId" = ${accountId}::uuid ORDER BY id FOR UPDATE`;
+      await lockSchedule(tx);
       if (!await lockOperator(tx, context)) throw new Error('ACCESS_DENIED');
       const where = { operatorId_operationKey: { operatorId, operationKey } };
       const previous = await tx.financialAdjustment.findUnique({ where, include: { contractCorrection: true } });
@@ -154,7 +187,13 @@ export async function approveRetroactive(db, context, body, key, secret) {
       if (evaluated.previewVersion !== previewVersion) return { status: 409, body: { code: 'PREVIEW_STALE' } };
       if (evaluated.previous?.recordedAt > instant ||
           evaluated.result.before.conversions.at(-1)?.confirmedAt >= instant) throw new Error('INSUFFICIENT_HISTORY');
-      return { status: 201, body: await persistApproval(tx, evaluated, request, operatorId, operationKey, fingerprint, instant) };
+      const affected = evaluated.result.effects.reservationsToCancel ?? [];
+      if (affected.length && !acceptReservationCancellations) {
+        return { status: 422, body: { code: 'RESERVATION_CANCELLATION_CONSENT_REQUIRED' } };
+      }
+      const result = await persistApproval(tx, evaluated, request, operatorId, operationKey, fingerprint, instant);
+      await applyBookingCancellations(tx, operatorId, affected, instant, 'FREEZE');
+      return { status: 201, body: result };
     }, { isolationLevel: 'ReadCommitted' });
   } catch (error) {
     if (!incompatible.has(error.message)) throw error;

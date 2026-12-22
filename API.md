@@ -294,3 +294,83 @@ O listă goală primește 400 `INVALID_REQUEST` și păstrează ferestrele exist
 Oferta inexistentă primește 404. O ofertă de alt tip primește 422.
 Răspunsul PUT conține `planId` și ferestrele salvate. Achizițiile existente
 își păstrează ferestrele contractuale.
+
+## Orarul claselor
+
+Cerințele de acces urmează D-019 și D-064–D-065. Rutele de scriere cer rolul
+activ MANAGER și protecția CSRF existentă.
+
+| Rută | Intrare și rezultat |
+|---|---|
+| GET /api/classes | `from` și `through` sunt date locale inclusive. Instructorul vede clasele proprii. Membrii văd clasele neanulate. Recepția și managerul văd orarul complet al intervalului. |
+| POST /api/rooms | `name` creează o sală. |
+| POST /api/classes | `roomId`, `instructorId`, `serviceId`, `date`, `time`, `durationMinutes` și `capacity`. `repeatThrough` opțional materializează săptămânal până la data inclusivă. |
+| PATCH /api/classes/:id | Modifică datele unei apariții viitoare și păstrează o revizie. |
+| PATCH /api/class-series/:id | Modifică aparițiile viitoare care nu sunt excepții. Primește câmpurile clasei fără `date` și `repeatThrough`. |
+| POST /api/classes/:id/cancel | Anulează o apariție viitoare și păstrează istoricul. |
+| POST /api/schedule-blocks | `date`, `time`, `durationMinutes` și exact unul dintre `roomId` și `instructorId`. |
+
+Orele sunt date în Europe/Bucharest. O oră inexistentă sau ambiguă la
+schimbarea orei este respinsă. Intervalele adiacente sunt permise.
+Suprapunerile pe sală sau instructor răspund cu 409 SCHEDULE_CONFLICT.
+
+## C-019 · Rezervări
+
+POST /api/classes/:id/reservations cere `Idempotency-Key` UUID. Membrul
+rezervă pentru sine. Recepția și managerul trimit `memberId`. Cererea poate
+specifica fie `selectedId` pentru un abonament, fie `singleSessionPlanId`.
+La alegerea implicită se aplică C-011. Serverul citește ora, durata,
+serviciul și capacitatea din instanță. Un loc indisponibil produce 409.
+
+POST /api/reservations/:id/cancel cu o cheie UUID anulează rezervarea și
+restituie creditul la minimum 24 de ore efective. Recepția și managerul
+pot anula în numele titularului. Anularea clasei de către studio restituie
+creditele active indiferent de prag. GET /api/me/reservations arată
+rezervările titularului, iar GET /api/classes/:id/reservations arată lista
+operațională managerului, recepției și instructorului clasei.
+
+Pentru o ședință punctuală, recepția sau managerul poate confirma încasarea
+reală prin POST /api/reservations/:id/single-session/collections cu aceeași
+protecție de idempotență și un câmp opțional `evidence`. Serverul folosește
+prețul și moneda fixate la rezervare. Restituirea se confirmă prin C-016,
+cu originea `SINGLE_SESSION`. Istoricul financiar listează distinct aceste
+operațiuni.
+
+### Rezervări afectate de înghețări sau conversii
+
+POST /api/subscriptions/:subscriptionId/freezes/preview simulează anulările
+și consecințele asupra creditelor. Trimite apoi `previewVersion` și
+`acceptReservationCancellations: true` la confirmare dacă există anulări.
+C-018 cere același acord la aprobarea retroactivă cu anulări viitoare.
+
+C-013/C-014 acceptă `selectedReservationIds` pentru selecția rezervărilor
+transferate. Simularea prezintă `reservationsToTransfer` și
+`reservationsToCancel`, când se aplică. Pentru anulări, C-014 cere
+`acceptReservationCancellations: true` și versiunea cu selecția acceptată.
+Sub 24 de ore rezervarea trebuie transferată sau conversia este refuzată.
+
+## C-020 · Lista de așteptare
+
+Membrul se înscrie pentru o clasă ocupată prin POST /api/classes/:id/waitlist
+cu un corp gol sau cu o alegere explicită `selectedId` ori `singleSessionPlanId`.
+GET /api/me/waitlist returnează numai înscrierile proprii, starea, termenul și
+notificările persistate. Interfața poate reciti acest endpoint periodic și
+la revenirea în aplicație.
+
+POST /api/waitlist/:id/confirm confirmă o ofertă proprie activă, cu un corp gol
+pentru alegerea inițială sau o alegere nouă explicită. Locul și consumul se
+confirmă în aceeași tranzacție. POST /api/waitlist/:id/withdraw, cu un corp gol,
+eliberează locul și încheie înscrierea. Scrierile cer CSRF și o cheie UUID
+`Idempotency-Key`. În caz de ofertă indisponibilă sau prioritate a listei
+serverul răspunde 409. Înscrierile temporar neeligibile sunt sărite la promovare,
+păstrând poziția. Refuzul, expirarea și revocarea încheie înscrierea.
+
+Jobul din server caută periodic locuri și acordă oferte FIFO persoanelor
+eligibile. Oferta reține locul până la termen. Creditul se consumă la
+confirmare. Promovările se opresc la începutul clasei. GET și PUT
+/api/settings/waitlist cer rolul activ MANAGER. PUT înlocuiește configurația
+completă cu `longAboveMinutes`, `mediumFromMinutes`, `shortFromMinutes` și
+`offerMinutes` (patru durate). Implicit pragurile sunt 120, 30, 10. Duratele
+sunt 30, 15, 5 și 2 minute. Prima limită este strictă, iar pragurile de
+30 și 10 sunt incluse în intervalele lor superioare. Termenul persistat
+este limitat de ora clasei. Configurația se aplică ofertelor noi.

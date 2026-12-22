@@ -21,6 +21,8 @@
 - C-010 · Sold și istoric de utilizări · provided
 - C-011 · Selecție, utilizare și restituire · provided
 - C-012 · Politica de consum · provided
+- C-019 · Rezervări și încasarea ședinței punctuale · external
+- C-020 · Lista de așteptare și ofertele de loc · external
 
 ### [Conversii](contracts/conversii.md)
 - C-013 · Simularea conversiei · provided
@@ -85,6 +87,7 @@ C-001 și D-005 rămân doar pentru istoricul prototipului local.
 - **Interface:** POST /api/subscriptions/:subscriptionId/freezes cere Idempotency-Key UUID, startDate și endExclusive. Se aplică D-028–D-032. Numai managerul cu justificare poate autoriza explicit 1–3 zile prin overrideMinimumDuration sau depășirea plafonului prin overrideAnnualLimit. Ambele câmpuri sunt booleene, implicit false, independente și verificate la reutilizarea cheii. Ambele sunt necesare când se încalcă ambele limite. Vezi [contractul și matricea](../../API.md#c-008--înregistrarea-înghețărilor).
 - **Evidence:** [Rute](../../server/app.js), [tranzacție](../../server/freezes.js), [teste](../../test/subscriptions.api.test.js).
 - **Etapa 4:** Extensie aprobată, de implementat după 4.0. Protejăm sursa înlocuită de suspendări noi și aplicăm D-048 la modificările retroactive cu impact financiar.
+- **Etapa 5:** D-066. POST pe aceeași cale cu sufixul /preview prezintă efectele fără scrieri. Dacă sunt rezervări de anulat, cerem previewVersion și acceptReservationCancellations la confirmare. Recalculăm efectele în tranzacție. O versiune depășită produce 409 PREVIEW_STALE.
 - **Confirmed:** 2026-12-19
 
 ## C-009 · Istoricul înghețărilor
@@ -103,10 +106,10 @@ C-001 și D-005 rămân doar pentru istoricul prototipului local.
 
 ## C-011 · Selecție, utilizare și restituire
 - **Status:** approved
-- **Interface:** selectEligibleSubscription aplică D-035–D-037 și D-040. consumeSession și refundSession primesc o tranzacție Prisma READ COMMITTED, contextul MEMBER propriu și identificatori UUID de operație și rezervare generați de server. Consumul primește serviceId, classStart și opțional selectedId. Restituirea primește cancelledAt și folosește datele utilizării. Momentele sunt Date verificate de apelant. Returnăm operația internă sau null pentru anularea tardivă. O reluare compatibilă întoarce operația existentă. Datele incompatibile produc conflict. Fără rute HTTP.
+- **Interface:** selectEligibleSubscription aplică D-035–D-037 și D-040. consumeSession și refundSession primesc o tranzacție Prisma READ COMMITTED, contextul operatorului autorizat, titularul și identificatori UUID de operație și rezervare generați de server. Consumul primește serviceId, classStart, durationMinutes și opțional selectedId. Restituirea primește cancelledAt și folosește datele utilizării. Momentele sunt Date verificate de apelant. Returnăm operația internă sau null pentru anularea tardivă. O reluare compatibilă întoarce operația existentă. Datele incompatibile produc conflict. Fără rute HTTP.
 - **Evidence:** Aprobarea etapei 3, [API](../../API.md), [motor](../../server/session-credits.js) și [teste](../../test/subscriptions.api.test.js).
-- **Etapa 4:** Extensie aprobată, de implementat după 4.0. Excludem sursele înlocuite pentru utilizări noi. Apelantul furnizează durata verificabilă a clasei pentru eligibilitatea off-peak conform D-049. Transferul rezervărilor reale rămâne pentru etapa dedicată (Q-012).
-- **Confirmed:** 2026-12-19
+- **Etapa 4:** Excludem sursele înlocuite pentru utilizări noi. Apelantul furnizează durata verificabilă a clasei pentru eligibilitatea off-peak conform D-049. Integrarea rezervărilor reale este descrisă în completarea Etapei 5 (Q-012).
+- **Etapa 5:** D-065 și D-067. Apelantul verificat transmite titularul separat de operator, cu datele instanței citite pe server. Registrul leagă debitul de alocarea aplicabilă și distinge transferul de restituire. Excepția sub 24 de ore cere anularea demonstrabilă a clasei de către studio. [C-019](#c-019--rezervări-și-încasarea-ședinței-punctuale) folosește C-011 la rezervarea cu abonament și la anulare. [C-020](#c-020--lista-de-așteptare-și-ofertele-de-loc) folosește același flux C-019 la confirmarea ofertei. Înscrierea și promovarea verifică eligibilitatea fără consum de credit.
 
 ## C-012 · Politica de consum
 - **Status:** approved
@@ -121,3 +124,15 @@ No consumed contracts recorded.
 ## External
 
 No application services identified.
+
+
+## C-019 · Rezervări și încasarea ședinței punctuale
+- **Status:** approved
+- **Interface:** POST /api/classes/:id/reservations confirmă atomic rezervarea și alocarea unui abonament sau prețul ședinței punctuale. POST /api/reservations/:id/cancel aplică eligibilitatea restituirii. GET /api/me/reservations listează rezervările titularului. GET /api/classes/:id/reservations permite consultarea listei de către manager, recepție și instructorul clasei. POST /api/reservations/:id/single-session/collections înregistrează încasarea manuală prin manager sau recepție. Scrierile cer rol activ, CSRF și Idempotency-Key UUID. Vezi [API](../../API.md).
+- **Evidence:** D-034, D-064–D-068 și D-071. [Teste API](../../test/reservations.api.test.js).
+
+
+## C-020 · Lista de așteptare și ofertele de loc
+- **Status:** approved
+- **Interface:** Membrul se înscrie prin POST /api/classes/:id/waitlist, își consultă ofertele și notificările prin GET /api/me/waitlist, se retrage prin POST /api/waitlist/:id/withdraw și confirmă prin POST /api/waitlist/:id/confirm. Confirmarea aplică C-019 și consumă dreptul o singură dată. Scrierile cer rol activ, CSRF și Idempotency-Key UUID. Rolul activ MANAGER gestionează politica prin GET și PUT /api/settings/waitlist. Vezi [API](../../API.md).
+- **Evidence:** D-020 și D-069–D-070. [Teste API](../../test/waitlist.api.test.js) și [probe la praguri](../../test/waitlist.test.js).

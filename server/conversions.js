@@ -1,3 +1,7 @@
+import { scheduledUseStart } from './class-timing.js';
+import { lockSchedule } from './schedule-lock.js';
+import { isDeepStrictEqual } from 'node:util';
+import { activeBookingsForGrant, applyConversionBookings, conversionBookings, reservationSelection } from './reservations.js';
 import { projectGrant, terminalGrant } from './contract-corrections.js';
 import { createHmac, randomUUID } from 'node:crypto';
 import { verifiedReversal } from './session-credits.js';
@@ -54,8 +58,13 @@ async function calculate(tx, sub, plan, instant, secret, options) {
     return refunds.length === 0 || !verifiedReversal(use, refunds[0]);
   });
   // C-011 debits are not check-ins. Do not recover possibly exercised access.
-  if (uses.some(e => e.classStart > instant ||
-      (sub.planType === 'UNLIMITED' && studioDate(e.classStart) === date))) throw new Error('AMBIGUOUS_ACCESS');
+  const bookings = await activeBookingsForGrant(tx, sub.id);
+  const future = new Set(bookings.filter(b => b.reservation.occurrence.startsAt > instant).map(b => b.useId));
+  const unallocatedUses = uses.filter(e => !future.has(e.id));
+  if (unallocatedUses.some(e => {
+    const startsAt = scheduledUseStart(e);
+    return startsAt > instant || (sub.planType === 'UNLIMITED' && studioDate(startsAt) === date);
+  })) throw new Error('AMBIGUOUS_ACCESS');
   const calendar = conversionValidity({ ...sub, startDate: iso(sub.startDate),
     originalExpiryDate: iso(sub.originalExpiryDate), freezes }, { ...plan, planType: plan.type }, instant, []);
   const source = contract(sub);
@@ -63,7 +72,7 @@ async function calculate(tx, sub, plan, instant, secret, options) {
   if (unlimited && source.units !== calendar.consumedActiveDays + calendar.remainingActiveDays) {
     throw new Error('UNKNOWN_CONTRACT_TERMS');
   }
-  const consumedUnits = unlimited ? calendar.consumedActiveDays : uses.length;
+  const consumedUnits = unlimited ? calendar.consumedActiveDays : unallocatedUses.length;
   if (consumedUnits >= source.units) throw new Error('SUBSCRIPTION_EXHAUSTED');
   const correction = sub.correctedGrants[0];
   const prior = correction ?? sub.incoming;
@@ -72,6 +81,10 @@ async function calculate(tx, sub, plan, instant, secret, options) {
     denominator: BigInt(prior.remainderDenominator.toFixed()),
   } : undefined;
   const { target, sourceEffectiveExpiry, effectiveExpiry } = calendar;
+  const allocation = conversionBookings(bookings, {
+    serviceId: sub.serviceId, planType: plan.type, startDate: date, effectiveExpiry,
+    freezes: target.freezes, remaining: plan.sessionLimit ?? Infinity, offPeakWindows: plan.windows,
+  }, options?.selection ?? null, instant);
   const quote = priceConversion(source, consumedUnits, {
     planType: plan.type, referencePrice: bani(plan.price), units: target.grantedActiveDays ?? plan.sessionLimit,
     referenceDays: target.referenceDays,
@@ -104,6 +117,10 @@ async function calculate(tx, sub, plan, instant, secret, options) {
     targetOffPeakWindows: plan.windows, freezesToKeep: target.freezes,
     freezesToCancel: calendar.cancelledFreezes, releasedDays: calendar.releasedDays,
   };
+  if (allocation.transfer.length || allocation.cancel.length) {
+    result.reservationsToTransfer = allocation.transfer;
+    result.reservationsToCancel = allocation.cancel.map(row => ({ ...row, creditRestored: true }));
+  }
   // Ordered projections exclude request time, operator and unrelated contracts.
   // Bind the signed position even when availability stays zero. Payment
   // of an already recognized obligation does not change this position.
@@ -121,7 +138,8 @@ const incompatible = new Set(['SINGLE_SESSION_NOT_CONVERTIBLE', 'SAME_PRODUCT', 
   'UNKNOWN_CONTRACT_TERMS', 'OFF_PEAK_NOT_CONFIGURED', 'SUBSCRIPTION_FROZEN', 'SUBSCRIPTION_EXPIRED',
   'SUBSCRIPTION_NOT_STARTED', 'SUBSCRIPTION_EXHAUSTED', 'AMBIGUOUS_ACCESS', 'INVALID_FREEZE_HISTORY',
   'OVERLAP', 'INVALID_ACTIVATION', 'INVALID_VALIDITY', 'UNVERIFIED_FINANCIAL_BASIS', 'INSUFFICIENT_REFUND_BASIS',
-  'UNPAID_POSITIVE_ADJUSTMENT']);
+  'UNPAID_POSITIVE_ADJUSTMENT', 'MANDATORY_RESERVATION_INCOMPATIBLE',
+  'INVALID_RESERVATION_SELECTION', 'RESERVATION_SELECTION_REQUIRED']);
 
 async function inputs(tx, subscriptionId, targetPlanId, accountId) {
   const sub = await tx.subscription.findFirst({
@@ -131,7 +149,7 @@ async function inputs(tx, subscriptionId, targetPlanId, accountId) {
       correctedGrants: terminalGrant,
       incoming: { select: { remainderNumerator: true, remainderDenominator: true } },
       freezes: { where: { processedAt: null }, orderBy: { id: 'asc' } },
-      creditEntries: { where: { kind: 'USE' }, include: { reversals: true }, orderBy: { id: 'asc' } },
+      creditEntries: { where: { kind: 'USE' }, include: { reversals: true, allocation: { include: { reservation: { include: { occurrence: true } } } } }, orderBy: { id: 'asc' } },
     },
   });
   if (!sub) throw new Error('SUBSCRIPTION_NOT_FOUND');
@@ -145,7 +163,7 @@ async function inputs(tx, subscriptionId, targetPlanId, accountId) {
   return { sub: projectGrant(sub, correction), plan };
 }
 
-export async function previewConversion(db, context, subscriptionId, targetPlanId, secret) {
+export async function previewConversion(db, context, subscriptionId, targetPlanId, secret, selection = null) {
   try {
     const body = await db.$transaction(async tx => {
       await tx.$executeRaw`SET TRANSACTION READ ONLY`;
@@ -156,7 +174,7 @@ export async function previewConversion(db, context, subscriptionId, targetPlanI
         throw new Error('ACCESS_DENIED');
       }
       const { sub, plan } = await inputs(tx, subscriptionId, targetPlanId, activeRole === 'MEMBER' ? accountId : undefined);
-      return calculate(tx, sub, plan, new Date(), secret);
+      return calculate(tx, sub, plan, new Date(), secret, { selection });
     }, { isolationLevel: 'RepeatableRead' });
     return { status: 200, body };
   } catch (error) {
@@ -164,19 +182,25 @@ export async function previewConversion(db, context, subscriptionId, targetPlanI
     const status = { ACCESS_DENIED: 403, SUBSCRIPTION_NOT_FOUND: 404, PLAN_NOT_FOUND: 404,
       SUBSCRIPTION_REPLACED: 409 }[code] ?? (incompatible.has(code) ? 422 : null);
     if (!status) throw error;
-    return { status, body: { eligible: false, code, reasons: [code] } };
+    return { status, body: { eligible: false, code, reasons: [code],
+      ...(error.reservations ? { reservations: error.reservations } : {}) } };
   }
 }
 
 function acceptance(body, key) {
-  const { targetPlanId, previewVersion, acceptedDifference, paymentReceived } = body ?? {};
+  const { targetPlanId, previewVersion, acceptedDifference, paymentReceived,
+    selectedReservationIds, acceptReservationCancellations } = body ?? {};
   if (!isUuid(key) || !isUuid(targetPlanId) || typeof previewVersion !== 'string' || !previewVersion.trim() ||
       typeof acceptedDifference !== 'string' || !/^-?(0|[1-9]\d*)\.\d{2}$/.test(acceptedDifference) ||
       (paymentReceived !== undefined && typeof paymentReceived !== 'boolean') ||
-      Object.keys(body).some(k => !['targetPlanId', 'previewVersion', 'acceptedDifference', 'paymentReceived'].includes(k))) {
+      (acceptReservationCancellations !== undefined && typeof acceptReservationCancellations !== 'boolean') ||
+      Object.keys(body).some(k => !['targetPlanId', 'previewVersion', 'acceptedDifference', 'paymentReceived',
+        'selectedReservationIds', 'acceptReservationCancellations'].includes(k))) {
     throw new Error('INVALID_REQUEST');
   }
-  return { targetPlanId: targetPlanId.toLowerCase(), previewVersion, acceptedDifference, paymentReceived: paymentReceived ?? null };
+  return { targetPlanId: targetPlanId.toLowerCase(), previewVersion, acceptedDifference, paymentReceived: paymentReceived ?? null,
+    ...(selectedReservationIds !== undefined ? { selectedReservationIds: reservationSelection(selectedReservationIds) } : {}),
+    ...(acceptReservationCancellations !== undefined ? { acceptReservationCancellations } : {}) };
 }
 
 async function lockConfirmation(tx, context, sourceId, targetPlanId, operationKey) {
@@ -251,6 +275,8 @@ async function persist(tx, context, operationKey, request, sub, plan, q, confirm
     conversion: { id: conversionId, sourceId: sub.id, targetId: target.id, rootSubscriptionId, direction,
       confirmedAt: confirmedAt.toISOString(), resetApplied: q.validityResetApplied },
     destination: subscriptionView({ ...target, effectiveExpiry: q.targetExpiry }), financial,
+    ...(q.reservationsToTransfer ? { reservationsToTransfer: q.reservationsToTransfer,
+      reservationsToCancel: q.reservationsToCancel } : {}),
   };
   await tx.subscriptionConversion.create({ data: {
     id: conversionId, sourceId: sub.id, targetId: target.id, accountId, rootSubscriptionId, serviceId,
@@ -263,6 +289,7 @@ async function persist(tx, context, operationKey, request, sub, plan, q, confirm
     snapshot: { request, quote: q, response, correctionId: sub.correctedGrants[0]?.adjustmentId ?? null },
   } });
   await applyFreezes(tx, sub, q, conversionId, target.id, confirmedAt);
+  await applyConversionBookings(tx, context, q, target, conversionId, confirmedAt);
   if (financial.entryId) await tx.financialEntry.create({ data: {
     id: financial.entryId, conversionId, subscriptionId: target.id, operatorId, operationKey,
     kind: 'COLLECTION', currency, amount: q.difference, occurredAt: confirmedAt, recordedAt: new Date(),
@@ -281,11 +308,13 @@ export async function confirmConversion(db, context, sourceId, body, key, secret
   try {
     return await db.$transaction(async tx => {
       const accountId = await lockConfirmation(tx, context, sourceId, request.targetPlanId, operationKey);
+      await lockSchedule(tx);
+      if (!await lockOperator(tx, context)) throw new Error('ACCESS_DENIED');
       const previous = await tx.subscriptionConversion.findUnique({ where: { operatorId_operationKey } });
       if (previous) {
         authorize(context.activeRole, needsManager(previous.direction, bani(previous.settlement)));
         const { request: original, response } = previous.snapshot;
-        if (previous.sourceId !== sourceId || !response || Object.keys(request).some(k => original?.[k] !== request[k])) {
+        if (previous.sourceId !== sourceId || !response || !isDeepStrictEqual(original, request)) {
           throw new Error('KEY_CONFLICT');
         }
         return { status: 201, body: response };
@@ -295,10 +324,13 @@ export async function confirmConversion(db, context, sourceId, body, key, secret
           await tx.financialAdjustment.findFirst({ where: { ...operatorId_operationKey, contractCorrection: { isNot: null } } })) throw new Error('KEY_CONFLICT');
       const { sub, plan } = await inputs(tx, sourceId, request.targetPlanId, accountId);
       const instant = new Date();
-      const quote = await calculate(tx, sub, plan, instant, secret, { confirming: true });
+      const quote = await calculate(tx, sub, plan, instant, secret, { confirming: true, selection: request.selectedReservationIds });
       if (quote.previewVersion !== request.previewVersion || quote.difference !== request.acceptedDifference) {
         const reason = quote.previewVersion !== request.previewVersion ? 'CONDITIONS_CHANGED' : 'ACCEPTED_DIFFERENCE_MISMATCH';
         return { status: 409, body: { code: 'PREVIEW_STALE', reason } };
+      }
+      if (quote.reservationsToCancel?.length && !request.acceptReservationCancellations) {
+        return { status: 422, body: { code: 'RESERVATION_CANCELLATION_CONSENT_REQUIRED' } };
       }
       authorize(context.activeRole, quote.managerApprovalRequired);
       if (quote.financialAction === 'COLLECT') {

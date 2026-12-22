@@ -1,3 +1,4 @@
+import { scheduledUseStart } from './class-timing.js';
 import { lockSchedule } from './schedule-lock.js';
 import { createHmac } from 'node:crypto';
 import { activeBookingsForGrant, applyBookingCancellations } from './reservations.js';
@@ -132,11 +133,6 @@ export async function recordFreeze(db, context, candidate, policy = freezePolicy
       const version = options.secret && createHmac('sha256', options.secret).update(JSON.stringify({
         facts, affected, originalExpiryDate, effectiveExpiry, usage, asOf,
       })).digest('base64url');
-      if (options.preview) return { reservationsToCancel: affected, effectiveExpiry, previewVersion: version };
-      if (options.previewVersion && options.previewVersion !== version) throw new Error('PREVIEW_STALE');
-      if (affected.length && (!options.previewVersion || !options.acceptReservationCancellations)) {
-        throw new Error('RESERVATION_CANCELLATION_CONSENT_REQUIRED');
-      }
       if (startDate < asOf) {
         // The member and grant are locked. A net debit inside a backdated
         // freeze cannot be silently removed or assumed to be unused.
@@ -144,10 +140,15 @@ export async function recordFreeze(db, context, candidate, policy = freezePolicy
           where: { subscriptionId, kind: 'USE' }, include: { reversals: true, allocation: { include: { reservation: { include: { occurrence: true } } } } },
         });
         if (uses.some(e => {
-          const day = studioDate(e.classStart);
+          const day = studioDate(scheduledUseStart(e));
           return startDate <= day && day < endExclusive && !affected.some(item => item.useId === e.id) &&
             !verifiedReversal(e, e.reversals[0]);
         })) throw new Error('AMBIGUOUS_ACCESS');
+      }
+      if (options.preview) return { reservationsToCancel: affected, effectiveExpiry, previewVersion: version };
+      if (options.previewVersion && options.previewVersion !== version) throw new Error('PREVIEW_STALE');
+      if (affected.length && (!options.previewVersion || !options.acceptReservationCancellations)) {
+        throw new Error('RESERVATION_CANCELLATION_CONSENT_REQUIRED');
       }
       // Attribute only the excess introduced by this operation in each affected year.
       const totals = new Map(usage.map(r => [r.year, r.usedDays]));

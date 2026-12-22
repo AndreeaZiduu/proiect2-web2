@@ -147,7 +147,7 @@ async function revise(tx, row, data, context) {
   const booked = await validateBookingChanges(tx, row, data);
   await reconcileWaitlistScheduleChange(tx, row, data, booked);
   await tx.classRevision.create({ data: { occurrenceId: row.id, operatorId: context.accountId,
-    before: JSON.parse(JSON.stringify(row)) } });
+    recordedAt: new Date(), before: JSON.parse(JSON.stringify(row)) } });
   return tx.classOccurrence.update({ where: { id: row.id }, data });
 }
 

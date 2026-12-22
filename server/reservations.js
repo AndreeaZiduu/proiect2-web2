@@ -281,7 +281,7 @@ export async function cancelStudioClass(db, context, occurrenceId) {
     const locked = new Set(owners.map(owner => owner.memberId));
     if (bookings.some(b => !locked.has(b.memberId))) throw new Error('RESERVATION_CONFLICT');
     await tx.classRevision.create({ data: { occurrenceId, operatorId: context.accountId,
-      before: JSON.parse(JSON.stringify(row)) } });
+      recordedAt: cancelledAt, before: JSON.parse(JSON.stringify(row)) } });
     const result = await tx.classOccurrence.update({ where: { id: occurrenceId },
       data: { cancelledAt, exception: !!row.seriesId } });
     await applyBookingCancellations(tx, context.accountId,

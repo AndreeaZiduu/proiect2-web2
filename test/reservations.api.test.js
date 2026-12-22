@@ -29,7 +29,7 @@ beforeAll(async () => {
     const id = randomUUID(), token = randomBytes(32).toString('hex');
     await db.account.create({ data: { id, email: id + '@example.test', passwordHash: 'disabled',
       roles: { create: [{ role }] }, sessions: { create: { activeRole: role, tokenHash: hashToken(token),
-        expiresAt: new Date(Date.now() + 86400000) } } } });
+        expiresAt: new Date(Date.now() + 45 * 86400000) } } } });
     accounts[label] = { id, cookie: '__Host-p35-session=' + token };
   }
   api = request(createApp({ db, origin, authSecret: randomBytes(32).toString('hex') }));
@@ -329,4 +329,89 @@ it('requires retaining a reservation under 24 hours during conversion', async ()
   expect(await db.reservation.findUniqueOrThrow({ where: { id: booking.body.id } }))
     .toMatchObject({ cancelledAt: null });
   expect(await db.sessionCreditEntry.count({ where: { subscriptionId: source.id, kind: 'REFUND' } })).toBe(0);
+});
+
+it.each([
+  { offset: 3, days: 16, time: '10:00', consumed: 0 },
+  { offset: -3, days: 18, time: '14:00', consumed: 1 },
+])('prices a conversion after a class moves by $offset days without rewriting the debit', async ({ offset, days, time, consumed }) => {
+  const occurrence = await makeClass(days, time);
+  const grant = await activateSubscription(db, accounts.first.id, plan.id, new Date());
+  await post('/api/subscriptions/' + grant.id + '/collections', {
+    amount: grant.purchasePrice.toFixed(2), currency: grant.currency,
+  }, 'desk').expect(201);
+  const { body: reservation } = await post('/api/classes/' + occurrence.id + '/reservations',
+    { selectedId: grant.id }, 'first').expect(201);
+  const debit = await db.sessionCreditEntry.findFirstOrThrow({ where: { subscriptionId: grant.id, kind: 'USE' } });
+  const originalStart = new Date(occurrence.startsAt);
+  const revisedDate = studioDate(new Date(+originalStart + offset * 86400000));
+  await write(api.patch('/api/classes/' + occurrence.id), { date: revisedDate }, 'manager').expect(200);
+  const revised = await db.classOccurrence.findUniqueOrThrow({ where: { id: occurrence.id } });
+  const target = await db.subscriptionPlan.findFirstOrThrow({ where: {
+    serviceId: plan.serviceId, type: 'UNLIMITED',
+  } });
+  const path = '/api/subscriptions/' + grant.id + '/conversions';
+  try {
+    vi.setSystemTime(new Date((+originalStart + +revised.startsAt) / 2));
+    const { body: quote } = await post(path + '/preview', { targetPlanId: target.id }, 'first').expect(200);
+    expect(quote.consumedUnits).toBe(consumed);
+    if (!consumed) {
+      expect(quote.reservationsToTransfer).toMatchObject([
+        { reservationId: reservation.id, startsAt: revised.startsAt.toISOString() },
+      ]);
+    }
+    const { body: conversion } = await post(path, { targetPlanId: target.id, previewVersion: quote.previewVersion,
+      acceptedDifference: quote.difference, paymentReceived: true }, 'desk').expect(201);
+    expect(await db.sessionCreditEntry.findUniqueOrThrow({ where: { id: debit.id } })).toEqual(debit);
+    const historyPath = '/api/me/subscriptions/' + grant.id + '/credits';
+    const { body: history } = await api.get(historyPath).set('Cookie', accounts.first.cookie).expect(200);
+    expect(history).toMatchObject({ consumed, remaining: 4 - consumed, available: 0 });
+    expect(history.history).toMatchObject([{ classStart: originalStart.toISOString() }]);
+    const financial = await db.financialEntry.findUniqueOrThrow({ where: { conversionId: conversion.conversion.id } });
+    expect(financial.amount.toFixed(2)).toBe(quote.difference);
+    if (consumed) {
+      const confirmed = await db.subscriptionConversion.findUniqueOrThrow({ where: { id: conversion.conversion.id } });
+      vi.setSystemTime(new Date(Date.now() + 60000));
+      const { body: adjustment } = await post('/api/financial-reconciliations', {
+        action: 'PREVIEW_RETROACTIVE', subscriptionId: grant.id, reason: 'Înghețare anterioară omisă',
+        startDate: studioDate(new Date(+grant.startDate + 86400000)),
+        endExclusive: studioDate(new Date(+grant.startDate + 5 * 86400000)),
+      }, 'manager').expect(200);
+      expect(adjustment.before.conversions).toMatchObject([
+        { conversionId: confirmed.id, consumedUnits: 1, settlement: quote.difference },
+      ]);
+      expect(await db.subscriptionConversion.findUniqueOrThrow({ where: { id: confirmed.id } })).toEqual(confirmed);
+      expect(await db.financialEntry.findUniqueOrThrow({ where: { id: financial.id } })).toEqual(financial);
+    }
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('refuses to backdate a freeze across the rescheduled class without altering credits or finances', async () => {
+  const occurrence = await makeClass(15, '13:00');
+  const grant = await activateSubscription(db, accounts.second.id, plan.id, new Date());
+  await post('/api/subscriptions/' + grant.id + '/collections', {
+    amount: grant.purchasePrice.toFixed(2), currency: grant.currency,
+  }, 'desk').expect(201);
+  await post('/api/classes/' + occurrence.id + '/reservations', { selectedId: grant.id }, 'second').expect(201);
+  const debit = await db.sessionCreditEntry.findFirstOrThrow({ where: { subscriptionId: grant.id, kind: 'USE' } });
+  const later = new Date(+new Date(occurrence.startsAt) + 5 * 86400000);
+  await write(api.patch('/api/classes/' + occurrence.id), { date: studioDate(later) }, 'manager').expect(200);
+  const revised = await db.classOccurrence.findUniqueOrThrow({ where: { id: occurrence.id } });
+  const freezes = '/api/subscriptions/' + grant.id + '/freezes';
+  const facts = { startDate: studioDate(revised.startsAt),
+    endExclusive: studioDate(new Date(+revised.startsAt + 4 * 86400000)), reason: 'Înghețare omisă' };
+  try {
+    vi.setSystemTime(new Date(+revised.startsAt + 2 * 86400000));
+    await post('/api/financial-reconciliations', { ...facts, action: 'PREVIEW_RETROACTIVE', subscriptionId: grant.id },
+      'manager').expect(422).expect(({ body }) => expect(body.code).toBe('AMBIGUOUS_ACCESS'));
+    await post(freezes + '/preview', facts, 'manager').expect(422, { code: 'AMBIGUOUS_ACCESS' });
+    await post(freezes, facts, 'manager').expect(422, { code: 'AMBIGUOUS_ACCESS' });
+    expect(await db.subscriptionFreeze.count({ where: { subscriptionId: grant.id } })).toBe(0);
+    expect(await db.financialEntry.count({ where: { subscriptionId: grant.id } })).toBe(1);
+    expect(await db.sessionCreditEntry.findMany({ where: { subscriptionId: grant.id } })).toEqual([debit]);
+  } finally {
+    vi.useRealTimers();
+  }
 });

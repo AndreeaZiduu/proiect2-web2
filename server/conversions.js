@@ -1,3 +1,4 @@
+import { scheduledUseStart } from './class-timing.js';
 import { lockSchedule } from './schedule-lock.js';
 import { isDeepStrictEqual } from 'node:util';
 import { activeBookingsForGrant, applyConversionBookings, conversionBookings, reservationSelection } from './reservations.js';
@@ -60,8 +61,10 @@ async function calculate(tx, sub, plan, instant, secret, options) {
   const bookings = await activeBookingsForGrant(tx, sub.id);
   const future = new Set(bookings.filter(b => b.reservation.occurrence.startsAt > instant).map(b => b.useId));
   const unallocatedUses = uses.filter(e => !future.has(e.id));
-  if (unallocatedUses.some(e => e.classStart > instant ||
-      (sub.planType === 'UNLIMITED' && studioDate(e.classStart) === date))) throw new Error('AMBIGUOUS_ACCESS');
+  if (unallocatedUses.some(e => {
+    const startsAt = scheduledUseStart(e);
+    return startsAt > instant || (sub.planType === 'UNLIMITED' && studioDate(startsAt) === date);
+  })) throw new Error('AMBIGUOUS_ACCESS');
   const calendar = conversionValidity({ ...sub, startDate: iso(sub.startDate),
     originalExpiryDate: iso(sub.originalExpiryDate), freezes }, { ...plan, planType: plan.type }, instant, []);
   const source = contract(sub);

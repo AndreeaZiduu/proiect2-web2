@@ -1,3 +1,4 @@
+import { scheduledUseStart } from './class-timing.js';
 import { lockSchedule } from './schedule-lock.js';
 import { activeBookingsForGrant, applyBookingCancellations } from './reservations.js';
 import { refundable } from './subscription-selection.js';
@@ -57,7 +58,9 @@ async function evaluate(tx, accountId, rootSubscriptionId, request, asOf, secret
   const rows = await tx.subscription.findMany({ where: { accountId, rootSubscriptionId }, orderBy: { id: 'asc' },
     include: { ...financialRelations, freezes: { orderBy: { id: 'asc' } },
       creditEntries: { orderBy: { id: 'asc' },
-        include: { allocation: { include: { reservation: { include: { occurrence: true } } } } } } } });
+        include: { allocation: { include: { reservation: { include: {
+          occurrence: { include: { revisions: { select: { recordedAt: true, before: true } } } },
+        } } } } } } } });
   const others = await tx.subscriptionFreeze.findMany({ where: { processedAt: null, subscription: { accountId },
     subscriptionId: { notIn: rows.map(row => row.id) } }, select: { startDate: true, endExclusive: true } });
   const result = reconstruct(rows, others.map(f => ({ startDate: iso(f.startDate), endExclusive: iso(f.endExclusive) })),
@@ -86,7 +89,9 @@ async function evaluate(tx, accountId, rootSubscriptionId, request, asOf, secret
   const inputs = rows.map(row => ({
     id: row.id, planId: row.planId, activatedAt: row.activatedAt, serviceId: row.serviceId,
     freezes: row.freezes.map(f => [f.id, f.transferredToId, f.processedAt, f.cancellationReason]),
-    uses: row.creditEntries.map(e => [e.id, e.kind, e.classStart, e.reversalOfId, e.cancelledAt, e.serviceId]),
+    uses: row.creditEntries.map(e => [e.id, e.kind, e.classStart, e.reversalOfId, e.cancelledAt, e.serviceId,
+      ...(e.allocation?.reservation ? [scheduledUseStart(e, row.outgoing?.confirmedAt ?? asOf)] : []),
+    ]),
     movements: row.financialEntries.map(e => [e.id, e.occurredAt, e.recordedAt]).sort(([a], [b]) => a.localeCompare(b)),
   }));
   if (result.effects.economicDifference.startsWith('-')) result.effects.dueDate = refundDue(asOf);

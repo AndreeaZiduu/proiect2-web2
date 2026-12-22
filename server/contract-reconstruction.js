@@ -1,3 +1,4 @@
+import { scheduledUseStart } from './class-timing.js';
 import { versions } from './contract-corrections.js';
 import { isDeepStrictEqual } from 'node:util';
 import { verifiedReversal } from './session-credits.js';
@@ -150,14 +151,15 @@ function replay(chain, other, asOf, candidate) {
         (f.processedAt ? c && iso(f.startDate) > date : !c || iso(f.endExclusive) <= date)));
     }
     const uses = activeUses(row);
-    const future = e => !c && e.allocation?.reservation && !e.allocation.endedAt &&
-      e.allocation.reservation.occurrence.startsAt > instant;
-    const retainedPenalty = e => e.allocation?.reservation?.cancellationOrigin === 'FREEZE' &&
-      e.allocation.reservation.cancelledAt < e.classStart;
     if (uses.some(e => {
-      if (future(e) || retainedPenalty(e)) return false;
-      const day = studioDate(e.classStart);
-      return (c && e.classStart > instant) || (source.planType === 'UNLIMITED' && day === date) ||
+      const startsAt = scheduledUseStart(e, instant);
+      const reservation = e.allocation?.reservation;
+      const future = !c && reservation && !e.allocation.endedAt && startsAt > instant;
+      const retainedPenalty = reservation?.cancellationOrigin === 'FREEZE' &&
+        reservation.cancelledAt <= instant && reservation.cancelledAt < startsAt;
+      if (future || retainedPenalty) return false;
+      const day = studioDate(startsAt);
+      return (c && startsAt > instant) || (source.planType === 'UNLIMITED' && day === date) ||
         day < startDate || day >= expiry || freezes.some(f => f.startDate <= day && day < f.endExclusive);
     })) throw new Error('AMBIGUOUS_ACCESS');
 

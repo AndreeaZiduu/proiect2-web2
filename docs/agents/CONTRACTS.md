@@ -22,6 +22,7 @@
 - C-011 · Selecție, utilizare și restituire · provided
 - C-012 · Politica de consum · provided
 - C-019 · Rezervări și încasarea ședinței punctuale · external
+- C-020 · Lista de așteptare și ofertele de loc · external
 
 ### [Conversii](contracts/conversii.md)
 - C-013 · Simularea conversiei · provided
@@ -130,3 +131,9 @@ No application services identified.
 - **Status:** approved
 - **Interface:** POST /api/classes/:id/reservations confirmă atomic rezervarea și alocarea unui abonament sau prețul ședinței punctuale. POST /api/reservations/:id/cancel aplică eligibilitatea restituirii. GET /api/me/reservations listează rezervările titularului. GET /api/classes/:id/reservations permite consultarea listei de către manager, recepție și instructorul clasei. POST /api/reservations/:id/single-session/collections înregistrează încasarea manuală prin manager sau recepție. Scrierile cer rol activ, CSRF și Idempotency-Key UUID. Vezi [API](../../API.md).
 - **Evidence:** D-034, D-064–D-068 și D-071. [Teste API](../../test/reservations.api.test.js).
+
+
+## C-020 · Lista de așteptare și ofertele de loc
+- **Status:** approved
+- **Interface:** Membrul se înscrie prin POST /api/classes/:id/waitlist, își consultă ofertele și notificările prin GET /api/me/waitlist, se retrage prin POST /api/waitlist/:id/withdraw și confirmă prin POST /api/waitlist/:id/confirm. Confirmarea aplică C-019 și consumă dreptul o singură dată. Scrierile cer rol activ, CSRF și Idempotency-Key UUID. Rolul activ MANAGER gestionează politica prin GET și PUT /api/settings/waitlist. Vezi [API](../../API.md).
+- **Evidence:** D-020 și D-069–D-070. [Teste API](../../test/waitlist.api.test.js) și [probe la praguri](../../test/waitlist.test.js).

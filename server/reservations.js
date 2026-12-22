@@ -1,3 +1,5 @@
+import { completeOffer, verifyWaitlistPlace } from './waitlist.js';
+import { lockSchedule } from './schedule-lock.js';
 import { cancelSingleSession, collectSingleSession, singleSessionTerms } from './single-session.js';
 import { randomUUID } from 'node:crypto';
 import { hashToken, lockOperator, permits } from './authorization.js';
@@ -35,11 +37,8 @@ function view(row, use) {
 const activeAllocation = { where: { endedAt: null }, include: { use: true } };
 const originalAllocation = { orderBy: { startedAt: 'asc' }, take: 1, include: { use: true } };
 
-export function lockSchedule(tx) {
-  return tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(current_schema() || ':p35-schedule', 5))`;
-}
 
-function book(db, context, occurrenceId, body, operationKey) {
+function book(db, context, occurrenceId, body, operationKey, offerId = null) {
   if (!permits(context, roles)) throw new Error('ACCESS_DENIED');
   fields(body, ['memberId', 'selectedId', 'singleSessionPlanId']);
   const memberId = body.memberId === undefined ? context.accountId : uuid(body.memberId);
@@ -50,28 +49,26 @@ function book(db, context, occurrenceId, body, operationKey) {
   if (requestedId && singleSessionPlanId) throw new Error('INVALID_REQUEST');
   const id = operationId(context.accountId, operationKey);
   return db.$transaction(async tx => {
-    await lockCreditPortfolio(tx, context, memberId, id);
+    const policy = await lockCreditPortfolio(tx, context, memberId, id);
     if (singleSessionPlanId) await tx.$queryRaw`SELECT id FROM "SubscriptionPlan" WHERE id = ${singleSessionPlanId}::uuid FOR UPDATE`;
     await lockSchedule(tx);
     if (!await lockOperator(tx, context)) throw new Error('ACCESS_DENIED');
     const previous = await tx.reservation.findUnique({
       where: { createdById_operationKey: { createdById: context.accountId, operationKey } },
-      include: { allocations: originalAllocation, singleSession: true },
+      include: { allocations: originalAllocation, singleSession: true, waitlistEntry: { select: { id: true } } },
     });
     if (previous) {
       if (previous.memberId !== memberId || previous.occurrenceId !== occurrenceId ||
-          previous.requestedId !== requestedId || (previous.singleSession?.planId ?? null) !== singleSessionPlanId) throw new Error('KEY_CONFLICT');
+          previous.requestedId !== requestedId || (previous.singleSession?.planId ?? null) !== singleSessionPlanId ||
+          (previous.waitlistEntry?.id ?? null) !== offerId) throw new Error('KEY_CONFLICT');
       return view({ ...previous, cancelledAt: null }, previous.allocations[0]?.use);
     }
 
     const occurrence = await tx.classOccurrence.findUnique({ where: { id: occurrenceId } });
     if (!occurrence) throw new Error('NOT_FOUND');
-    const now = new Date();
-    if (occurrence.cancelledAt || occurrence.startsAt <= now) throw new Error('CLASS_UNAVAILABLE');
+    if (occurrence.cancelledAt || occurrence.startsAt <= new Date()) throw new Error('CLASS_UNAVAILABLE');
     const active = { cancelledAt: null };
-    if (await tx.reservation.count({ where: { ...active, occurrenceId } }) >= occurrence.capacity) {
-      throw new Error('CLASS_FULL');
-    }
+    const offer = await verifyWaitlistPlace(tx, occurrence, memberId, offerId, new Date(), policy);
     if (await tx.reservation.findFirst({ where: { ...active, memberId, occurrence: {
       startsAt: { lt: occurrence.endsAt }, endsAt: { gt: occurrence.startsAt },
     } } })) throw new Error('RESERVATION_CONFLICT');
@@ -81,13 +78,29 @@ function book(db, context, occurrenceId, body, operationKey) {
     const use = purchase ? null : await consumeSession(tx, context, { id, reservationId: allocationId,
       memberId, selectedId: requestedId, classStart: occurrence.startsAt, serviceId: occurrence.serviceId,
       durationMinutes: occurrence.durationMinutes });
+    const now = new Date();
+    if (occurrence.startsAt <= now || (offer && offer.expiresAt <= now)) throw new Error('OFFER_UNAVAILABLE');
     const row = await tx.reservation.create({ data: {
       occurrenceId, memberId, createdById: context.accountId, operationKey, requestedId, createdAt: now,
       ...(use ? { allocations: { create: { id: allocationId, useId: use.id, startedAt: now } } }
         : { singleSession: { create: purchase } }),
     }, include: { singleSession: true } });
+    await completeOffer(tx, offer, occurrence, row.id, now);
     return view(row, use);
   }, { isolationLevel: 'ReadCommitted' });
+}
+
+async function confirmWaitlist(db, context, offerId, body, operationKey) {
+  if (!permits(context, ['MEMBER'])) throw new Error('ACCESS_DENIED');
+  fields(body, ['selectedId', 'singleSessionPlanId']);
+  const offer = await db.waitlistEntry.findFirst({ where: { id: offerId, memberId: context.accountId },
+    select: { occurrenceId: true, selectedId: true, singleSessionPlanId: true } });
+  if (!offer) throw new Error('NOT_FOUND');
+  const chosen = Object.keys(body).length ? body : {
+    ...(offer.selectedId ? { selectedId: offer.selectedId } : {}),
+    ...(offer.singleSessionPlanId ? { singleSessionPlanId: offer.singleSessionPlanId } : {}),
+  };
+  return book(db, context, offer.occurrenceId, chosen, operationKey, offerId);
 }
 
 function cancel(db, context, id, body, operationKey) {
@@ -138,7 +151,7 @@ export function reservationRoutes(app, db, authenticated, csrf) {
         const code = error.code === 'P2002' ? 'KEY_CONFLICT' : error.message;
         const statuses = { INVALID_REQUEST: 400, ACCESS_DENIED: 403, NOT_FOUND: 404,
           CLASS_UNAVAILABLE: 409, CLASS_FULL: 409, RESERVATION_CONFLICT: 409, KEY_CONFLICT: 409,
-          ALREADY_CANCELLED: 409, INELIGIBLE: 422, MEMBER_REQUIRED: 422, SUBSCRIPTION_REPLACED: 422 };
+          ALREADY_CANCELLED: 409, WAITLIST_PRIORITY: 409, OFFER_UNAVAILABLE: 409, INELIGIBLE: 422, MEMBER_REQUIRED: 422, SUBSCRIPTION_REPLACED: 422 };
         if (!Object.hasOwn(statuses, code)) throw error;
         res.status(statuses[code]).json({ code });
       }
@@ -153,6 +166,7 @@ export function reservationRoutes(app, db, authenticated, csrf) {
     handler(201, (database, context, id, body, key) =>
       collectSingleSession(database, context, id, key, fields(body, ['evidence']))));
   app.post('/api/reservations/:id/cancel', authenticated, csrf, handler(200, cancel));
+  app.post('/api/waitlist/:id/confirm', authenticated, csrf, handler(201, confirmWaitlist));
 }
 
 export function reservationSelection(ids) {
@@ -314,7 +328,7 @@ export async function validateBookingChanges(tx, row, proposed) {
     include: { allocations: activeAllocation, singleSession: { include: { plan: { select: { type: true } } } } } });
   if (proposed.capacity < bookings.length) throw new Error('RESERVATION_CONFLICT');
   if (!bookings.length || (proposed.serviceId === row.serviceId && +proposed.startsAt === +row.startsAt &&
-      proposed.durationMinutes === row.durationMinutes)) return;
+      proposed.durationMinutes === row.durationMinutes)) return bookings.length;
   if (proposed.serviceId !== row.serviceId) throw new Error('RESERVATION_CONFLICT');
   const date = studioDate(proposed.startsAt);
   for (const booking of bookings) {
@@ -337,4 +351,5 @@ export async function validateBookingChanges(tx, row, proposed) {
       throw new Error('RESERVATION_CONFLICT', { cause: error });
     }
   }
+  return bookings.length;
 }

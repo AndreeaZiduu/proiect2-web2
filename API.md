@@ -348,3 +348,29 @@ transferate. Simularea prezintă `reservationsToTransfer` și
 `reservationsToCancel`, când se aplică. Pentru anulări, C-014 cere
 `acceptReservationCancellations: true` și versiunea cu selecția acceptată.
 Sub 24 de ore rezervarea trebuie transferată sau conversia este refuzată.
+
+## C-020 · Lista de așteptare
+
+Membrul se înscrie pentru o clasă ocupată prin POST /api/classes/:id/waitlist
+cu un corp gol sau cu o alegere explicită `selectedId` ori `singleSessionPlanId`.
+GET /api/me/waitlist returnează numai înscrierile proprii, starea, termenul și
+notificările persistate. Interfața poate reciti acest endpoint periodic și
+la revenirea în aplicație.
+
+POST /api/waitlist/:id/confirm confirmă o ofertă proprie activă, cu un corp gol
+pentru alegerea inițială sau o alegere nouă explicită. Locul și consumul se
+confirmă în aceeași tranzacție. POST /api/waitlist/:id/withdraw, cu un corp gol,
+eliberează locul și încheie înscrierea. Scrierile cer CSRF și o cheie UUID
+`Idempotency-Key`. În caz de ofertă indisponibilă sau prioritate a listei
+serverul răspunde 409. Înscrierile temporar neeligibile sunt sărite la promovare,
+păstrând poziția. Refuzul, expirarea și revocarea încheie înscrierea.
+
+Jobul din server caută periodic locuri și acordă oferte FIFO persoanelor
+eligibile. Oferta reține locul până la termen. Creditul se consumă la
+confirmare. Promovările se opresc la începutul clasei. GET și PUT
+/api/settings/waitlist cer rolul activ MANAGER. PUT înlocuiește configurația
+completă cu `longAboveMinutes`, `mediumFromMinutes`, `shortFromMinutes` și
+`offerMinutes` (patru durate). Implicit pragurile sunt 120, 30, 10. Duratele
+sunt 30, 15, 5 și 2 minute. Prima limită este strictă, iar pragurile de
+30 și 10 sunt incluse în intervalele lor superioare. Termenul persistat
+este limitat de ora clasei. Configurația se aplică ofertelor noi.

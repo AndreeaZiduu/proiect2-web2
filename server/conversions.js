@@ -1,5 +1,6 @@
+import { lockSchedule } from './schedule-lock.js';
 import { isDeepStrictEqual } from 'node:util';
-import { activeBookingsForGrant, applyConversionBookings, conversionBookings, lockSchedule, reservationSelection } from './reservations.js';
+import { activeBookingsForGrant, applyConversionBookings, conversionBookings, reservationSelection } from './reservations.js';
 import { projectGrant, terminalGrant } from './contract-corrections.js';
 import { createHmac, randomUUID } from 'node:crypto';
 import { verifiedReversal } from './session-credits.js';

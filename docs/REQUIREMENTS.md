@@ -72,8 +72,8 @@ TODO indică lipsa implementării sau a dovezii. PARTIAL indică acoperire incom
 | P35-F07 | Card digital QR și check-in prin scanare la intrare | TODO | — | — | Scanează de pe telefon prin fluxul ales, recepție sau membru. |
 | P35-F08 | Clase recurente cu instructor, sală și capacitate | TODO | — | — | Verifică adăugarea unei clase, editarea unei instanțe și a seriei, schimbarea instructorului, blocajele și capacitatea configurabilă ([D-019](agents/DECISIONS.md)). |
 | P35-F09 | Rezervări și anulări conform politicii | PARTIAL | server/reservations.js, server/schedule.js | [Testele API de rezervare și anulare](../test/reservations.api.test.js) | Rezervări persistente, verificarea capacității și a drepturilor, restituire la pragul D-034 și audit al operatorului. Rămân interfața și demonstrația live. |
-| P35-F10 | Lista de așteptare și promovarea automată | TODO | — | — | Eliberează un loc într-o clasă plină. |
-| P35-F11 | Termen de confirmare a promovării | TODO | — | — | Confirmă în termen și verifică expirarea. |
+| P35-F10 | Lista de așteptare și promovarea automată | PARTIAL | server/waitlist.js, server/index.js | [Job și promovare FIFO](../test/waitlist.api.test.js) | Înscriere, retragere, promovare automată, prioritate pentru persoanele eligibile și serializare cu rezervările directe. Rămân interfața și demonstrația live. |
+| P35-F11 | Termen de confirmare a promovării | PARTIAL | server/waitlist.js | [Pragurile termenului adaptiv](../test/waitlist.test.js) | Termen acceptat până la începutul clasei și persistat. Rămâne proba din interfață. |
 | P35-F12 | Înghețare pe interval cu prelungirea expirării | PARTIAL | server/freezes.js:70, server/app.js:246 | reports the current freeze through C-007 and preserves the original expiry | C-008 și C-009 verificate local. Rămân interfața și demonstrația live. |
 | P35-F13 | Upgrade și downgrade în cursul perioadei cu pro-rata | PARTIAL | server/conversions.js, server/conversion-pricing.js | [Conversii API](../test/conversions.api.test.js) și [P35-TW13](../test/financial-adjustments.api.test.js) | Ambele sensuri și diferențele de plată sunt acoperite în CI. Deploy-ul Etapei 4 este confirmat; istoricul financiar a răspuns HTTP 200, dar istoricul conversiilor și demonstrația live nu au putut fi verificate deoarece membrii existenți nu aveau abonamente. UI rămâne. |
 | P35-F14 | Penalizare configurabilă la neprezentare | TODO | — | — | Verifică regula confirmată. Catalogul exemplifică pierderea ședinței sau blocarea rezervării în avans după trei absențe. |
@@ -95,8 +95,8 @@ TODO indică lipsa implementării sau a dovezii. PARTIAL indică acoperire incom
 | P35-T02 | Teste de rotunjire și luni de 28 și 31 de zile | TODO | — | [Teste existente](../test/conversion-pricing.test.js) | Testele există; reconcilierea documentară cu exemplele originale și rezultatele așteptate rămâne de făcut. Nu este declarată îndeplinită doar pe baza existenței testelor. |
 | P35-T03 | Regulă recurentă cu excepții | TODO | — | — | Anulează o apariție și înlocuiește instructorul la alta. |
 | P35-T04 | Instanțe materializate pentru rezervări | PARTIAL | prisma/schema.prisma, server/schedule.js | [Calendar API](../test/schedule.api.test.js), [Rezervări API](../test/reservations.api.test.js) | Rezervarea referă apariția concretă. Rămâne proba din interfață pe revizia de predare. |
-| P35-T05 | Promovare prin job | TODO | — | — | Demonstrează execuția fără intervenție manuală. |
-| P35-T06 | Termen de confirmare persistat | TODO | — | — | Verifică păstrarea după repornire. |
+| P35-T05 | Promovare prin job | PARTIAL | server/index.js, server/waitlist.js | automatically advances the queue after an expired offer and preserves its history | Jobul real execută promovarea și expirarea în PostgreSQL izolat. Rămâne verificarea pe live. |
+| P35-T06 | Termen de confirmare persistat | PARTIAL | prisma/schema.prisma, server/waitlist.js | limits configuration to managers and preserves the deadline of an existing offer | Termenul rămâne identic la o nouă rulare a jobului și la schimbarea configurației. Rămâne verificarea pe live. |
 | P35-T07 | QR semnat | TODO | — | — | Compară un cod valid cu unul modificat. |
 | P35-T08 | Validare pe server a abonamentului activ și ferestrei off-peak | PARTIAL | server/subscription-selection.js:1, server/subscription-selection.js:9 | requires a whole class inside a configured half-open interval | Filtrarea produselor este internă. Ferestrele sunt salvate la activare. Rămân configurarea managerială, selecția și verificarea la check-in. |
 
@@ -143,7 +143,7 @@ Ambele calcule sunt exercitate în [testele motorului de valabilitate și preț]
 |---|---|---|---|---|---|
 | P35-DOD01 | Orar și abonamente reale live, rezervare și check-in QR de pe telefon | TODO | — | — | Parcurge fluxul integral pe URL-ul public. |
 | P35-DOD02 | Cel puțin 8 teste pro-rata și înghețări, inclusiv suprapuneri respinse și lună de 28 zile | PARTIAL | test/conversion-pricing.test.js, test/conversion-validity.test.js | Luni de 28 și 31 de zile, rotunjiri și respingerea suprapunerilor | Pragul este demonstrat în CI pe 8d2c23f. Reconfirmă pe SHA-ul predat. |
-| P35-DOD03 | Promovare automată cu termen | TODO | — | — | Test cu timp simulat și verificare live. |
+| P35-DOD03 | Promovare automată cu termen | PARTIAL | server/waitlist.js | withdraws an offer, then promotes the next member even one minute before class | Dovadă cu timp simulat și bază PostgreSQL; rămâne demonstrația live. |
 | P35-DOD04 | Plata unei luni reale coincide cu calculul manual al managerului sau diferența este explicată | TODO | — | — | Atașează comparația verificabilă. |
 | P35-DOD05 | Validarea regulilor de către manager | TODO | — | — | Înregistrează feedbackul după demo în INTERVIEW.md. |
 

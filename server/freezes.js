@@ -1,5 +1,6 @@
+import { lockSchedule } from './schedule-lock.js';
 import { createHmac } from 'node:crypto';
-import { activeBookingsForGrant, applyBookingCancellations, lockSchedule } from './reservations.js';
+import { activeBookingsForGrant, applyBookingCancellations } from './reservations.js';
 import { refundable } from './subscription-selection.js';
 import { terminalGrant } from './contract-corrections.js';
 import { verifiedReversal } from './session-credits.js';

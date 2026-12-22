@@ -7,6 +7,7 @@ datasource db {
 }
 
 model Account {
+  waitlistEntries WaitlistEntry[]
   bookings          Reservation[] @relation("MemberReservations")
   createdBookings   Reservation[] @relation("CreatedReservations")
   cancelledBookings Reservation[] @relation("CancelledReservations")
@@ -375,6 +376,7 @@ model ClassSeries {
 }
 
 model ClassOccurrence {
+  waitlistEntries WaitlistEntry[]
   reservations    Reservation[]
   id              String               @id @default(uuid()) @db.Uuid
   seriesId        String?              @db.Uuid
@@ -420,6 +422,7 @@ model ClassRevision {
 }
 
 model Reservation {
+  waitlistEntry WaitlistEntry?
   singleSession SingleSessionPurchase?
   id            String                  @id @default(uuid()) @db.Uuid
   occurrenceId  String                  @db.Uuid
@@ -474,4 +477,50 @@ model SingleSessionPurchase {
   voidedAt      DateTime?        @db.Timestamptz(3)
   movements     FinancialEntry[]
   refund        RefundObligation?
+}
+
+model WaitlistEntry {
+  id                String          @id @default(uuid()) @db.Uuid
+  position          BigInt          @unique @default(autoincrement())
+  occurrenceId      String          @db.Uuid
+  occurrence        ClassOccurrence @relation(fields: [occurrenceId], references: [id], onDelete: Restrict)
+  memberId          String          @db.Uuid
+  member            Account         @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  signupKey         String          @db.Uuid
+  withdrawalKey     String?         @db.Uuid
+  selectedId        String?         @db.Uuid
+  singleSessionPlanId String?       @db.Uuid
+  status            String          @default("WAITING")
+  signedUpAt        DateTime        @db.Timestamptz(3)
+  offeredAt         DateTime?       @db.Timestamptz(3)
+  expiresAt         DateTime?       @db.Timestamptz(3)
+  closedAt          DateTime?       @db.Timestamptz(3)
+  reservationId     String?         @unique @db.Uuid
+  reservation       Reservation?    @relation(fields: [reservationId], references: [id], onDelete: Restrict)
+  notices           WaitlistNotice[]
+
+  @@unique([memberId, signupKey])
+  @@unique([memberId, withdrawalKey])
+  @@index([occurrenceId, status, position])
+  @@index([memberId, position])
+}
+
+model WaitlistNotice {
+  id             String        @id @default(uuid()) @db.Uuid
+  entryId        String        @db.Uuid
+  entry          WaitlistEntry @relation(fields: [entryId], references: [id], onDelete: Restrict)
+  kind           String
+  createdAt      DateTime      @db.Timestamptz(3)
+  classStartsAt  DateTime      @db.Timestamptz(3)
+  expiresAt      DateTime?     @db.Timestamptz(3)
+
+  @@index([entryId, createdAt])
+}
+
+model WaitlistSettings {
+  id                Int   @id
+  longAboveMinutes  Int
+  mediumFromMinutes Int
+  shortFromMinutes  Int
+  offerMinutes      Int[]
 }

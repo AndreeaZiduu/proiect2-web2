@@ -1,5 +1,25 @@
 # P35 — Deploy de producție
 
+## Etapa 4 · verificare backend și deploy · 22 decembrie 2026
+
+Titulara proiectului a confirmat deploy-ul imaginii
+`7996a17d870d1ca54ca506d89c98d6923f05ee65` pe Lightsail. Cele 14 migrări,
+inclusiv cele șase adăugate pentru Etapa 4, sunt finalizate; toate containerele
+sunt active, PostgreSQL este healthy, iar smoke testele au raportat 5/5 PASS.
+Primul cont MANAGER a fost creat prin `npm run db:create-manager`, conform D-009.
+Autentificarea managerului și `activeRole=MANAGER` au fost confirmate.
+
+În aceeași sesiune manager, verificările read-only au obținut HTTP 200 pentru
+`GET /api/commercial-catalog`, `GET /api/settings/off-peak` și
+`GET /api/members/:memberId/financial-history`. Istoricul conversiilor din
+C-015 nu a fost verificat live: membrii existenți nu aveau abonamente. Nu au
+fost create abonamente sau tranzacții artificiale în producție. Prin urmare,
+aceste rezultate confirmă deploy-ul și disponibilitatea endpointurilor, nu o
+demonstrație live completă P35-TW13 sau verificarea tuturor fluxurilor API.
+
+După confirmarea verificărilor, `P35_DEPLOY_ENABLED` a fost reactivată cu
+valoarea `true`. Schimbarea variabilei nu a declanșat un deploy manual.
+
 Producția rulează pe AWS Lightsail, pe instanța `p35-pilates` din Stockholm,
 la [p35-pilates.duckdns.org](https://p35-pilates.duckdns.org). Vezi
 [D-001 și D-003](agents/DECISIONS.md). Fluxul folosește secțiunea A din

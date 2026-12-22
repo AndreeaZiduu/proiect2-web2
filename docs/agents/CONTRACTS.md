@@ -106,11 +106,10 @@ C-001 și D-005 rămân doar pentru istoricul prototipului local.
 
 ## C-011 · Selecție, utilizare și restituire
 - **Status:** approved
-- **Interface:** selectEligibleSubscription aplică D-035–D-037 și D-040. consumeSession și refundSession primesc o tranzacție Prisma READ COMMITTED, contextul MEMBER propriu și identificatori UUID de operație și rezervare generați de server. Consumul primește serviceId, classStart și opțional selectedId. Restituirea primește cancelledAt și folosește datele utilizării. Momentele sunt Date verificate de apelant. Returnăm operația internă sau null pentru anularea tardivă. O reluare compatibilă întoarce operația existentă. Datele incompatibile produc conflict. Fără rute HTTP.
+- **Interface:** selectEligibleSubscription aplică D-035–D-037 și D-040. consumeSession și refundSession primesc o tranzacție Prisma READ COMMITTED, contextul operatorului autorizat, titularul și identificatori UUID de operație și rezervare generați de server. Consumul primește serviceId, classStart, durationMinutes și opțional selectedId. Restituirea primește cancelledAt și folosește datele utilizării. Momentele sunt Date verificate de apelant. Returnăm operația internă sau null pentru anularea tardivă. O reluare compatibilă întoarce operația existentă. Datele incompatibile produc conflict. Fără rute HTTP.
 - **Evidence:** Aprobarea etapei 3, [API](../../API.md), [motor](../../server/session-credits.js) și [teste](../../test/subscriptions.api.test.js).
-- **Etapa 4:** Extensie aprobată, de implementat după 4.0. Excludem sursele înlocuite pentru utilizări noi. Apelantul furnizează durata verificabilă a clasei pentru eligibilitatea off-peak conform D-049. Transferul rezervărilor reale rămâne pentru etapa dedicată (Q-012).
-- **Etapa 5:** D-065 și D-067. Apelantul verificat transmite titularul separat de operator, cu datele instanței citite pe server. Registrul leagă debitul de alocarea aplicabilă și distinge transferul de restituire. Excepția sub 24 de ore cere anularea demonstrabilă a clasei de către studio.
-- **Confirmed:** 2026-12-19
+- **Etapa 4:** Excludem sursele înlocuite pentru utilizări noi. Apelantul furnizează durata verificabilă a clasei pentru eligibilitatea off-peak conform D-049. Integrarea rezervărilor reale este descrisă în completarea Etapei 5 (Q-012).
+- **Etapa 5:** D-065 și D-067. Apelantul verificat transmite titularul separat de operator, cu datele instanței citite pe server. Registrul leagă debitul de alocarea aplicabilă și distinge transferul de restituire. Excepția sub 24 de ore cere anularea demonstrabilă a clasei de către studio. [C-019](#c-019--rezervări-și-încasarea-ședinței-punctuale) folosește C-011 la rezervarea cu abonament și la anulare. [C-020](#c-020--lista-de-așteptare-și-ofertele-de-loc) folosește același flux C-019 la confirmarea ofertei. Înscrierea și promovarea verifică eligibilitatea fără consum de credit.
 
 ## C-012 · Politica de consum
 - **Status:** approved

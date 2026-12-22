@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import { reservationRoutes, reservationSelection } from './reservations.js';
 import { scheduleRoutes } from './schedule.js';
 import { confirmConversion, previewConversion } from './conversions.js';
 import { recordFinancialOperation } from './collections.js';
@@ -143,6 +145,7 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
   }
 
   scheduleRoutes(app, db, authenticated, csrf);
+  reservationRoutes(app, db, authenticated, csrf);
 
   app.get('/api/me', authenticated, (_request, response) => {
     response.json({ email: response.locals.context.email });
@@ -264,12 +267,14 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
 
   app.post('/api/subscriptions/:subscriptionId/conversions/preview', authenticated, csrf,
     subscriptionAccess(['MEMBER', 'RECEPTIONIST', 'MANAGER']), async (request, response) => {
-      const { targetPlanId } = request.body ?? {};
-      if (!isUuid(targetPlanId) || Object.keys(request.body).length !== 1) {
+      const { targetPlanId, selectedReservationIds } = request.body ?? {};
+      if (!isUuid(targetPlanId) ||
+          Object.keys(request.body).some(key => !['targetPlanId', 'selectedReservationIds'].includes(key))) {
         return response.status(400).json({ code: 'INVALID_REQUEST' });
       }
       const result = await previewConversion(db, response.locals.context,
-        request.params.subscriptionId.toLowerCase(), targetPlanId.toLowerCase(), authSecret);
+        request.params.subscriptionId.toLowerCase(), targetPlanId.toLowerCase(), authSecret,
+        reservationSelection(selectedReservationIds));
       response.status(result.status).json(result.body);
     });
 
@@ -324,24 +329,33 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
   app.post('/api/financial-reconciliations', authenticated, csrf, subscriptionAccess(['MANAGER']), recordPayment);
 
   const writeFreeze = '/api/subscriptions/:subscriptionId/freezes';
+  async function handleFreeze(request, response, preview) {
+    const key = request.get('Idempotency-Key');
+    const body = request.body ?? {};
+    const { startDate, endExclusive, reason, overrideAnnualLimit = false, overrideMinimumDuration = false,
+      previewVersion, acceptReservationCancellations } = body;
+    if ((!preview && !isUuid(key)) || typeof overrideAnnualLimit !== 'boolean' || typeof overrideMinimumDuration !== 'boolean' ||
+        (reason !== undefined && (typeof reason !== 'string' || !reason.trim())) ||
+        (previewVersion !== undefined && (preview || typeof previewVersion !== 'string' || !previewVersion)) ||
+        (acceptReservationCancellations !== undefined && (preview || typeof acceptReservationCancellations !== 'boolean')) ||
+        Object.keys(body).some(k => !['startDate', 'endExclusive', 'reason', 'overrideAnnualLimit',
+          'overrideMinimumDuration', 'previewVersion', 'acceptReservationCancellations'].includes(k))) {
+      return response.status(400).json({ code: 'INVALID_REQUEST' });
+    }
+    const context = response.locals.context;
+    const result = await recordFreeze(db, context, {
+      id: operationId('freeze', context.accountId, preview ? randomUUID() : key),
+      subscriptionId: request.params.subscriptionId.toLowerCase(), startDate, endExclusive,
+      reason: reason?.trim(), overrideAnnualLimit, overrideMinimumDuration,
+    }, undefined, undefined, { secret: authSecret, preview, previewVersion, acceptReservationCancellations });
+    if (preview) return response.status(200).json(result);
+    const { freeze, originalExpiryDate, effectiveExpiry, annualUsage } = result;
+    response.status(201).json({ freeze, originalExpiryDate, effectiveExpiry, annualUsage });
+  }
   app.post(writeFreeze, authenticated, csrf, subscriptionAccess(['MEMBER', 'RECEPTIONIST', 'MANAGER']),
-    async (request, response) => {
-      const key = request.get('Idempotency-Key');
-      const body = request.body ?? {};
-      const { startDate, endExclusive, reason, overrideAnnualLimit = false, overrideMinimumDuration = false } = body;
-      if (!isUuid(key) || typeof overrideAnnualLimit !== 'boolean' || typeof overrideMinimumDuration !== 'boolean' ||
-          (reason !== undefined && (typeof reason !== 'string' || !reason.trim())) ||
-          Object.keys(body).some(k => !['startDate', 'endExclusive', 'reason', 'overrideAnnualLimit', 'overrideMinimumDuration'].includes(k))) {
-        return response.status(400).json({ code: 'INVALID_REQUEST' });
-      }
-      const context = response.locals.context;
-      const result = await recordFreeze(db, context, {
-        id: operationId('freeze', context.accountId, key), subscriptionId: request.params.subscriptionId.toLowerCase(),
-        startDate, endExclusive, reason: reason?.trim(), overrideAnnualLimit, overrideMinimumDuration,
-      });
-      const { freeze, originalExpiryDate, effectiveExpiry, annualUsage } = result;
-      response.status(201).json({ freeze, originalExpiryDate, effectiveExpiry, annualUsage });
-    });
+    (request, response) => handleFreeze(request, response, false));
+  app.post(writeFreeze + '/preview', authenticated, csrf, subscriptionAccess(['MEMBER', 'RECEPTIONIST', 'MANAGER']),
+    (request, response) => handleFreeze(request, response, true));
 
   app.get('/api/me/subscriptions/:subscriptionId/freezes', authenticated, subscriptionAccess(['MEMBER']),
     async (request, response) => {
@@ -368,10 +382,10 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
     });
 
   app.use('/api', (error, request, response, next) => {
-    if (request.route?.path !== settingsPath && request.route?.path !== offPeakPath && !/\/(freezes|credits|conversions|collections|financial-history|financial-reconciliations|refunds|settle)$/.test(request.route?.path)) return next(error);
+    if (request.route?.path !== settingsPath && request.route?.path !== offPeakPath && request.route?.path !== writeFreeze + '/preview' && !/\/(freezes|credits|conversions|collections|financial-history|financial-reconciliations|refunds|settle)$/.test(request.route?.path)) return next(error);
     const errors = {
       PLAN_NOT_FOUND: [404], NOT_OFF_PEAK: [422],
-      AMBIGUOUS_ACCESS: [422], REFUND_NOT_FOUND: [404], REFUND_ALREADY_SETTLED: [409], AMBIGUOUS_REFUND: [409],
+      PREVIEW_STALE: [409], RESERVATION_CANCELLATION_CONSENT_REQUIRED: [409], AMBIGUOUS_ACCESS: [422], REFUND_NOT_FOUND: [404], REFUND_ALREADY_SETTLED: [409], AMBIGUOUS_REFUND: [409],
       UNVERIFIED_FINANCIAL_BASIS: [409], INVALID_REQUEST: [400], MEMBER_NOT_FOUND: [404], ADJUSTMENT_NOT_FOUND: [404], INSUFFICIENT_BASIS: [422],
       INVALID_DATE: [400], INVALID_INTERVAL: [400], REASON_REQUIRED: [400],
       ACCESS_DENIED: [403], MANAGER_REQUIRED: [403], SUBSCRIPTION_NOT_FOUND: [404],

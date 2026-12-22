@@ -7,6 +7,9 @@ datasource db {
 }
 
 model Account {
+  bookings          Reservation[] @relation("MemberReservations")
+  createdBookings   Reservation[] @relation("CreatedReservations")
+  cancelledBookings Reservation[] @relation("CancelledReservations")
   classes          ClassOccurrence[]
   scheduleBlocks   ScheduleBlock[]
   classRevisions   ClassRevision[]
@@ -83,6 +86,7 @@ model Service {
 }
 
 model SubscriptionPlan {
+  sessionPurchases SingleSessionPurchase[]
   freezeEligible Boolean?
   catalogKey     String?         @unique
   source         PlanSource?
@@ -175,6 +179,7 @@ model SubscriptionFreeze {
 }
 
 model SessionCreditEntry {
+  allocation      ReservationAllocation?
   id             String               @id @db.Uuid
   reservationId  String               @db.Uuid
   subscriptionId String               @db.Uuid
@@ -218,7 +223,7 @@ model OffPeakWindow {
 model FinancialEntry {
   id                 String                  @id @default(uuid()) @db.Uuid
   operationKey       String                  @db.Uuid
-  subscriptionId     String                  @db.Uuid
+  subscriptionId     String?                 @db.Uuid
   operatorId         String                  @db.Uuid
   kind               String
   amount             Decimal                 @db.Decimal
@@ -227,7 +232,7 @@ model FinancialEntry {
   recordedAt         DateTime                @default(now()) @db.Timestamptz(3)
   evidence           String?
   reason             String?
-  subscription       Subscription            @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  subscription       Subscription?           @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
   operator           Account                 @relation(fields: [operatorId], references: [id], onDelete: Restrict)
   conversionId       String?                 @unique @db.Uuid
   conversion         SubscriptionConversion? @relation(fields: [conversionId], references: [id], onDelete: Restrict)
@@ -235,11 +240,16 @@ model FinancialEntry {
   adjustments        FinancialAdjustment[]   @relation("OriginalEntry")
   resolvedAdjustment FinancialAdjustment?    @relation("AdjustmentSettlement")
 
+  singleSessionId    String?                 @db.Uuid
+  singleSession      SingleSessionPurchase?  @relation(fields: [singleSessionId], references: [id], onDelete: Restrict)
+
+  @@unique([singleSessionId, kind])
   @@unique([operatorId, operationKey])
   @@index([subscriptionId, occurredAt])
 }
 
 model SubscriptionConversion {
+  transferredAllocations ReservationAllocation[]
   id                    String                @id @default(uuid()) @db.Uuid
   operationKey          String                @db.Uuid
   operatorId            String                @db.Uuid
@@ -285,14 +295,17 @@ model SubscriptionConversion {
 
 model RefundObligation {
   id           String                 @id @default(uuid()) @db.Uuid
-  conversionId String                 @unique @db.Uuid
+  conversionId String?                @unique @db.Uuid
   amount       Decimal                @db.Decimal
   currency     String                 @db.VarChar(3)
   confirmedAt  DateTime               @db.Timestamptz(3)
   dueDate      DateTime               @db.Date
   settlementId String?                @unique @db.Uuid
-  conversion   SubscriptionConversion @relation(fields: [conversionId], references: [id], onDelete: Restrict)
+  conversion   SubscriptionConversion?@relation(fields: [conversionId], references: [id], onDelete: Restrict)
   settlement   FinancialEntry?        @relation(fields: [settlementId], references: [id], onDelete: Restrict)
+
+  singleSessionId String?                @unique @db.Uuid
+  singleSession   SingleSessionPurchase? @relation(fields: [singleSessionId], references: [id], onDelete: Restrict)
 
   @@index([dueDate])
 }
@@ -362,6 +375,7 @@ model ClassSeries {
 }
 
 model ClassOccurrence {
+  reservations    Reservation[]
   id              String               @id @default(uuid()) @db.Uuid
   seriesId        String?              @db.Uuid
   seriesDate      DateTime?            @db.Date
@@ -403,4 +417,61 @@ model ClassRevision {
   operator     Account         @relation(fields: [operatorId], references: [id], onDelete: Restrict)
   recordedAt   DateTime        @default(now()) @db.Timestamptz(3)
   before       Json
+}
+
+model Reservation {
+  singleSession SingleSessionPurchase?
+  id            String                  @id @default(uuid()) @db.Uuid
+  occurrenceId  String                  @db.Uuid
+  occurrence    ClassOccurrence         @relation(fields: [occurrenceId], references: [id], onDelete: Restrict)
+  memberId      String                  @db.Uuid
+  member        Account                 @relation("MemberReservations", fields: [memberId], references: [id], onDelete: Restrict)
+  createdById   String                  @db.Uuid
+  createdBy     Account                 @relation("CreatedReservations", fields: [createdById], references: [id], onDelete: Restrict)
+  operationKey  String                  @db.Uuid
+  requestedId   String?                 @db.Uuid
+  createdAt     DateTime                @db.Timestamptz(3)
+  cancelledAt   DateTime?               @db.Timestamptz(3)
+  cancelledById String?                 @db.Uuid
+  cancelledBy   Account?                @relation("CancelledReservations", fields: [cancelledById], references: [id], onDelete: Restrict)
+  cancelKey     String?                 @db.Uuid
+  cancellationOrigin String?
+  cancelledClassStart DateTime? @db.Timestamptz(3)
+  allocations   ReservationAllocation[]
+
+  @@unique([createdById, operationKey])
+  @@unique([cancelledById, cancelKey])
+  @@index([occurrenceId, cancelledAt])
+  @@index([memberId, cancelledAt])
+}
+
+model ReservationAllocation {
+  id             String             @id @db.Uuid
+  reservationId  String             @db.Uuid
+  reservation    Reservation        @relation(fields: [reservationId], references: [id], onDelete: Restrict)
+  useId          String             @unique @db.Uuid
+  use            SessionCreditEntry @relation(fields: [useId], references: [id], onDelete: Restrict)
+  startedAt      DateTime           @db.Timestamptz(3)
+  endedAt        DateTime?          @db.Timestamptz(3)
+  transferId     String?            @db.Uuid
+  transfer       SubscriptionConversion? @relation(fields: [transferId], references: [id], onDelete: Restrict)
+  previousId     String?            @unique @db.Uuid
+  previous       ReservationAllocation? @relation("PreviousAllocation", fields: [previousId], references: [id], onDelete: Restrict)
+  next           ReservationAllocation? @relation("PreviousAllocation")
+
+  @@index([reservationId, startedAt])
+}
+
+model SingleSessionPurchase {
+  id            String           @id @default(uuid()) @db.Uuid
+  reservationId String           @unique @db.Uuid
+  reservation   Reservation      @relation(fields: [reservationId], references: [id], onDelete: Restrict)
+  planId        String           @db.Uuid
+  plan          SubscriptionPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+  price         Decimal          @db.Decimal
+  currency      String           @db.VarChar(3)
+  windows       Json?
+  voidedAt      DateTime?        @db.Timestamptz(3)
+  movements     FinancialEntry[]
+  refund        RefundObligation?
 }

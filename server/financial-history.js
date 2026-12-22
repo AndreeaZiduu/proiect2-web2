@@ -113,6 +113,9 @@ function subscriptionTerms(row, today) {
 }
 
 function conversionTerms(c) {
+  const { reservationsToTransfer, reservationsToCancel } = c.snapshot?.quote ?? {};
+  const identity = item => ({ reservationId: item.reservationId, occurrenceId: item.occurrenceId,
+    startsAt: item.startsAt });
   return { id: c.id, sourceId: c.sourceId, targetId: c.targetId, direction: c.direction,
     confirmedAt: c.confirmedAt, effectiveDate: iso(c.effectiveDate), resetApplied: c.resetApplied,
     sourceExpiry: iso(c.sourceExpiry), targetExpiry: iso(c.targetExpiry), currency: c.currency,
@@ -120,7 +123,10 @@ function conversionTerms(c) {
     sourceReferencePrice: c.sourceReferencePrice.toFixed(2), targetReferencePrice: c.targetReferencePrice.toFixed(2),
     settlement: c.settlement.toFixed(2), differenceNumerator: c.differenceNumerator.toFixed(),
     differenceDenominator: c.differenceDenominator.toFixed(), remainderNumerator: c.remainderNumerator.toFixed(),
-    remainderDenominator: c.remainderDenominator.toFixed() };
+    remainderDenominator: c.remainderDenominator.toFixed(),
+    ...(reservationsToTransfer ? { reservationsToTransfer: reservationsToTransfer.map(identity),
+      reservationsToCancel: reservationsToCancel.map(item => ({ ...identity(item), creditRestored: item.creditRestored })) } : {}) };
+
 }
 
 async function contractHistory(tx, context, accountId, subscriptionId, asOf) {
@@ -174,6 +180,15 @@ export function financialHistory(db, context, accountId, subscriptionId) {
     await requireMember(tx, accountId);
     if (subscriptionId) return contractHistory(tx, context, accountId, subscriptionId, asOf);
     const rows = await tx.subscription.findMany({ where: { accountId }, include: financialRelations });
-    return project(rows, context.activeRole, asOf);
+    const result = project(rows, context.activeRole, asOf);
+    const purchases = await tx.singleSessionPurchase.findMany({ where: { reservation: { memberId: accountId } },
+      include: { movements: { where: { occurredAt: { lte: asOf } },
+        orderBy: [{ occurredAt: 'asc' }, { id: 'asc' }] }, refund: { include: { settlement: true } } } });
+    if (purchases.length) result.singleSessions = purchases.map(p => ({
+      reservationId: p.reservationId, amount: p.price.toFixed(2), currency: p.currency, voidedAt: p.voidedAt,
+      movements: p.movements.map(entry => entryView(entry, context.activeRole === 'MANAGER')),
+      refund: p.refund ? paymentState(iso(p.refund.dueDate), p.refund.settlement, asOf) : null,
+    }));
+    return result;
   }, { isolationLevel: 'RepeatableRead' });
 }

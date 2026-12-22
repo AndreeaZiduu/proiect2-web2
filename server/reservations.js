@@ -1,0 +1,340 @@
+import { cancelSingleSession, collectSingleSession, singleSessionTerms } from './single-session.js';
+import { randomUUID } from 'node:crypto';
+import { hashToken, lockOperator, permits } from './authorization.js';
+import { consumeSession, lockCreditPortfolio, refundSession } from './session-credits.js';
+import { refundable, selectEligibleSubscription } from './subscription-selection.js';
+import { isUuid, listSubscriptions, lockMember, studioDate } from './subscriptions.js';
+
+const roles = ['MEMBER', 'RECEPTIONIST', 'MANAGER'];
+
+function operationId(operatorId, key) {
+  const hex = hashToken('reservation:' + operatorId + ':' + key);
+  return [hex.slice(0, 8), hex.slice(8, 12), '8' + hex.slice(13, 16),
+    'a' + hex.slice(17, 20), hex.slice(20, 32)].join('-');
+}
+
+function uuid(value) {
+  if (!isUuid(value)) throw new Error('INVALID_REQUEST');
+  return value.toLowerCase();
+}
+
+function fields(body, allowed) {
+  if (!body || typeof body !== 'object' || Array.isArray(body) ||
+      Object.keys(body).some(name => !allowed.includes(name))) throw new Error('INVALID_REQUEST');
+  return body;
+}
+
+function view(row, use) {
+  return { id: row.id, occurrenceId: row.occurrenceId, memberId: row.memberId,
+    subscriptionId: use?.subscriptionId ?? null,
+    ...(row.singleSession ? { singleSession: { planId: row.singleSession.planId,
+      price: row.singleSession.price.toFixed(2), currency: row.singleSession.currency } } : {}),
+    createdAt: row.createdAt, cancelledAt: row.cancelledAt };
+}
+
+const activeAllocation = { where: { endedAt: null }, include: { use: true } };
+const originalAllocation = { orderBy: { startedAt: 'asc' }, take: 1, include: { use: true } };
+
+export function lockSchedule(tx) {
+  return tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(current_schema() || ':p35-schedule', 5))`;
+}
+
+function book(db, context, occurrenceId, body, operationKey) {
+  if (!permits(context, roles)) throw new Error('ACCESS_DENIED');
+  fields(body, ['memberId', 'selectedId', 'singleSessionPlanId']);
+  const memberId = body.memberId === undefined ? context.accountId : uuid(body.memberId);
+  if (context.activeRole !== 'MEMBER' && body.memberId === undefined) throw new Error('INVALID_REQUEST');
+  if (context.activeRole === 'MEMBER' && memberId !== context.accountId) throw new Error('ACCESS_DENIED');
+  const requestedId = body.selectedId === undefined ? null : uuid(body.selectedId);
+  const singleSessionPlanId = body.singleSessionPlanId === undefined ? null : uuid(body.singleSessionPlanId);
+  if (requestedId && singleSessionPlanId) throw new Error('INVALID_REQUEST');
+  const id = operationId(context.accountId, operationKey);
+  return db.$transaction(async tx => {
+    await lockCreditPortfolio(tx, context, memberId, id);
+    if (singleSessionPlanId) await tx.$queryRaw`SELECT id FROM "SubscriptionPlan" WHERE id = ${singleSessionPlanId}::uuid FOR UPDATE`;
+    await lockSchedule(tx);
+    if (!await lockOperator(tx, context)) throw new Error('ACCESS_DENIED');
+    const previous = await tx.reservation.findUnique({
+      where: { createdById_operationKey: { createdById: context.accountId, operationKey } },
+      include: { allocations: originalAllocation, singleSession: true },
+    });
+    if (previous) {
+      if (previous.memberId !== memberId || previous.occurrenceId !== occurrenceId ||
+          previous.requestedId !== requestedId || (previous.singleSession?.planId ?? null) !== singleSessionPlanId) throw new Error('KEY_CONFLICT');
+      return view({ ...previous, cancelledAt: null }, previous.allocations[0]?.use);
+    }
+
+    const occurrence = await tx.classOccurrence.findUnique({ where: { id: occurrenceId } });
+    if (!occurrence) throw new Error('NOT_FOUND');
+    const now = new Date();
+    if (occurrence.cancelledAt || occurrence.startsAt <= now) throw new Error('CLASS_UNAVAILABLE');
+    const active = { cancelledAt: null };
+    if (await tx.reservation.count({ where: { ...active, occurrenceId } }) >= occurrence.capacity) {
+      throw new Error('CLASS_FULL');
+    }
+    if (await tx.reservation.findFirst({ where: { ...active, memberId, occurrence: {
+      startsAt: { lt: occurrence.endsAt }, endsAt: { gt: occurrence.startsAt },
+    } } })) throw new Error('RESERVATION_CONFLICT');
+
+    const allocationId = randomUUID();
+    const purchase = singleSessionPlanId ? await singleSessionTerms(tx, singleSessionPlanId, occurrence) : null;
+    const use = purchase ? null : await consumeSession(tx, context, { id, reservationId: allocationId,
+      memberId, selectedId: requestedId, classStart: occurrence.startsAt, serviceId: occurrence.serviceId,
+      durationMinutes: occurrence.durationMinutes });
+    const row = await tx.reservation.create({ data: {
+      occurrenceId, memberId, createdById: context.accountId, operationKey, requestedId, createdAt: now,
+      ...(use ? { allocations: { create: { id: allocationId, useId: use.id, startedAt: now } } }
+        : { singleSession: { create: purchase } }),
+    }, include: { singleSession: true } });
+    return view(row, use);
+  }, { isolationLevel: 'ReadCommitted' });
+}
+
+function cancel(db, context, id, body, operationKey) {
+  if (!permits(context, roles)) throw new Error('ACCESS_DENIED');
+  fields(body, []);
+  return db.$transaction(async tx => {
+    const target = await tx.reservation.findUnique({ where: { id }, select: { memberId: true } });
+    if (!target || (context.activeRole === 'MEMBER' && target.memberId !== context.accountId)) {
+      throw new Error('NOT_FOUND');
+    }
+    const creditOperationId = operationId(context.accountId, operationKey);
+    await lockCreditPortfolio(tx, context, target.memberId, creditOperationId);
+    await lockSchedule(tx);
+    if (!await lockOperator(tx, context)) throw new Error('ACCESS_DENIED');
+    const previous = await tx.reservation.findUnique({ where: {
+      cancelledById_cancelKey: { cancelledById: context.accountId, cancelKey: operationKey },
+    }, include: { singleSession: true, allocations: { orderBy: { startedAt: 'desc' }, take: 1, include: { use: true } } } });
+    if (previous) {
+      if (previous.id !== id) throw new Error('KEY_CONFLICT');
+      return view(previous, previous.allocations[0]?.use);
+    }
+    const row = await tx.reservation.findUniqueOrThrow({ where: { id },
+      include: { occurrence: true, allocations: activeAllocation, singleSession: true } });
+    if (row.cancelledAt) throw new Error('ALREADY_CANCELLED');
+    const cancelledAt = new Date();
+    if (row.occurrence.startsAt <= cancelledAt) throw new Error('CLASS_UNAVAILABLE');
+    const [allocation] = row.allocations;
+    if (allocation) await refundSession(tx, context, { id: creditOperationId, reservationId: allocation.id,
+      memberId: row.memberId, cancelledAt, scheduledStart: row.occurrence.startsAt });
+    if (allocation) await tx.reservationAllocation.update({ where: { id: allocation.id }, data: { endedAt: cancelledAt } });
+    const updated = await tx.reservation.update({ where: { id }, data: {
+      cancelledAt, cancelledById: context.accountId, cancelKey: operationKey, cancellationOrigin: 'MEMBER', cancelledClassStart: row.occurrence.startsAt,
+    } });
+    if (row.singleSession && refundable(row.occurrence.startsAt, cancelledAt)) {
+      await cancelSingleSession(tx, row.singleSession, cancelledAt);
+    }
+    return view({ ...updated, singleSession: row.singleSession }, allocation?.use);
+  }, { isolationLevel: 'ReadCommitted' });
+}
+
+export function reservationRoutes(app, db, authenticated, csrf) {
+  function handler(status, run, read = false) {
+    return async (req, res) => {
+      try {
+        res.status(status).json(await run(db, res.locals.context, req.params.id === undefined ? undefined : uuid(req.params.id), req.body,
+          read ? undefined : uuid(req.get('Idempotency-Key'))));
+      } catch (error) {
+        const code = error.code === 'P2002' ? 'KEY_CONFLICT' : error.message;
+        const statuses = { INVALID_REQUEST: 400, ACCESS_DENIED: 403, NOT_FOUND: 404,
+          CLASS_UNAVAILABLE: 409, CLASS_FULL: 409, RESERVATION_CONFLICT: 409, KEY_CONFLICT: 409,
+          ALREADY_CANCELLED: 409, INELIGIBLE: 422, MEMBER_REQUIRED: 422, SUBSCRIPTION_REPLACED: 422 };
+        if (!Object.hasOwn(statuses, code)) throw error;
+        res.status(statuses[code]).json({ code });
+      }
+    };
+  }
+  app.get('/api/classes/:id/reservations', authenticated, handler(200,
+    (_db, context, id) => listClassReservations(db, context, id), true));
+  app.get('/api/me/reservations', authenticated, handler(200,
+    (_db, context) => listOwnReservations(db, context), true));
+  app.post('/api/classes/:id/reservations', authenticated, csrf, handler(201, book));
+  app.post('/api/reservations/:id/single-session/collections', authenticated, csrf,
+    handler(201, (database, context, id, body, key) =>
+      collectSingleSession(database, context, id, key, fields(body, ['evidence']))));
+  app.post('/api/reservations/:id/cancel', authenticated, csrf, handler(200, cancel));
+}
+
+export function reservationSelection(ids) {
+  if (ids === undefined || ids === null) return null;
+  if (!Array.isArray(ids) || ids.length > 1000) throw new Error('INVALID_REQUEST');
+  const selected = ids.map(uuid).sort();
+  if (new Set(selected).size !== selected.length) throw new Error('INVALID_REQUEST');
+  return selected;
+}
+
+export async function activeBookingsForGrant(tx, subscriptionId) {
+  return tx.reservationAllocation.findMany({
+    where: { endedAt: null, use: { subscriptionId }, reservation: { cancelledAt: null } },
+    include: { use: true, reservation: { include: { occurrence: true } } },
+    orderBy: { reservationId: 'asc' },
+  });
+}
+
+export async function refundBookingCredit(tx, allocation, operatorId, cancelledAt) {
+  const { use } = allocation;
+  return tx.sessionCreditEntry.create({ data: {
+    id: randomUUID(), reservationId: use.reservationId, kind: 'REFUND', originalKind: 'USE',
+    reversalOfId: use.id, subscriptionId: use.subscriptionId, serviceId: use.serviceId,
+    classStart: use.classStart, cancelledAt, createdById: operatorId,
+  } });
+}
+
+export async function applyConversionBookings(tx, context, quote, target, conversionId, confirmedAt) {
+  await applyBookingCancellations(tx, context.accountId, quote.reservationsToCancel ?? [], confirmedAt, 'CONVERSION');
+  for (const item of quote.reservationsToTransfer ?? []) {
+    const row = await tx.reservationAllocation.findUniqueOrThrow({ where: { id: item.allocationId },
+      include: { use: true } });
+    await tx.reservationAllocation.update({ where: { id: row.id },
+      data: { transferId: conversionId, endedAt: confirmedAt } });
+    const id = randomUUID();
+    const use = await tx.sessionCreditEntry.create({ data: {
+      id: randomUUID(), reservationId: id, kind: 'USE', serviceId: row.use.serviceId,
+      subscriptionId: target.id, classStart: new Date(item.startsAt), createdById: context.accountId,
+    } });
+    await tx.reservationAllocation.create({ data: {
+      id, reservationId: row.reservationId, previousId: row.id, useId: use.id, startedAt: confirmedAt,
+    } });
+  }
+}
+
+export function conversionBookings(bookings, destination, selection, instant) {
+  const details = bookings.filter(({ reservation }) => reservation.occurrence.startsAt > instant)
+    .map(({ id, reservation, use }) => {
+      const cls = reservation.occurrence;
+      const date = studioDate(cls.startsAt);
+      const frozen = destination.freezes.some(f => f.startDate <= date && date < f.endExclusive);
+      const state = date < destination.startDate || date >= destination.effectiveExpiry || frozen ? 'FROZEN' : 'ACTIVE';
+      let eligible = true;
+      try {
+        selectEligibleSubscription([{ ...destination, state }], cls.serviceId, 'UNLIMITED_FIRST',
+          null, cls.startsAt, cls.durationMinutes);
+      } catch (error) {
+        if (error.message !== 'INELIGIBLE') throw error;
+        eligible = false;
+      }
+      return { reservationId: reservation.id, occurrenceId: cls.id, allocationId: id, useId: use.id,
+        startsAt: cls.startsAt.toISOString(), durationMinutes: cls.durationMinutes,
+        required: !refundable(cls.startsAt, instant), eligible };
+    });
+  const eligible = details.filter(row => row.eligible);
+  const required = details.filter(row => row.required);
+  if (required.some(row => !row.eligible) || required.length > destination.remaining) {
+    throw new Error('MANDATORY_RESERVATION_INCOMPATIBLE');
+  }
+  if (selection === null && eligible.length > destination.remaining) {
+    const error = new Error('RESERVATION_SELECTION_REQUIRED');
+    error.reservations = details.map(({ reservationId, occurrenceId, startsAt, durationMinutes, required, eligible }) =>
+      ({ reservationId, occurrenceId, startsAt, durationMinutes, required, eligible }));
+    throw error;
+  }
+  const transfer = selection === null ? eligible : eligible.filter(row => selection.includes(row.reservationId));
+  if (selection !== null && transfer.length !== selection.length) throw new Error('INVALID_RESERVATION_SELECTION');
+  if (transfer.length > destination.remaining || required.some(row => !transfer.includes(row))) {
+    throw new Error('MANDATORY_RESERVATION_INCOMPATIBLE');
+  }
+  return { transfer, cancel: details.filter(row => !transfer.includes(row)) };
+}
+
+
+export async function applyBookingCancellations(tx, operatorId, items, cancelledAt, cancellationOrigin) {
+  for (const item of items) {
+    const row = await tx.reservationAllocation.findUniqueOrThrow({ where: { id: item.allocationId },
+      include: { use: true, reservation: { include: { occurrence: true } } } });
+    if (item.creditRestored) await refundBookingCredit(tx, row, operatorId, cancelledAt);
+    await tx.reservationAllocation.update({ where: { id: row.id }, data: { endedAt: cancelledAt } });
+    await tx.reservation.update({ where: { id: row.reservationId }, data: {
+      cancelledAt, cancelledById: operatorId, cancelKey: randomUUID(), cancellationOrigin, cancelledClassStart: row.reservation.occurrence.startsAt,
+    } });
+  }
+}
+
+export async function cancelStudioClass(db, context, occurrenceId) {
+  if (!permits(context, ['MANAGER'])) throw new Error('ACCESS_DENIED');
+  return db.$transaction(async tx => {
+    const where = { occurrenceId, cancelledAt: null };
+    const owners = await tx.reservation.findMany({ where, select: { memberId: true },
+      distinct: ['memberId'], orderBy: { memberId: 'asc' } });
+    for (const { memberId } of owners) await lockMember(tx, memberId);
+    await lockSchedule(tx);
+    if (!await lockOperator(tx, context)) throw new Error('ACCESS_DENIED');
+    const row = await tx.classOccurrence.findUnique({ where: { id: occurrenceId } });
+    if (!row) throw new Error('NOT_FOUND');
+    if (row.cancelledAt) return row;
+    const cancelledAt = new Date();
+    if (row.startsAt <= cancelledAt) throw new Error('CLASS_STARTED');
+    const bookings = await tx.reservation.findMany({ where, include: { allocations: activeAllocation, singleSession: true } });
+    const locked = new Set(owners.map(owner => owner.memberId));
+    if (bookings.some(b => !locked.has(b.memberId))) throw new Error('RESERVATION_CONFLICT');
+    await tx.classRevision.create({ data: { occurrenceId, operatorId: context.accountId,
+      before: JSON.parse(JSON.stringify(row)) } });
+    const result = await tx.classOccurrence.update({ where: { id: occurrenceId },
+      data: { cancelledAt, exception: !!row.seriesId } });
+    await applyBookingCancellations(tx, context.accountId,
+      bookings.filter(b => !b.singleSession).map(b => ({ allocationId: b.allocations[0].id, creditRestored: true })),
+      cancelledAt, 'STUDIO');
+    for (const booking of bookings.filter(b => b.singleSession)) {
+      await tx.reservation.update({ where: { id: booking.id }, data: {
+        cancelledAt, cancelledById: context.accountId, cancelKey: randomUUID(), cancellationOrigin: 'STUDIO', cancelledClassStart: row.startsAt,
+      } });
+      await cancelSingleSession(tx, booking.singleSession, cancelledAt);
+    }
+    return result;
+  }, { isolationLevel: 'ReadCommitted' });
+}
+
+export async function listClassReservations(db, context, occurrenceId) {
+  if (!permits(context, ['MANAGER', 'RECEPTIONIST', 'INSTRUCTOR'])) throw new Error('ACCESS_DENIED');
+  return db.$transaction(async tx => {
+    if (!await lockOperator(tx, context)) throw new Error('ACCESS_DENIED');
+    const occurrence = await tx.classOccurrence.findFirst({ where: { id: occurrenceId,
+      ...(context.activeRole === 'INSTRUCTOR' ? { instructorId: context.accountId } : {}) },
+    });
+    if (!occurrence) throw new Error('NOT_FOUND');
+    const reservations = await tx.reservation.findMany({ where: { occurrenceId, cancelledAt: null },
+      select: { id: true, memberId: true }, orderBy: { createdAt: 'asc' } });
+    return { occurrenceId, reservations };
+  }, { isolationLevel: 'RepeatableRead' });
+}
+
+export async function listOwnReservations(db, context) {
+  if (!permits(context, ['MEMBER'])) throw new Error('ACCESS_DENIED');
+  return db.$transaction(async tx => {
+    if (!await lockOperator(tx, context)) throw new Error('ACCESS_DENIED');
+    const rows = await tx.reservation.findMany({ where: { memberId: context.accountId },
+      include: { occurrence: true, singleSession: true, allocations: { orderBy: { startedAt: 'desc' }, take: 1, include: { use: true } } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }] });
+    return { reservations: rows.map(row => ({ ...view(row, row.allocations[0]?.use),
+      startsAt: row.occurrence.startsAt, durationMinutes: row.occurrence.durationMinutes })) };
+  }, { isolationLevel: 'RepeatableRead' });
+}
+
+export async function validateBookingChanges(tx, row, proposed) {
+  const bookings = await tx.reservation.findMany({ where: { occurrenceId: row.id, cancelledAt: null },
+    include: { allocations: activeAllocation, singleSession: { include: { plan: { select: { type: true } } } } } });
+  if (proposed.capacity < bookings.length) throw new Error('RESERVATION_CONFLICT');
+  if (!bookings.length || (proposed.serviceId === row.serviceId && +proposed.startsAt === +row.startsAt &&
+      proposed.durationMinutes === row.durationMinutes)) return;
+  if (proposed.serviceId !== row.serviceId) throw new Error('RESERVATION_CONFLICT');
+  const date = studioDate(proposed.startsAt);
+  for (const booking of bookings) {
+    if (await tx.reservation.findFirst({ where: { id: { not: booking.id }, cancelledAt: null,
+      memberId: booking.memberId, occurrence: {
+        startsAt: { lt: proposed.endsAt }, endsAt: { gt: proposed.startsAt },
+      } } })) throw new Error('RESERVATION_CONFLICT');
+    const purchase = booking.singleSession;
+    const subscriptionId = booking.allocations[0]?.use.subscriptionId;
+    const [grant] = purchase ? [{ id: purchase.id, serviceId: row.serviceId, planType: purchase.plan.type,
+      offPeakWindows: purchase.windows, state: 'ACTIVE' }]
+      : await listSubscriptions(tx, booking.memberId, date, subscriptionId);
+    if (!grant) throw new Error('RESERVATION_CONFLICT');
+    try {
+      // The reservation already owns this credit. Recheck the grant and class without taking a second credit.
+      selectEligibleSubscription([{ ...grant, remaining: 1 }], proposed.serviceId,
+        'PACKAGE_FIRST', grant.id, proposed.startsAt, proposed.durationMinutes);
+    } catch (error) {
+      if (error.message !== 'INELIGIBLE') throw error;
+      throw new Error('RESERVATION_CONFLICT', { cause: error });
+    }
+  }
+}

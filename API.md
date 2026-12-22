@@ -313,3 +313,38 @@ activ MANAGER și protecția CSRF existentă.
 Orele sunt date în Europe/Bucharest. O oră inexistentă sau ambiguă la
 schimbarea orei este respinsă. Intervalele adiacente sunt permise.
 Suprapunerile pe sală sau instructor răspund cu 409 SCHEDULE_CONFLICT.
+
+## C-019 · Rezervări
+
+POST /api/classes/:id/reservations cere `Idempotency-Key` UUID. Membrul
+rezervă pentru sine. Recepția și managerul trimit `memberId`. Cererea poate
+specifica fie `selectedId` pentru un abonament, fie `singleSessionPlanId`.
+La alegerea implicită se aplică C-011. Serverul citește ora, durata,
+serviciul și capacitatea din instanță. Un loc indisponibil produce 409.
+
+POST /api/reservations/:id/cancel cu o cheie UUID anulează rezervarea și
+restituie creditul la minimum 24 de ore efective. Recepția și managerul
+pot anula în numele titularului. Anularea clasei de către studio restituie
+creditele active indiferent de prag. GET /api/me/reservations arată
+rezervările titularului, iar GET /api/classes/:id/reservations arată lista
+operațională managerului, recepției și instructorului clasei.
+
+Pentru o ședință punctuală, recepția sau managerul poate confirma încasarea
+reală prin POST /api/reservations/:id/single-session/collections cu aceeași
+protecție de idempotență și un câmp opțional `evidence`. Serverul folosește
+prețul și moneda fixate la rezervare. Restituirea se confirmă prin C-016,
+cu originea `SINGLE_SESSION`. Istoricul financiar listează distinct aceste
+operațiuni.
+
+### Rezervări afectate de înghețări sau conversii
+
+POST /api/subscriptions/:subscriptionId/freezes/preview simulează anulările
+și consecințele asupra creditelor. Trimite apoi `previewVersion` și
+`acceptReservationCancellations: true` la confirmare dacă există anulări.
+C-018 cere același acord la aprobarea retroactivă cu anulări viitoare.
+
+C-013/C-014 acceptă `selectedReservationIds` pentru selecția rezervărilor
+transferate. Simularea prezintă `reservationsToTransfer` și
+`reservationsToCancel`, când se aplică. Pentru anulări, C-014 cere
+`acceptReservationCancellations: true` și versiunea cu selecția acceptată.
+Sub 24 de ore rezervarea trebuie transferată sau conversia este refuzată.

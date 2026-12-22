@@ -71,7 +71,7 @@ TODO indică lipsa implementării sau a dovezii. PARTIAL indică acoperire incom
 | P35-F06 | Abonamente active și istoric pentru membru | PARTIAL | server/session-credits.js:14 | reads purchased credits without reconstructing operations and protects staff metadata | C-007 și C-010 verificate local. Rămâne interfața. |
 | P35-F07 | Card digital QR și check-in prin scanare la intrare | TODO | — | — | Scanează de pe telefon prin fluxul ales, recepție sau membru. |
 | P35-F08 | Clase recurente cu instructor, sală și capacitate | TODO | — | — | Verifică adăugarea unei clase, editarea unei instanțe și a seriei, schimbarea instructorului, blocajele și capacitatea configurabilă ([D-019](agents/DECISIONS.md)). |
-| P35-F09 | Rezervări și anulări conform politicii | PARTIAL | server/session-credits.js:55 | protects the last credit, retry identity, cancellation boundary and unique refund | Efecte interne. Rămân rezervările reale și capacitatea. |
+| P35-F09 | Rezervări și anulări conform politicii | PARTIAL | server/reservations.js, server/schedule.js | [Testele API de rezervare și anulare](../test/reservations.api.test.js) | Rezervări persistente, verificarea capacității și a drepturilor, restituire la pragul D-034 și audit al operatorului. Rămân interfața și demonstrația live. |
 | P35-F10 | Lista de așteptare și promovarea automată | TODO | — | — | Eliberează un loc într-o clasă plină. |
 | P35-F11 | Termen de confirmare a promovării | TODO | — | — | Confirmă în termen și verifică expirarea. |
 | P35-F12 | Înghețare pe interval cu prelungirea expirării | PARTIAL | server/freezes.js:70, server/app.js:246 | reports the current freeze through C-007 and preserves the original expiry | C-008 și C-009 verificate local. Rămân interfața și demonstrația live. |
@@ -94,7 +94,7 @@ TODO indică lipsa implementării sau a dovezii. PARTIAL indică acoperire incom
 | P35-T01 | Bani în întregi sau decimal pentru pro-rata și plata instructorilor | TODO | — | — | Verifică tipurile și totalurile pentru ambele fluxuri. |
 | P35-T02 | Teste de rotunjire și luni de 28 și 31 de zile | TODO | — | [Teste existente](../test/conversion-pricing.test.js) | Testele există; reconcilierea documentară cu exemplele originale și rezultatele așteptate rămâne de făcut. Nu este declarată îndeplinită doar pe baza existenței testelor. |
 | P35-T03 | Regulă recurentă cu excepții | TODO | — | — | Anulează o apariție și înlocuiește instructorul la alta. |
-| P35-T04 | Instanțe materializate pentru rezervări | TODO | — | — | Rezervarea referă apariția concretă. |
+| P35-T04 | Instanțe materializate pentru rezervări | PARTIAL | prisma/schema.prisma, server/schedule.js | [Calendar API](../test/schedule.api.test.js), [Rezervări API](../test/reservations.api.test.js) | Rezervarea referă apariția concretă. Rămâne proba din interfață pe revizia de predare. |
 | P35-T05 | Promovare prin job | TODO | — | — | Demonstrează execuția fără intervenție manuală. |
 | P35-T06 | Termen de confirmare persistat | TODO | — | — | Verifică păstrarea după repornire. |
 | P35-T07 | QR semnat | TODO | — | — | Compară un cod valid cu unul modificat. |

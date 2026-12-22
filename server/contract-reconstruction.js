@@ -104,7 +104,8 @@ function verifyConversion(row, next, calendar, quote, consumed) {
 
 function activeUses(row) {
   const refunds = new Map(row.creditEntries.filter(e => e.kind === 'REFUND').map(e => [e.reversalOfId, e]));
-  return row.creditEntries.filter(e => e.kind === 'USE' && !verifiedReversal(e, refunds.get(e.id)));
+  return row.creditEntries.filter(e => e.kind === 'USE' &&
+    !(row.outgoing && e.allocation?.transferId === row.outgoing.id) && !verifiedReversal(e, refunds.get(e.id)));
 }
 
 function elapsed(start, date, expiry, freezes) {
@@ -149,7 +150,12 @@ function replay(chain, other, asOf, candidate) {
         (f.processedAt ? c && iso(f.startDate) > date : !c || iso(f.endExclusive) <= date)));
     }
     const uses = activeUses(row);
+    const future = e => !c && e.allocation?.reservation && !e.allocation.endedAt &&
+      e.allocation.reservation.occurrence.startsAt > instant;
+    const retainedPenalty = e => e.allocation?.reservation?.cancellationOrigin === 'FREEZE' &&
+      e.allocation.reservation.cancelledAt < e.classStart;
     if (uses.some(e => {
+      if (future(e) || retainedPenalty(e)) return false;
       const day = studioDate(e.classStart);
       return (c && e.classStart > instant) || (source.planType === 'UNLIMITED' && day === date) ||
         day < startDate || day >= expiry || freezes.some(f => f.startDate <= day && day < f.endExclusive);

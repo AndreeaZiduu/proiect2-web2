@@ -1,3 +1,4 @@
+import { cancelStudioClass, lockSchedule, validateBookingChanges } from './reservations.js';
 import { lockOperator, permits } from './authorization.js';
 import { isUuid } from './subscriptions.js';
 
@@ -100,7 +101,7 @@ function scheduleWrite(db, context, run) {
   if (!permits(context, ['MANAGER'])) throw new Error('ACCESS_DENIED');
   return db.$transaction(async tx => {
     // All calendar writers take this lock before inspecting resource availability.
-    await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(53005, 1)`;
+    await lockSchedule(tx);
     if (!await lockOperator(tx, context)) throw new Error('ACCESS_DENIED');
     return run(tx);
   }, { isolationLevel: 'ReadCommitted' });
@@ -141,6 +142,7 @@ function updateCandidate(row, input) {
 }
 
 async function revise(tx, row, data, context) {
+  await validateBookingChanges(tx, row, data);
   await tx.classRevision.create({ data: { occurrenceId: row.id, operatorId: context.accountId,
     before: JSON.parse(JSON.stringify(row)) } });
   return tx.classOccurrence.update({ where: { id: row.id }, data });
@@ -182,14 +184,7 @@ export function editSeries(db, context, id, input) {
 
 export function cancelClass(db, context, id, input) {
   fields(input, []);
-  return scheduleWrite(db, context, async tx => {
-    const row = await tx.classOccurrence.findUnique({ where: { id: uuid(id) } });
-    if (!row) throw new Error('NOT_FOUND');
-    if (row.cancelledAt) return row;
-    const cancelledAt = new Date();
-    if (row.startsAt <= cancelledAt) throw new Error('CLASS_STARTED');
-    return revise(tx, row, { cancelledAt, exception: !!row.seriesId }, context);
-  });
+  return cancelStudioClass(db, context, uuid(id));
 }
 
 export function createBlock(db, context, input) {
@@ -229,7 +224,7 @@ export function scheduleRoutes(app, db, authenticated, csrf) {
       } catch (error) {
         const code = error.code === 'P2002' ? 'SCHEDULE_CONFLICT' : error.message;
         const statuses = { INVALID_REQUEST: 400, INVALID_LOCAL_TIME: 400, ACCESS_DENIED: 403,
-          NOT_FOUND: 404, SCHEDULE_CONFLICT: 409, CLASS_STARTED: 409, INSTRUCTOR_UNAVAILABLE: 422 };
+          NOT_FOUND: 404, SCHEDULE_CONFLICT: 409, RESERVATION_CONFLICT: 409, CLASS_STARTED: 409, INSTRUCTOR_UNAVAILABLE: 422 };
         if (!Object.hasOwn(statuses, code)) throw error;
         res.status(statuses[code]).json({ code });
       }

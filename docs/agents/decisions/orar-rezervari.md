@@ -43,3 +43,9 @@ Deciziile de mai jos sunt ale titularei pentru AMA Pilates. Practicile observate
 - **Rule:** Implicit oferim 30 minute dacă rămân peste 120 minute, 15 minute între 30 și 120 inclusiv, 5 minute de la 10 inclusiv până la 30 exclusiv și 2 minute sub 10 cât timp clasa nu a început. Managerul poate configura intervale fără goluri sau suprapuneri și durate pozitive. Persistăm termenul, limitat de începerea clasei. Configurația nouă se aplică ofertelor noi. Persistăm notificarea internă și actualizăm rapid ofertele în aplicație. Brevo este condiționat de fezabilitate și folosește exclusiv adrese de test autorizate. Eșecul livrării e-mailului nu schimbă oferta.
 - **Why:** Persoana poate decide dacă mai poate ajunge, iar locul revine listei după termen.
 - **Evidence:** Decizia de proiectare a titularei pentru Etapa 5, cu restricția academică din Q-009 și Q-018.
+
+## D-071 · Anulările acceptate la conversia unui abonament
+- **Status:** approved
+- **Rule:** C-013 prezintă rezervările sursei care nu se transferă și efectul financiar al anulărilor. Numai acordul explicit al membrului permite C-014 să anuleze aceste rezervări și să restituie creditele eligibile în aceeași tranzacție cu conversia. La minimum 24 de ore efective creditul se restituie și intră în calculul acceptat. Sub prag rezervarea trebuie păstrată sau conversia este refuzată. Transferul păstrează continuitatea fără consum dublu. Audităm anularea, restituirea și transferul distinct, păstrând istoricul.
+- **Why:** Membrul trebuie să accepte efectele asupra rezervărilor și suma pro-rata înainte de confirmare.
+- **Evidence:** Titulara proiectului a aprobat varianta A pentru C-013/C-014, în completarea D-034 și D-067. Este o decizie de proiectare AMA Pilates.

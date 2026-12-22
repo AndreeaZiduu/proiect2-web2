@@ -79,6 +79,7 @@
 - D-068 · Încasarea și restituirea ședinței punctuale
 - D-069 · Promovarea și eligibilitatea pe lista de așteptare
 - D-070 · Termenul adaptiv și notificarea promovării
+- D-071 · Anulările acceptate la conversia unui abonament
 
 ---
 

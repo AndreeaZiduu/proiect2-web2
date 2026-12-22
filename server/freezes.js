@@ -1,3 +1,6 @@
+import { createHmac } from 'node:crypto';
+import { activeBookingsForGrant, applyBookingCancellations, lockSchedule } from './reservations.js';
+import { refundable } from './subscription-selection.js';
 import { terminalGrant } from './contract-corrections.js';
 import { verifiedReversal } from './session-credits.js';
 import { lockOperator, permits } from './authorization.js';
@@ -78,7 +81,7 @@ async function lockSubscription(tx, context, subscriptionId, id) {
   return sub;
 }
 
-export async function recordFreeze(db, context, candidate, policy = freezePolicy, today = () => studioDate(new Date())) {
+export async function recordFreeze(db, context, candidate, policy = freezePolicy, today = () => studioDate(new Date()), options = {}) {
   const { id, subscriptionId, startDate, endExclusive, reason = null, overrideAnnualLimit = false, overrideMinimumDuration = false } = candidate;
   const limits = { ...policy };
   const { maxDays } = limits;
@@ -87,6 +90,8 @@ export async function recordFreeze(db, context, candidate, policy = freezePolicy
   if (!permits(context, ['MEMBER', 'RECEPTIONIST', 'MANAGER'])) throw new Error('ACCESS_DENIED');
   return db.$transaction(async tx => {
     const sub = await lockSubscription(tx, context, subscriptionId, id);
+    await lockSchedule(tx);
+    if (!await lockOperator(tx, context)) throw new Error('ACCESS_DENIED');
     const asOf = today();
     if (overrideAnnualLimit || overrideMinimumDuration) checkRetroactiveFreeze(context.activeRole, reason);
     if (!sub.freezeEligible || sub.initialSessionLimit === 1) throw new Error('INELIGIBLE');
@@ -110,15 +115,37 @@ export async function recordFreeze(db, context, candidate, policy = freezePolicy
       const previous = calculateEffectiveExpiry(originalExpiryDate, own);
       if (startDate < iso(sub.startDate) || startDate >= previous) throw new Error('OUTSIDE_VALIDITY');
       validateFreeze(requested, own, limits, { overrideAnnualLimit, overrideMinimumDuration }, usage);
+      const now = new Date();
+      const bookings = await activeBookingsForGrant(tx, subscriptionId);
+      const affected = bookings.filter(({ reservation }) => {
+        const { startsAt } = reservation.occurrence;
+        const day = studioDate(startsAt);
+        return startsAt > now && startDate <= day && day < endExclusive;
+      }).map(({ id: allocationId, reservation, use }) => ({
+        allocationId, reservationId: reservation.id, occurrenceId: reservation.occurrenceId,
+        startsAt: reservation.occurrence.startsAt.toISOString(), useId: use.id,
+        creditRestored: refundable(reservation.occurrence.startsAt, now),
+      }));
+      const effectiveExpiry = calculateEffectiveExpiry(originalExpiryDate, [...own, requested]);
+      const facts = { subscriptionId, startDate, endExclusive, reason, overrideAnnualLimit, overrideMinimumDuration };
+      const version = options.secret && createHmac('sha256', options.secret).update(JSON.stringify({
+        facts, affected, originalExpiryDate, effectiveExpiry, usage, asOf,
+      })).digest('base64url');
+      if (options.preview) return { reservationsToCancel: affected, effectiveExpiry, previewVersion: version };
+      if (options.previewVersion && options.previewVersion !== version) throw new Error('PREVIEW_STALE');
+      if (affected.length && (!options.previewVersion || !options.acceptReservationCancellations)) {
+        throw new Error('RESERVATION_CANCELLATION_CONSENT_REQUIRED');
+      }
       if (startDate < asOf) {
         // The member and grant are locked. A net debit inside a backdated
         // freeze cannot be silently removed or assumed to be unused.
         const uses = await tx.sessionCreditEntry.findMany({
-          where: { subscriptionId, kind: 'USE' }, include: { reversals: true },
+          where: { subscriptionId, kind: 'USE' }, include: { reversals: true, allocation: { include: { reservation: { include: { occurrence: true } } } } },
         });
         if (uses.some(e => {
           const day = studioDate(e.classStart);
-          return startDate <= day && day < endExclusive && !verifiedReversal(e, e.reversals[0]);
+          return startDate <= day && day < endExclusive && !affected.some(item => item.useId === e.id) &&
+            !verifiedReversal(e, e.reversals[0]);
         })) throw new Error('AMBIGUOUS_ACCESS');
       }
       // Attribute only the excess introduced by this operation in each affected year.
@@ -129,6 +156,7 @@ export async function recordFreeze(db, context, candidate, policy = freezePolicy
         id, subscriptionId, startDate: new Date(startDate), endExclusive: new Date(endExclusive),
         createdById: context.accountId, reason, overrideAnnualLimit, overrideMinimumDuration, excessDays,
       } });
+      await applyBookingCancellations(tx, context.accountId, affected, now, 'FREEZE');
       own.push(requested);
     }
     const freeze = view(row, context.activeRole !== 'MEMBER');

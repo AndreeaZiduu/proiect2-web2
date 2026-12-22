@@ -61,6 +61,17 @@ export function listRefunds(db, context, query) {
     }, include: financialRelations });
     const groups = Map.groupBy(rows, s => s.rootSubscriptionId ?? s.id);
     const refunds = Array.from(groups.values()).flatMap(group => registerChain(group, asOf));
+    const sessions = await tx.refundObligation.findMany({ where: {
+      singleSessionId: { not: null }, confirmedAt: { lte: asOf },
+      ...(memberId ? { singleSession: { reservation: { memberId } } } : {}),
+    }, include: { settlement: true, singleSession: { include: { reservation: true } } } });
+    for (const row of sessions) {
+      const state = paymentState(iso(row.dueDate), row.settlement, asOf);
+      refunds.push({ id: row.id, origin: 'SINGLE_SESSION', memberId: row.singleSession.reservation.memberId,
+        reservationId: row.singleSession.reservationId, amount: row.amount.toFixed(2), currency: row.currency,
+        confirmedAt: row.confirmedAt, ...state, settlementId: row.settlementId,
+        recordedAt: state.paidAt ? row.settlement.recordedAt : null });
+    }
     return { refunds: status ? refunds.filter(item => item.status === status) : refunds };
   }, { isolationLevel: 'RepeatableRead' });
 }
@@ -81,9 +92,12 @@ function parsePayment(body, key) {
 async function locate(tx, id) {
   const select = { id: true, accountId: true, rootSubscriptionId: true };
   const debt = await tx.refundObligation.findUnique({ where: { id },
-    include: { conversion: { select: { source: { select } } } } });
+    include: { conversion: { select: { source: { select } } },
+      singleSession: { include: { reservation: true } } } });
   const item = await tx.financialAdjustment.findUnique({ where: { id }, include: { subscription: { select } } });
   if (debt && item && contractual(item)) throw new Error('AMBIGUOUS_REFUND');
+  if (debt?.singleSession) return { debt, origin: 'SINGLE_SESSION',
+    source: { id: debt.singleSession.id, accountId: debt.singleSession.reservation.memberId, rootSubscriptionId: null } };
   if (debt) return { debt, source: debt.conversion.source, origin: 'CONVERSION' };
   if (item && contractual(item)) return { debt: item, source: item.subscription, origin: 'RETROACTIVE' };
   throw new Error('REFUND_NOT_FOUND');
@@ -106,7 +120,7 @@ export function settleRefund(db, context, id, body, key) {
     await lockReferences(tx, op);
     await lockMember(tx, accountId);
     await tx.$queryRaw`SELECT id FROM "Subscription" WHERE "accountId" = ${accountId}::uuid ORDER BY id FOR UPDATE`;
-    if (initial.origin === 'CONVERSION') {
+    if (initial.origin !== 'RETROACTIVE') {
       await tx.$queryRaw`SELECT id FROM "RefundObligation" WHERE id = ${id}::uuid FOR UPDATE`;
     } else {
       await tx.$queryRaw`SELECT id FROM "FinancialAdjustment" WHERE id = ${id}::uuid FOR UPDATE`;
@@ -132,6 +146,17 @@ export function settleRefund(db, context, id, body, key) {
     if (await tx.subscriptionConversion.findUnique({ where: { operatorId_operationKey } }) ||
         await tx.financialAdjustment.findUnique({ where: { operatorId_operationKey } })) throw new Error('KEY_CONFLICT');
 
+    if (origin === 'SINGLE_SESSION') {
+      const recordedAt = new Date();
+      const occurredAt = op.occurredAt ?? recordedAt;
+      if (occurredAt < debt.confirmedAt || occurredAt > recordedAt) throw new Error('INVALID_REQUEST');
+      const entry = await tx.financialEntry.create({ data: {
+        operatorId, operationKey, singleSessionId: source.id, kind: 'REFUND',
+        currency: debt.currency, amount: debt.amount, occurredAt, recordedAt, reason, evidence,
+      } });
+      await tx.refundObligation.update({ where: { id }, data: { settlementId: entry.id } });
+      return receipt(current, entry);
+    }
     if (!rootSubscriptionId) throw new Error('UNVERIFIED_FINANCIAL_BASIS');
     const recordedAt = new Date();
     const rows = await tx.subscription.findMany({ where: { accountId, rootSubscriptionId }, include: financialRelations });

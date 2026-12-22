@@ -1,3 +1,4 @@
+import { scheduleRoutes } from './schedule.js';
 import { confirmConversion, previewConversion } from './conversions.js';
 import { recordFinancialOperation } from './collections.js';
 import { listRefunds, settleRefund } from './refunds.js';
@@ -140,6 +141,8 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
     response.locals.context = context;
     next();
   }
+
+  scheduleRoutes(app, db, authenticated, csrf);
 
   app.get('/api/me', authenticated, (_request, response) => {
     response.json({ email: response.locals.context.email });

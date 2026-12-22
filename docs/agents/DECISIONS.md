@@ -71,6 +71,15 @@
 - D-062 · Persistența corecțiilor contractuale aprobate
 - D-063 · Actualizarea ferestrelor off-peak cere o listă nevidă
 
+### [Orar rezervari](decisions/orar-rezervari.md)
+- D-064 · Capacitatea și conflictele de orar
+- D-065 · Acces operațional și anularea de către studio
+- D-066 · Înghețarea și rezervările incompatibile
+- D-067 · Alocarea rezervărilor în lanțul conversiei
+- D-068 · Încasarea și restituirea ședinței punctuale
+- D-069 · Promovarea și eligibilitatea pe lista de așteptare
+- D-070 · Termenul adaptiv și notificarea promovării
+
 ---
 
 ## D-001 · AWS Lightsail pentru producția P35

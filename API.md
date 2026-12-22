@@ -294,3 +294,22 @@ O listă goală primește 400 `INVALID_REQUEST` și păstrează ferestrele exist
 Oferta inexistentă primește 404. O ofertă de alt tip primește 422.
 Răspunsul PUT conține `planId` și ferestrele salvate. Achizițiile existente
 își păstrează ferestrele contractuale.
+
+## Orarul claselor
+
+Cerințele de acces urmează D-019 și D-064–D-065. Rutele de scriere cer rolul
+activ MANAGER și protecția CSRF existentă.
+
+| Rută | Intrare și rezultat |
+|---|---|
+| GET /api/classes | `from` și `through` sunt date locale inclusive. Instructorul vede clasele proprii. Membrii văd clasele neanulate. Recepția și managerul văd orarul complet al intervalului. |
+| POST /api/rooms | `name` creează o sală. |
+| POST /api/classes | `roomId`, `instructorId`, `serviceId`, `date`, `time`, `durationMinutes` și `capacity`. `repeatThrough` opțional materializează săptămânal până la data inclusivă. |
+| PATCH /api/classes/:id | Modifică datele unei apariții viitoare și păstrează o revizie. |
+| PATCH /api/class-series/:id | Modifică aparițiile viitoare care nu sunt excepții. Primește câmpurile clasei fără `date` și `repeatThrough`. |
+| POST /api/classes/:id/cancel | Anulează o apariție viitoare și păstrează istoricul. |
+| POST /api/schedule-blocks | `date`, `time`, `durationMinutes` și exact unul dintre `roomId` și `instructorId`. |
+
+Orele sunt date în Europe/Bucharest. O oră inexistentă sau ambiguă la
+schimbarea orei este respinsă. Intervalele adiacente sunt permise.
+Suprapunerile pe sală sau instructor răspund cu 409 SCHEDULE_CONFLICT.

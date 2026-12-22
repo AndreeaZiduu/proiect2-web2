@@ -1,0 +1,106 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from '@prisma/client';
+import request from 'supertest';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import { createApp } from '../server/app.js';
+import { hashToken } from '../server/authorization.js';
+import { seedCatalog } from '../scripts/seed-catalog.js';
+import { migrateTestDatabase } from './migrate.js';
+
+const schema = 'schedule_' + randomUUID().replaceAll('-', '');
+const origin = 'http://localhost:3000';
+const cookies = {};
+let db, api, csrf, serviceId, instructorId;
+
+beforeAll(async () => {
+  const connectionString = migrateTestDatabase(schema);
+  db = new PrismaClient({ adapter: new PrismaPg({ connectionString,
+    options: '-c timezone=UTC -c search_path=' + schema }, { schema }) });
+  await db.$transaction(seedCatalog);
+  serviceId = (await db.service.findFirstOrThrow({ where: { type: 'GROUP' } })).id;
+  for (const role of ['MANAGER', 'INSTRUCTOR', 'MEMBER']) {
+    const id = randomUUID(), token = randomBytes(32).toString('hex');
+    await db.account.create({ data: { id, email: id + '@example.test', passwordHash: 'disabled',
+      roles: { create: [{ role }] }, sessions: { create: { activeRole: role, tokenHash: hashToken(token),
+        expiresAt: new Date(Date.now() + 86400000) } } } });
+    cookies[role] = '__Host-p35-session=' + token;
+    if (role === 'INSTRUCTOR') instructorId = id;
+  }
+  api = request(createApp({ db, origin, authSecret: randomBytes(32).toString('hex') }));
+  csrf = await api.get('/api/csrf').expect(200);
+}, 30000);
+
+afterAll(async () => {
+  if (!db) return;
+  try {
+    await db.$executeRawUnsafe(`DROP SCHEMA "${schema}" CASCADE`);
+  } finally {
+    await db.$disconnect();
+  }
+});
+
+function write(req, body, role = 'MANAGER') {
+  return req.set('Cookie', cookies[role] + '; ' + csrf.headers['set-cookie'][0].split(';')[0])
+    .set('Origin', origin).set('X-CSRF-Token', csrf.body.token).send(body);
+}
+
+it('materializes a weekly series in studio time across daylight saving without duplicating weeks', async () => {
+  const room = await write(api.post('/api/rooms'), { name: 'Sala de grup' }).expect(201);
+  const roomId = room.body.id;
+  const input = { roomId, instructorId, serviceId, date: '2030-03-19', time: '18:00',
+    durationMinutes: 50, capacity: 4, repeatThrough: '2030-04-02' };
+  const path = '/api/classes';
+  await write(api.post(path), input, 'INSTRUCTOR').expect(403);
+  await write(api.post(path), { ...input, capacity: null }).expect(400);
+  const created = await write(api.post(path), input).expect(201);
+  expect(created.body.occurrences.map(row => row.startsAt)).toEqual([
+    '2030-03-19T16:00:00.000Z', '2030-03-26T16:00:00.000Z', '2030-04-02T15:00:00.000Z',
+  ]);
+  await write(api.post(path), input).expect(409);
+  expect(await db.classOccurrence.count({ where: { roomId } })).toBe(3);
+  const listed = await api.get(path).query({ from: '2030-03-19', through: '2030-04-02' })
+    .set('Cookie', cookies.MEMBER).expect(200);
+  expect(listed.body.occurrences).toHaveLength(3);
+});
+
+it('preserves adjacent classes and serializes conflicting writes', async () => {
+  const room = await write(api.post('/api/rooms'), { name: 'Sala de concurență' }).expect(201);
+  const input = { roomId: room.body.id, instructorId, serviceId, date: '2030-04-09', time: '18:50',
+    durationMinutes: 50, capacity: 4 };
+  await write(api.post('/api/classes'), { ...input, time: '18:00' }).expect(201);
+  const settled = await Promise.all([write(api.post('/api/classes'), input), write(api.post('/api/classes'), input)]);
+  expect(settled.map(row => row.status).sort()).toEqual([201, 409]);
+  expect(await db.classOccurrence.count({ where: { roomId: input.roomId } })).toBe(2);
+});
+
+it('records exceptions and applies series edits only to unmodified occurrences', async () => {
+  const room = await write(api.post('/api/rooms'), { name: 'Sala de excepții' }).expect(201);
+  const input = { roomId: room.body.id, instructorId, serviceId, date: '2031-02-05',
+    time: '10:00', durationMinutes: 50, capacity: 4, repeatThrough: '2031-02-19' };
+  const { body: series } = await write(api.post('/api/classes'), input).expect(201);
+  const [first, second, third] = series.occurrences;
+  await write(api.patch('/api/classes/' + second.id), { date: '2031-02-12', time: '11:00' }).expect(200);
+  await write(api.patch('/api/class-series/' + series.seriesId), { capacity: 6 }).expect(200);
+  await write(api.post('/api/classes/' + third.id + '/cancel'), {}).expect(200);
+  const result = await db.classOccurrence.findMany({ where: { seriesId: series.seriesId }, orderBy: { startsAt: 'asc' } });
+  expect(result).toMatchObject([
+    { id: first.id, capacity: 6, cancelledAt: null },
+    { id: second.id, capacity: 4, startsAt: new Date('2031-02-12T09:00:00Z') },
+    { id: third.id, capacity: 6, cancelledAt: expect.any(Date) },
+  ]);
+});
+
+it('rejects classes in a blocked interval and limits instructor reads to own classes', async () => {
+  const room = await write(api.post('/api/rooms'), { name: 'Sala blocată' }).expect(201);
+  const input = { roomId: room.body.id, instructorId, serviceId, date: '2032-04-04',
+    time: '15:00', durationMinutes: 60, capacity: 5 };
+  await write(api.post('/api/schedule-blocks'), { roomId: room.body.id, date: '2032-04-04',
+    time: '15:30', durationMinutes: 60 }).expect(201);
+  await write(api.post('/api/classes'), input).expect(409);
+  await write(api.post('/api/classes'), { ...input, time: '14:30' }).expect(201);
+  const listed = await api.get('/api/classes').query({ from: input.date, through: input.date })
+    .set('Cookie', cookies.INSTRUCTOR).expect(200);
+  expect(listed.body.occurrences).toHaveLength(1);
+  expect(listed.body.occurrences[0].instructorId).toBe(instructorId);
+});

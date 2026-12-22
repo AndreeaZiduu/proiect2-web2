@@ -7,6 +7,9 @@ datasource db {
 }
 
 model Account {
+  classes          ClassOccurrence[]
+  scheduleBlocks   ScheduleBlock[]
+  classRevisions   ClassRevision[]
   creditEntries    SessionCreditEntry[]
   id               String                   @id @default(uuid()) @db.Uuid
   email            String                   @unique
@@ -69,6 +72,7 @@ enum PlanSource {
 }
 
 model Service {
+  occurrences     ClassOccurrence[]
   id              String             @id @default(uuid()) @db.Uuid
   catalogKey      String?            @unique
   name            String
@@ -340,4 +344,63 @@ model ContractCorrection {
 
   @@index([rootSubscriptionId])
   @@index([subscriptionId])
+}
+
+model Room {
+  id          String            @id @default(uuid()) @db.Uuid
+  name        String            @unique
+  occurrences ClassOccurrence[]
+  blocks      ScheduleBlock[]
+}
+
+model ClassSeries {
+  id            String            @id @default(uuid()) @db.Uuid
+  firstDate     DateTime          @db.Date
+  repeatThrough DateTime          @db.Date
+  localTime     String
+  occurrences   ClassOccurrence[]
+}
+
+model ClassOccurrence {
+  id              String               @id @default(uuid()) @db.Uuid
+  seriesId        String?              @db.Uuid
+  seriesDate      DateTime?            @db.Date
+  series          ClassSeries?         @relation(fields: [seriesId], references: [id], onDelete: Restrict)
+  roomId          String               @db.Uuid
+  room            Room                 @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  instructorId    String               @db.Uuid
+  instructor      Account              @relation(fields: [instructorId], references: [id], onDelete: Restrict)
+  serviceId       String               @db.Uuid
+  service         Service              @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  startsAt        DateTime             @db.Timestamptz(3)
+  endsAt          DateTime             @db.Timestamptz(3)
+  durationMinutes Int
+  capacity        Int
+  exception       Boolean              @default(false)
+  cancelledAt     DateTime?            @db.Timestamptz(3)
+  revisions       ClassRevision[]
+
+  @@unique([seriesId, seriesDate])
+  @@index([roomId, startsAt])
+  @@index([instructorId, startsAt])
+}
+
+model ScheduleBlock {
+  id           String   @id @default(uuid()) @db.Uuid
+  roomId       String?  @db.Uuid
+  room         Room?    @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  instructorId String?  @db.Uuid
+  instructor   Account? @relation(fields: [instructorId], references: [id], onDelete: Restrict)
+  startsAt     DateTime @db.Timestamptz(3)
+  endsAt       DateTime @db.Timestamptz(3)
+}
+
+model ClassRevision {
+  id           String          @id @default(uuid()) @db.Uuid
+  occurrenceId String          @db.Uuid
+  occurrence   ClassOccurrence @relation(fields: [occurrenceId], references: [id], onDelete: Restrict)
+  operatorId   String          @db.Uuid
+  operator     Account         @relation(fields: [operatorId], references: [id], onDelete: Restrict)
+  recordedAt   DateTime        @default(now()) @db.Timestamptz(3)
+  before       Json
 }

@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import ManagerSchedule from './manager/ManagerSchedule.jsx';
+import MemberBooking from './member/MemberBooking.jsx';
 import './login.css';
 import './studio/studio.css';
 
@@ -111,7 +112,7 @@ function Login({ submit, busy, error }) {
 function RolePanel({ session, submit, error, busy, choosing, setChoosing }) {
   const { activeRole, roles: assigned } = session;
   const active = activeRole && !choosing;
-  const isStudio = active && activeRole === 'MANAGER';
+  const isStudio = active && ['MANAGER', 'MEMBER'].includes(activeRole);
   const logout = <button className={active ? 'secondary-button' : 'quiet-button'}
     disabled={busy} onClick={() => submit('logout')}>Deconectare</button>;
   return (
@@ -128,7 +129,8 @@ function RolePanel({ session, submit, error, busy, choosing, setChoosing }) {
           </div>
         </header>
         {activeRole === 'MANAGER' && <ManagerSchedule />}
-              </> : <>
+        {activeRole === 'MEMBER' && <MemberBooking />}
+      </> : <>
         <h1 tabIndex={-1} className="screen-title" id="title">{assigned.length ? 'Alege rolul de acces' : 'Acces la cont'}</h1>
         {assigned.length ? <>
           <p className="screen-intro">Selectează modul în care vrei să folosești platforma.</p>
@@ -240,7 +242,7 @@ function App() {
   }, [screen]);
   return <>
     <a className="skip-link" href="#main">Sari la conținut</a>
-    <main id="main" className={`screen ${selecting ? 'screen--roles' : session && session.activeRole === 'MANAGER' ? 'screen--studio' : 'screen--login'}`}>
+    <main id="main" className={`screen ${selecting ? 'screen--roles' : session && ['MANAGER', 'MEMBER'].includes(session.activeRole) ? 'screen--studio' : 'screen--login'}`}>
       <ThemeToggle />
       <div className="screen-inner">
         <header className="brand" aria-label="ama Pilates">

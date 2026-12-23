@@ -24,7 +24,7 @@ beforeAll(async () => {
   plan = await db.subscriptionPlan.findFirstOrThrow({ where: {
     type: 'PACKAGE', sessionLimit: 4, service: { type: 'GROUP' },
   } });
-  for (const [label, role] of [['first', 'MEMBER'], ['second', 'MEMBER'], ['desk', 'RECEPTIONIST'],
+  for (const [label, role] of [['first', 'MEMBER'], ['second', 'MEMBER'], ['roster', 'MEMBER'], ['desk', 'RECEPTIONIST'],
     ['manager', 'MANAGER'], ['instructor', 'INSTRUCTOR']]) {
     const id = randomUUID(), token = randomBytes(32).toString('hex');
     await db.account.create({ data: { id, email: id + '@example.test', passwordHash: 'disabled',
@@ -71,18 +71,18 @@ async function makeClass(days, time) {
 
 it('exposes participant emails only to the manager context', async () => {
   const starts = await makeClass(15, '07:00');
-  await activateSubscription(db, accounts.first.id, plan.id, new Date());
-  await post('/api/classes/' + starts.id + '/reservations', { memberId: accounts.first.id }, 'desk').expect(201);
+  await activateSubscription(db, accounts.roster.id, plan.id, new Date());
+  await post('/api/classes/' + starts.id + '/reservations', { memberId: accounts.roster.id }, 'desk').expect(201);
   const path = '/api/classes/' + starts.id + '/reservations';
   const managerView = await api.get(path).set('Cookie', accounts.manager.cookie).expect(200);
-  expect(managerView.body.reservations).toEqual([{ id: expect.any(String), memberId: accounts.first.id,
-    memberEmail: accounts.first.id + '@example.test' }]);
+  expect(managerView.body.reservations).toEqual([{ id: expect.any(String), memberId: accounts.roster.id,
+    memberEmail: accounts.roster.id + '@example.test' }]);
   for (const actor of ['desk', 'instructor', 'multi']) {
     const view = await api.get(path).set('Cookie', accounts[actor].cookie).expect(200);
-    expect(view.body.reservations).toEqual([{ id: expect.any(String), memberId: accounts.first.id }]);
+    expect(view.body.reservations).toEqual([{ id: expect.any(String), memberId: accounts.roster.id }]);
     expect(view.body.reservations[0]).not.toHaveProperty('memberEmail');
   }
-  await api.get(path).set('Cookie', accounts.first.cookie).expect(403);
+  await api.get(path).set('Cookie', accounts.roster.cookie).expect(403);
 });
 
 it('serializes competing requests for the last place and records one debit', async () => {

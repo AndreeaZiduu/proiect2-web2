@@ -1,6 +1,9 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import ManagerSchedule from './manager/ManagerSchedule.jsx';
+import MemberBooking from './member/MemberBooking.jsx';
 import './login.css';
+import './studio/studio.css';
 
 const themeKey = 'ama-pilates-theme';
 const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
@@ -109,17 +112,24 @@ function Login({ submit, busy, error }) {
 function RolePanel({ session, submit, error, busy, choosing, setChoosing }) {
   const { activeRole, roles: assigned } = session;
   const active = activeRole && !choosing;
+  const isStudio = active && ['MANAGER', 'MEMBER'].includes(activeRole);
   const logout = <button className={active ? 'secondary-button' : 'quiet-button'}
     disabled={busy} onClick={() => submit('logout')}>Deconectare</button>;
   return (
-    <section aria-labelledby="title" aria-busy={busy} className={active ? 'panel active-panel' : 'panel'}>
+    <section aria-labelledby="title" aria-busy={busy} className={isStudio ? 'studio-shell' : active ? 'panel active-panel' : 'panel'}>
       {active ? <>
-        <RoleIcon role={activeRole} />
-        <h1 tabIndex={-1} className="screen-title" id="title">{roles[activeRole].label}</h1>
-        <p className="screen-intro">Te-ai autentificat cu rolul de {roles[activeRole].label.toLowerCase()}.</p>
-        {assigned.length > 1 && <button className="primary-button" disabled={busy}
-          onClick={() => setChoosing(true)}>Schimbă rolul</button>}
-        {logout}
+        <header className={isStudio ? 'studio-account-bar' : 'active-role-heading'}>
+          {isStudio && <RoleIcon role={activeRole} />}
+          <div><h1 tabIndex={-1} className="screen-title" id="title">{roles[activeRole].label}</h1>
+            {!isStudio && <p className="screen-intro">Te-ai autentificat cu rolul de {roles[activeRole].label.toLowerCase()}.</p>}</div>
+          <div className="studio-account-actions">
+            {assigned.length > 1 && <button className={isStudio ? 'studio-button studio-button--quiet' : 'primary-button'} disabled={busy}
+              onClick={() => setChoosing(true)}>Schimbă rolul</button>}
+            {isStudio ? <button className="studio-button studio-button--quiet" disabled={busy} onClick={() => submit('logout')}>Deconectare</button> : logout}
+          </div>
+        </header>
+        {activeRole === 'MANAGER' && <ManagerSchedule />}
+        {activeRole === 'MEMBER' && <MemberBooking />}
       </> : <>
         <h1 tabIndex={-1} className="screen-title" id="title">{assigned.length ? 'Alege rolul de acces' : 'Acces la cont'}</h1>
         {assigned.length ? <>
@@ -232,7 +242,7 @@ function App() {
   }, [screen]);
   return <>
     <a className="skip-link" href="#main">Sari la conținut</a>
-    <main id="main" className={selecting ? 'screen screen--roles' : 'screen screen--login'}>
+    <main id="main" className={`screen ${selecting ? 'screen--roles' : session && ['MANAGER', 'MEMBER'].includes(session.activeRole) ? 'screen--studio' : 'screen--login'}`}>
       <ThemeToggle />
       <div className="screen-inner">
         <header className="brand" aria-label="ama Pilates">

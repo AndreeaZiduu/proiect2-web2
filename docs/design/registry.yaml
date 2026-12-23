@@ -58,3 +58,29 @@ designs:
       - screens/DS-p35-register.light.1440x900.png
       - screens/DS-p35-register.dark.1440x900.png
     design_ref: D-007 și D-010. Machetă statică pentru înregistrarea ca membru.
+  - id: DS-p35-manager-schedule
+    kind: screen
+    status: implemented
+    implementation_approved_at: 2026-12-23
+    approved_by: project owner
+    approved_at: 2026-12-23
+    source: ../../src/manager/ManagerSchedule.jsx
+    screenshots:
+      - screens/DS-p35-manager-schedule.light.320x720.png
+      - screens/DS-p35-manager-schedule.dark.320x720.png
+      - screens/DS-p35-manager-schedule.light.1440x900.png
+      - screens/DS-p35-manager-schedule.dark.1440x900.png
+    design_ref: Aprobarea vizuală anterioară din conversație; fișierele originale ale machetei nu sunt în origin/main. Tokenuri în DESIGN.md.
+  - id: DS-p35-member-booking
+    kind: screen
+    status: implemented
+    implementation_approved_at: 2026-12-23
+    approved_by: project owner
+    approved_at: 2026-12-23
+    source: ../../src/member/MemberBooking.jsx
+    screenshots:
+      - screens/DS-p35-member-booking.light.320x720.png
+      - screens/DS-p35-member-booking.dark.320x720.png
+      - screens/DS-p35-member-booking.light.1440x900.png
+      - screens/DS-p35-member-booking.dark.1440x900.png
+    design_ref: Aprobarea vizuală anterioară din conversație; fișierele originale ale machetei nu sunt în origin/main. Tokenuri în DESIGN.md.

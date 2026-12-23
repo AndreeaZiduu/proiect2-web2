@@ -302,6 +302,7 @@ activ MANAGER și protecția CSRF existentă.
 
 | Rută | Intrare și rezultat |
 |---|---|
+| GET /api/schedule-options | Exclusiv rolului activ MANAGER. Întoarce `{ rooms: [{ id, name }], instructors: [{ id, email }] }` cu sălile și instructorii activi eligibili. |
 | GET /api/classes | `from` și `through` sunt date locale inclusive. Instructorul vede clasele proprii. Membrii văd clasele neanulate. Recepția și managerul văd orarul complet al intervalului. |
 | POST /api/rooms | `name` creează o sală. |
 | POST /api/classes | `roomId`, `instructorId`, `serviceId`, `date`, `time`, `durationMinutes` și `capacity`. `repeatThrough` opțional materializează săptămânal până la data inclusivă. |
@@ -327,7 +328,9 @@ restituie creditul la minimum 24 de ore efective. Recepția și managerul
 pot anula în numele titularului. Anularea clasei de către studio restituie
 creditele active indiferent de prag. GET /api/me/reservations arată
 rezervările titularului, iar GET /api/classes/:id/reservations arată lista
-operațională managerului, recepției și instructorului clasei.
+operațională managerului, recepției și instructorului clasei. Numai MANAGER
+activ primește `memberEmail`; RECEPȚIE și instructorul primesc numai `id` și
+`memberId`.
 
 Pentru o ședință punctuală, recepția sau managerul poate confirma încasarea
 reală prin POST /api/reservations/:id/single-session/collections cu aceeași

@@ -8,9 +8,9 @@
 ## Overview
 
 The repository contains the agent workflow, design documentation and a local Python 3 ledger checker.
-P35 is a web application with a visual interface.
-The application stack is recorded in D-002. The local skeleton implements login,
-authentication and a PostgreSQL-backed health check.
+P35 is a web application with a visual interface. The application stack is recorded
+in D-002. React contains the authenticated role shell, the manager schedule UI and
+the member booking UI. Express and PostgreSQL own authorization and commercial rules.
 
 ## Parts
 
@@ -20,7 +20,9 @@ authentication and a PostgreSQL-backed health check.
 | Ledger | `docs/agents/` | Store project knowledge | Agents and maintainers |
 | Design | `docs/design/` | Store design rules, tokens, registry, mocks and screenshots | Plan and build workflows |
 | Checker | `docs/agents/tools/ledger-lint.py` | Validate ledger entries and rebuild indexes | Local Markdown files |
-| Login UI | `src/` | Render login, assigned roles, active role and logout. Refresh session state on tab focus or a notification from another tab | Express API |
+| Shared React shell | `src/main.jsx`, `src/studio/` | Render login, active role, theme, same-origin API requests, CSRF and idempotency headers | Express API |
+| Manager schedule UI | `src/manager/` | Weekly class calendar, class and series operations, resource blocks, roster and confirmed occupancy | Schedule and reservation APIs; manager-only schedule options |
+| Member booking UI | `src/member/` | Class calendar, access selection, reservations, cancellations, waitlist and offers | Schedule, commercial catalog, subscription, reservation and waitlist APIs |
 | HTTP server | `server/` | Serve the production build, authenticate requests and report database health | PostgreSQL through Prisma |
 | Database | `prisma/` | Define and migrate the accounts, sessions, plans, subscriptions and freezes | PostgreSQL |
 
@@ -33,6 +35,7 @@ authentication and a PostgreSQL-backed health check.
 4. The protected API resolves the session against PostgreSQL. The health endpoint
    runs a database query on each request.
 5. Argon2id replaces legacy scrypt on successful login (D-014). AccountRole stores distinct grants. The active role belongs to the session, shared across tabs. Each authenticated request resolves current grants from PostgreSQL. Revocation clears affected selections and disabling deletes all sessions through database triggers. Business routes still need their own permission checks (Q-014).
+6. Manager and member components call same-origin APIs through `src/studio/http.js`. Writes fetch a CSRF token and use idempotency keys where the API contract requires them. The browser presents server results and does not calculate eligibility, consumption or refunds. MANAGER-only roster reads include member email; other active roles receive the existing response shape (C-019, C-021).
 
 ## Catalog și activare · D-022–D-024
 

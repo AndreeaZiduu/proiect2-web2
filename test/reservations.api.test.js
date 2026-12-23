@@ -32,6 +32,12 @@ beforeAll(async () => {
         expiresAt: new Date(Date.now() + 45 * 86400000) } } } });
     accounts[label] = { id, cookie: '__Host-p35-session=' + token };
   }
+  const multiId = randomUUID(), multiToken = randomBytes(32).toString('hex');
+  await db.account.create({ data: { id: multiId, email: multiId + '@example.test', passwordHash: 'disabled',
+    roles: { create: [{ role: 'MANAGER' }, { role: 'RECEPTIONIST' }] },
+    sessions: { create: { activeRole: 'RECEPTIONIST', tokenHash: hashToken(multiToken),
+      expiresAt: new Date(Date.now() + 45 * 86400000) } } } });
+  accounts.multi = { id: multiId, cookie: '__Host-p35-session=' + multiToken };
   api = request(createApp({ db, origin, authSecret: randomBytes(32).toString('hex') }));
   csrf = await api.get('/api/csrf').expect(200);
   room = (await post('/api/rooms', { name: 'Sala de rezervări' }, 'manager').expect(201)).body;
@@ -62,6 +68,22 @@ async function makeClass(days, time) {
     serviceId: plan.serviceId, date, time, durationMinutes: 50, capacity: 1 }, 'manager').expect(201);
   return result.body.occurrences[0];
 }
+
+it('exposes participant emails only to the manager context', async () => {
+  const starts = await makeClass(15, '07:00');
+  await activateSubscription(db, accounts.first.id, plan.id, new Date());
+  await post('/api/classes/' + starts.id + '/reservations', { memberId: accounts.first.id }, 'desk').expect(201);
+  const path = '/api/classes/' + starts.id + '/reservations';
+  const managerView = await api.get(path).set('Cookie', accounts.manager.cookie).expect(200);
+  expect(managerView.body.reservations).toEqual([{ id: expect.any(String), memberId: accounts.first.id,
+    memberEmail: accounts.first.id + '@example.test' }]);
+  for (const actor of ['desk', 'instructor', 'multi']) {
+    const view = await api.get(path).set('Cookie', accounts[actor].cookie).expect(200);
+    expect(view.body.reservations).toEqual([{ id: expect.any(String), memberId: accounts.first.id }]);
+    expect(view.body.reservations[0]).not.toHaveProperty('memberEmail');
+  }
+  await api.get(path).set('Cookie', accounts.first.cookie).expect(403);
+});
 
 it('serializes competing requests for the last place and records one debit', async () => {
   const starts = await makeClass(4, '10:00');

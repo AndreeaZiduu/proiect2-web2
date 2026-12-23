@@ -21,6 +21,7 @@
 - C-010 · Sold și istoric de utilizări · provided
 - C-011 · Selecție, utilizare și restituire · provided
 - C-012 · Politica de consum · provided
+- C-021 · Opțiuni eligibile pentru administrarea orarului · provided
 - C-019 · Rezervări și încasarea ședinței punctuale · external
 - C-020 · Lista de așteptare și ofertele de loc · external
 
@@ -117,6 +118,11 @@ C-001 și D-005 rămân doar pentru istoricul prototipului local.
 - **Evidence:** Aprobarea etapei 3, [API](../../API.md), [motor](../../server/session-credits.js) și [teste](../../test/subscriptions.api.test.js).
 - **Confirmed:** 2026-12-17
 
+## C-021 · Opțiuni eligibile pentru administrarea orarului
+- **Status:** approved
+- **Interface:** GET /api/schedule-options cere rolul activ MANAGER și întoarce `{ rooms: [{ id, name }], instructors: [{ id, email }] }`. Sunt incluse sălile existente și conturile active cu rol INSTRUCTOR. Celelalte roluri primesc 403; sesiunea absentă primește 401.
+- **Evidence:** D-019 și D-064. [Teste API](../../test/schedule.api.test.js).
+
 ## Consumed
 
 No consumed contracts recorded.
@@ -128,7 +134,7 @@ No application services identified.
 
 ## C-019 · Rezervări și încasarea ședinței punctuale
 - **Status:** approved
-- **Interface:** POST /api/classes/:id/reservations confirmă atomic rezervarea și alocarea unui abonament sau prețul ședinței punctuale. POST /api/reservations/:id/cancel aplică eligibilitatea restituirii. GET /api/me/reservations listează rezervările titularului. GET /api/classes/:id/reservations permite consultarea listei de către manager, recepție și instructorul clasei. POST /api/reservations/:id/single-session/collections înregistrează încasarea manuală prin manager sau recepție. Scrierile cer rol activ, CSRF și Idempotency-Key UUID. Vezi [API](../../API.md).
+- **Interface:** POST /api/classes/:id/reservations confirmă atomic rezervarea și alocarea unui abonament sau prețul ședinței punctuale. POST /api/reservations/:id/cancel aplică eligibilitatea restituirii. GET /api/me/reservations listează rezervările titularului. GET /api/classes/:id/reservations permite consultarea listei de către manager, recepție și instructorul clasei. Numai rolul activ MANAGER primește `memberEmail`; RECEPȚIE și instructorii nu primesc acest câmp. POST /api/reservations/:id/single-session/collections înregistrează încasarea manuală prin manager sau recepție. Scrierile cer rol activ, CSRF și Idempotency-Key UUID. Vezi [API](../../API.md).
 - **Evidence:** D-034, D-064–D-068 și D-071. [Teste API](../../test/reservations.api.test.js).
 
 

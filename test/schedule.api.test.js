@@ -19,7 +19,7 @@ beforeAll(async () => {
     options: '-c timezone=UTC -c search_path=' + schema }, { schema }) });
   await db.$transaction(seedCatalog);
   serviceId = (await db.service.findFirstOrThrow({ where: { type: 'GROUP' } })).id;
-  for (const role of ['MANAGER', 'INSTRUCTOR', 'MEMBER']) {
+  for (const role of ['MANAGER', 'INSTRUCTOR', 'MEMBER', 'RECEPTIONIST']) {
     const id = randomUUID(), token = randomBytes(32).toString('hex');
     await db.account.create({ data: { id, email: id + '@example.test', passwordHash: 'disabled',
       roles: { create: [{ role }] }, sessions: { create: { activeRole: role, tokenHash: hashToken(token),
@@ -27,6 +27,12 @@ beforeAll(async () => {
     cookies[role] = '__Host-p35-session=' + token;
     if (role === 'INSTRUCTOR') instructorId = id;
   }
+  const multiId = randomUUID(), multiToken = randomBytes(32).toString('hex');
+  await db.account.create({ data: { id: multiId, email: multiId + '@example.test', passwordHash: 'disabled',
+    roles: { create: [{ role: 'MANAGER' }, { role: 'RECEPTIONIST' }] },
+    sessions: { create: { activeRole: 'RECEPTIONIST', tokenHash: hashToken(multiToken),
+      expiresAt: new Date(Date.now() + 86400000) } } } });
+  cookies.MULTI = '__Host-p35-session=' + multiToken;
   api = request(createApp({ db, origin, authSecret: randomBytes(32).toString('hex') }));
   csrf = await api.get('/api/csrf').expect(200);
 }, 30000);
@@ -44,6 +50,23 @@ function write(req, body, role = 'MANAGER') {
   return req.set('Cookie', cookies[role] + '; ' + csrf.headers['set-cookie'][0].split(';')[0])
     .set('Origin', origin).set('X-CSRF-Token', csrf.body.token).send(body);
 }
+
+it('returns schedule options only to an active manager and excludes disabled instructors', async () => {
+  const room = await write(api.post('/api/rooms'), { name: 'Sala disponibilă' }).expect(201);
+  const disabledId = randomUUID(), disabledToken = randomBytes(32).toString('hex');
+  await db.account.create({ data: { id: disabledId, email: disabledId + '@example.test', passwordHash: 'disabled',
+    enabled: false, roles: { create: [{ role: 'INSTRUCTOR' }] },
+    sessions: { create: { activeRole: 'INSTRUCTOR', tokenHash: hashToken(disabledToken),
+      expiresAt: new Date(Date.now() + 86400000) } } } });
+  const path = '/api/schedule-options';
+  const options = await api.get(path).set('Cookie', cookies.MANAGER).expect(200);
+  expect(options.body).toEqual({ rooms: [{ id: room.body.id, name: room.body.name }],
+    instructors: [{ id: instructorId, email: expect.stringMatching(/@example\.test$/) }] });
+  for (const role of ['MEMBER', 'INSTRUCTOR', 'RECEPTIONIST', 'MULTI']) {
+    await api.get(path).set('Cookie', cookies[role]).expect(403);
+  }
+  await api.get(path).expect(401);
+});
 
 it('materializes a weekly series in studio time across daylight saving without duplicating weeks', async () => {
   const room = await write(api.post('/api/rooms'), { name: 'Sala de grup' }).expect(201);

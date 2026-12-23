@@ -219,6 +219,23 @@ export async function listClasses(db, context, input) {
   });
 }
 
+export async function listScheduleOptions(db, context) {
+  if (!permits(context, ['MANAGER'])) throw new Error('ACCESS_DENIED');
+  return db.$transaction(async tx => {
+    if (!await lockOperator(tx, context)) throw new Error('ACCESS_DENIED');
+    const rooms = await tx.room.findMany({
+      select: { id: true, name: true },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+    });
+    const instructors = await tx.account.findMany({
+      where: { enabled: true, roles: { some: { role: 'INSTRUCTOR' } } },
+      select: { id: true, email: true },
+      orderBy: [{ email: 'asc' }, { id: 'asc' }],
+    });
+    return { rooms, instructors };
+  }, { isolationLevel: 'RepeatableRead' });
+}
+
 export function scheduleRoutes(app, db, authenticated, csrf) {
   function handler(status, run) {
     return async (req, res) => {
@@ -233,6 +250,8 @@ export function scheduleRoutes(app, db, authenticated, csrf) {
       }
     };
   }
+  app.get('/api/schedule-options', authenticated,
+    handler(200, context => listScheduleOptions(db, context)));
   app.get('/api/classes', authenticated, handler(200, (ctx, req) => listClasses(db, ctx, req.query)));
   app.post('/api/rooms', authenticated, csrf, handler(201, (ctx, req) => createRoom(db, ctx, req.body)));
   app.post('/api/classes', authenticated, csrf, handler(201, (ctx, req) => createClasses(db, ctx, req.body)));

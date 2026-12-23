@@ -306,8 +306,13 @@ export async function listClassReservations(db, context, occurrenceId) {
     });
     if (!occurrence) throw new Error('NOT_FOUND');
     const reservations = await tx.reservation.findMany({ where: { occurrenceId, cancelledAt: null },
-      select: { id: true, memberId: true }, orderBy: { createdAt: 'asc' } });
-    return { occurrenceId, reservations };
+      select: { id: true, memberId: true,
+        ...(context.activeRole === 'MANAGER' ? { member: { select: { email: true } } } : {}) },
+      orderBy: { createdAt: 'asc' } });
+    return { occurrenceId, reservations: reservations.map(({ member, ...reservation }) => ({
+      ...reservation,
+      ...(context.activeRole === 'MANAGER' ? { memberEmail: member.email } : {}),
+    })) };
   }, { isolationLevel: 'RepeatableRead' });
 }
 

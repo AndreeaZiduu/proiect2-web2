@@ -60,7 +60,7 @@ C-001 și D-005 rămân doar pentru istoricul prototipului local.
 ## C-003 · Autentificare și verificarea disponibilității
 - **Status:** approved
 - **Interface:** [API HTTP](../../API.md) documentează GET /health, GET /api/csrf, POST /api/login și GET /api/me, inclusiv cookie-urile și erorile.
-- **Evidence:** [Rute](../../server/app.js), [login](../../src/main.jsx), [teste](../../test/app.test.js) și [smoke](../../scripts/smoke.sh). D-004.
+- **Evidence:** [Rute](../../server/app.js), [login](../../src/main.jsx), [teste](../../test/app.test.js) și [smoke 5/5 pe 0c564e0](../DEPLOY.md#pr-29-și-30--integrare-și-deploy-final--24-decembrie-2026). D-004.
 
 ## C-004 · Înregistrarea publică a membrilor
 - **Status:** approved
@@ -73,8 +73,7 @@ C-001 și D-005 rămân doar pentru istoricul prototipului local.
 - **Status:** approved
 - **Interface:** GET /api/catalog expune serviciile cu planuri NOR și disponibilitatea activării. Vezi [API](../../API.md).
 - **Evidence:** Etapa 1B, [rute](../../server/app.js) și [teste HTTP](../../test/subscriptions.api.test.js).
-- **Etapa 4:** Extensie aprobată, de implementat după 4.0. Păstrăm proveniența NOR și identificăm participarea punctuală fără activare independentă (D-041).
-- **Confirmed:** 2026-12-19
+- **Etapa 4:** Catalogul public păstrează proveniența NOR. Activarea comercială și cererile pentru ședințe punctuale urmează C-026, iar catalogul comercial autentificat urmează C-017.
 
 ## C-006 · Activarea unui abonament
 - **Status:** superseded-by C-026
@@ -139,7 +138,7 @@ C-001 și D-005 rămân doar pentru istoricul prototipului local.
 
 ## C-020 · Lista de așteptare și ofertele de loc
 - **Status:** approved
-- **Interface:** Membrul se înscrie prin POST /api/classes/:id/waitlist, își consultă ofertele și notificările prin GET /api/me/waitlist, se retrage prin POST /api/waitlist/:id/withdraw și confirmă prin POST /api/waitlist/:id/confirm. Confirmarea aplică C-019 și consumă dreptul o singură dată. Scrierile cer rol activ, CSRF și Idempotency-Key UUID. Rolul activ MANAGER gestionează politica prin GET și PUT /api/settings/waitlist. Vezi [API](../../API.md).
+- **Interface:** Membrul se înscrie prin POST /api/classes/:id/waitlist, își consultă ofertele și notificările prin GET /api/me/waitlist, se retrage prin POST /api/waitlist/:id/withdraw și confirmă prin POST /api/waitlist/:id/confirm. Confirmarea cu abonament consumă dreptul o singură dată. Plata integrală finalizează o cerere punctuală conform C-026. Scrierile cer rol activ, CSRF și Idempotency-Key UUID. Rolul activ MANAGER gestionează politica prin GET și PUT /api/settings/waitlist. Vezi [API](../../API.md).
 - **Etapa 1:** D-073 refuză înscrierile noi în intervalul restricției cu 409 `ADVANCE_BOOKING_RESTRICTED`. Înscrierile existente își păstrează poziția și pot fi promovate după restricție. Ofertele active deja emise își păstrează termenul și regulile de confirmare.
 - **Evidence:** D-020 și D-069–D-070. [Teste API](../../test/waitlist.api.test.js) și [probe la praguri](../../test/waitlist.test.js).
 

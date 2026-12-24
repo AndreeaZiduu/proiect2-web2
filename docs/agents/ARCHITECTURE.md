@@ -24,7 +24,7 @@ the member booking UI. Express and PostgreSQL own authorization and commercial r
 | Manager schedule UI | `src/manager/` | Weekly class calendar, class and series operations, resource blocks, roster and confirmed occupancy | Schedule and reservation APIs; manager-only schedule options |
 | Member booking UI | `src/member/` | Class calendar, access selection, reservations, cancellations, waitlist and offers | Schedule, commercial catalog, subscription, reservation and waitlist APIs |
 | HTTP server | `server/` | Serve the production build, authenticate requests and report database health | PostgreSQL through Prisma |
-| Database | `prisma/` | Define and migrate the accounts, sessions, plans, subscriptions and freezes | PostgreSQL |
+| Database | `prisma/` | Define and migrate accounts, commercial rights, schedules, reservations, attendance, financial records and reminders | PostgreSQL |
 
 ## Data flow
 
@@ -35,15 +35,15 @@ the member booking UI. Express and PostgreSQL own authorization and commercial r
 4. The protected API resolves the session against PostgreSQL. The health endpoint
    runs a database query on each request.
 5. Argon2id replaces legacy scrypt on successful login (D-014). AccountRole stores distinct grants. The active role belongs to the session, shared across tabs. Each authenticated request resolves current grants from PostgreSQL. Revocation clears affected selections and disabling deletes all sessions through database triggers. Business routes still need their own permission checks (Q-014).
-6. Manager and member components call same-origin APIs through `src/studio/http.js`. Writes fetch a CSRF token and use idempotency keys where the API contract requires them. The browser presents server results and does not calculate eligibility, consumption or refunds. MANAGER-only roster reads include member email; other active roles receive the existing response shape (C-019, C-021).
+6. Manager and member components call same-origin APIs through `src/studio/http.js`. Writes fetch a CSRF token and use idempotency keys where the API contract requires them. The browser presents server results and does not calculate eligibility, consumption or refunds. MANAGER-only roster reads include member email; other active roles receive the existing response shape (C-021, C-026).
 
 ## Catalog și activare · D-022–D-024
 
 După migrare, comanda `npm run db:seed-catalog` încarcă în baza indicată de DATABASE_URL cele două servicii și cele opt opțiuni NOR din [PLANS.md](../../PLANS.md). Este o operație explicită, într-o singură tranzacție. Cheile stabile previn duplicatele. La repetare se inserează doar pozițiile lipsă. Prețurile modificate rămân intacte. Comanda separată `npm run db:seed-academic-catalog` folosește serviciile existente și adaugă numai ofertele academice lipsă. Migrările nu rulează aceste comenzi.
 
-Motorul intern primește un instant de activare de la server și o tranzacție Prisma. Verifică titularul activ cu rol MEMBER, apoi salvează condițiile achiziției și expirarea inițială. Duratele comune ambelor servicii sunt o decizie de produs. Ședința unică se va cumpăra la rezervare. Un pachet off-peak se poate activa numai cu ferestre configurate. Citim planul, serviciul și ferestrele într-o singură instrucțiune și păstrăm condițiile acordate. Datele istorice fără condiții cunoscute rămân citibile cu câmpuri nule.
+Motorul intern primește un instant de activare de la server și o tranzacție Prisma. Verifică titularul activ cu rol MEMBER, apoi salvează condițiile achiziției și expirarea inițială. Duratele comune ambelor servicii sunt o decizie de produs. Cererea pentru o ședință punctuală se confirmă după încasarea integrală, conform C-026. Un pachet off-peak se poate activa numai cu ferestre configurate. Citim planul, serviciul și ferestrele într-o singură instrucțiune și păstrăm condițiile acordate. Datele istorice fără condiții cunoscute rămân citibile cu câmpuri nule.
 
-Listarea pe membru determină starea calendaristică la data cerută (NOT_STARTED, ACTIVE, FROZEN sau EXPIRED). ACTIVE nu garantează soldul sau eligibilitatea pentru o clasă. Aceste verificări și autorizarea HTTP urmează separat.
+Listarea pe membru determină starea calendaristică la data cerută (NOT_STARTED, ACTIVE, FROZEN, EXPIRED sau REPLACED). ACTIVE nu garantează soldul sau eligibilitatea pentru o clasă. Aceste verificări și autorizarea HTTP urmează separat.
 
 ## Persistența conversiilor · Etapa 4.3
 
@@ -51,7 +51,7 @@ Conexiunile adaptorului Prisma folosesc UTC pentru momentele absolute. Datele co
 
 SubscriptionConversion leagă sursa și destinația prin aceeași rădăcină, același titular și același serviciu. Cheile unice, indexul parțial pentru resetare și verificarea predecesorului protejează lanțul. Diferența și resturile sunt fracții cu componente întregi NUMERIC. Decontarea este în unități monetare cu cel mult două zecimale. SubscriptionFreeze păstrează legătura spre intervalul transferat sau motivul anulării.
 
-FinancialEntry consemnează o mișcare efectivă, RefundObligation o datorie cu scadență locală, iar FinancialAdjustment o ajustare motivată. În fluxul istoric, activarea și încasarea erau separate. C-026 le confirmă atomic pentru achizițiile noi. Funcțiile și constrângerile SQL din migrări completează relațiile Prisma. C-018 tratează încasările inițiale și incidentele financiare.
+FinancialEntry consemnează o mișcare efectivă, RefundObligation o datorie cu scadență locală, iar FinancialAdjustment o ajustare motivată. În fluxul istoric, activarea și încasarea erau separate. C-026 le confirmă atomic pentru achizițiile noi. Funcțiile și constrângerile SQL din migrări completează relațiile Prisma. C-027 descrie reconcilierea și regularizările financiare.
 
 ## Confirmarea conversiilor · C-014
 
@@ -63,11 +63,11 @@ Istoricul păstrează sursa REPLACED și intervalele procesate. Calculul expiră
 
 ## Abonamente · D-012 și D-013
 
-Modulul intern [subscriptions.js](../../server/subscriptions.js) primește zile calendaristice normalizate și plafoane explicite. O zi este reprezentată prin YYYY-MM-DD. Limita exclusivă este prima zi din afara intervalului deja normalizat. D-023 fixează data activării în Europe/Bucharest. Limitele și conversia datelor de suspendare introduse în formular rămân în Q-013 și Q-016. Calculul adună duratele validate la expirarea inițială. Nu reconstruiește încă soldul la o dată istorică.
+Modulul intern [subscriptions.js](../../server/subscriptions.js) primește zile calendaristice normalizate și plafoane explicite. O zi este reprezentată prin YYYY-MM-DD. Limita exclusivă este prima zi din afara intervalului deja normalizat. D-023 fixează data activării în Europe/Bucharest. D-028–D-032 stabilesc limitele și convenția intervalelor. Calculul adună duratele validate la expirarea inițială. Reconstrucția istorică din C-027 folosește dovezile disponibile la data de referință.
 
 În PostgreSQL folosim DATE pentru zile, TIMESTAMPTZ pentru momentul înregistrării și DECIMAL pentru preț. Cheile externe păstrează legătura cu autorul și abonamentul. Tranzacția READ COMMITTED blochează rândul Subscription prin SELECT FOR UPDATE. Citirea istoricului într-o instrucțiune ulterioară vede scrierile confirmate între timp. Fiecare cale viitoare de scriere trebuie să respecte același protocol. Constrângerile SQL verifică ordinea datelor, dar nu pot preveni singure suprapunerile între rânduri.
 
-Acoperirea actuală este parțială. Nu există rute sau UI pentru aceste operații. Scrierea retroactivă este oprită. Regula pură pentru manager și motiv nu acordă acces. Integrarea trebuie să furnizeze pe server identitatea, rolul activ verificat, dreptul asupra resursei, data de lucru și politica. Este interzisă preluarea lor direct din corpul cererii. Intervalele care trec peste perioada furnizată sau ies din acoperirea sigură sunt blocate până la clarificare.
+C-008 și C-009 expun scrierea și istoricul înghețărilor. Serverul verifică rolul și titularul. Operațiile retroactive cer rol activ MANAGER și justificare. C-027 tratează regularizările afectate de înghețările retroactive omise.
 
 ## State and storage
 
@@ -93,11 +93,11 @@ Compose file and external volumes. See [verified deployment](../DEPLOY.md).
 
 See [Contracts](CONTRACTS.md) for application interfaces and external services.
 
-### API comercial · C-005–C-007
+### API comercial · C-005, C-007, C-026
 
 Catalogul și activarea folosesc aceeași verificare a planului. La activare,
 serverul reverifică rolul și sesiunea în tranzacția de achiziție.
-C-006 impune o cheie UUID pentru fiecare activare. Un blocaj tranzacțional PostgreSQL serializează
+C-026 impune o cheie UUID pentru fiecare activare. Un blocaj tranzacțional PostgreSQL serializează
 reîncercările aceluiași operator. ID-ul achiziției derivă din identificatorul
 operatorului și cheie prin SHA-256 în format UUIDv8. Istoricul folosește
 condițiile salvate la cumpărare și expirarea calculată de motorul din etapa 1A.
@@ -126,9 +126,9 @@ tranzacție REPEATABLE READ. C-007 folosește în continuare expirarea inițial�
 
 C-010 citește într-o tranzacție REPEATABLE READ achiziția, înghețările și operațiile acesteia. Migrarea creează un registru gol. Limita inițială din achiziție rămâne sursa numărului cumpărat. C-011 agregă operațiile pe abonament și tip. O constrângere unică limitează utilizarea și restituirea la câte una pe rezervare. Cheia externă compusă impune ca restituirea să indice utilizarea aceleiași rezervări și aceluiași abonament.
 
-Scrierile folosesc READ COMMITTED pentru ca recitirea după așteptare să vadă modificările confirmate. Ordinea comună este cheia operației, membrul, setările unde se aplică, abonamentele vizate în ordinea ID și reverificarea permisiunilor. C-006 și C-011 țin un blocaj partajat pe rândul unic al politicii. C-012 îl blochează exclusiv înaintea scrierii. Activările membrilor diferiți pot rula simultan. C-006 verifică întâi dacă există deja confirmarea pentru acea cheie. C-008 continuă să blocheze doar abonamentul vizat după membru.
+Scrierile folosesc READ COMMITTED pentru ca recitirea după așteptare să vadă modificările confirmate. Ordinea comună este cheia operației, membrul, setările unde se aplică, abonamentele vizate în ordinea ID și reverificarea permisiunilor. C-026 și C-011 țin un blocaj partajat pe rândul unic al politicii. C-012 îl blochează exclusiv înaintea scrierii. Activările membrilor diferiți pot rula simultan. C-026 verifică reluarea achiziției prin cheia de idempotență. C-008 continuă să blocheze doar abonamentul vizat după membru.
 
-C-011 primește tranzacția apelantului pentru ca rezervarea și utilizarea să aibă același rezultat la rollback. Identificatorul rezervării este momentan o referință internă. Legătura cu instanța, rezervarea reală și reconcilierea rezervărilor după o înghețare ulterioară aparțin etapei calendarului. Nu există rute de modificare manuală a soldului.
+C-011 primește tranzacția apelantului pentru ca rezervarea și utilizarea să aibă același rezultat la rollback. Alocarea leagă debitul de rezervare și poate fi transferată la conversie. Simularea înghețării arată rezervările afectate, iar confirmarea aplică doar anulările acceptate și restituirile eligibile.
 
 ### Acces și prezențe · D-072, D-073, C-022, C-023
 
@@ -148,9 +148,7 @@ leagă notificarea de revizia clasei și de rezervare, în tranzacția reviziei.
 
 ### Remunerație, rapoarte și remindere · D-074–D-076, C-024–C-025
 
-`feat/p35-reports-finance` pornește din `2573f76` de pe
-`feat/p35-access-attendance`, commitul verificat în CI al PR #29.
-Modificările etapei 2 se livrează separat de PR #29.
+PR #30 a fost construit peste PR #29 și integrat după acesta. Cele trei migrări au fost aplicate în același deploy. [Dovezi și ordinea migrărilor](../DEPLOY.md#pr-29-și-30--integrare-și-deploy-final--24-decembrie-2026)
 
 Rapoartele folosesc închiderea clasei și ultima versiune a prezenței cunoscută
 la momentul raportării. `InstructorPayRate` păstrează versiunile și ordinea

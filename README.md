@@ -4,12 +4,13 @@ Proiect universitar de gestiune a unui studio real, conform Catalogului Web Avan
 
 ## Scop și progres
 
-Membrii vor putea urmări abonamentele, rezerva clase și utiliza un card QR. Instructorii, recepția și managerii vor avea interfețe separate. Proiectul include orar recurent, listă de așteptare cu promovare automată, prezențe, penalizări, încasări manuale, documente PDF și rapoarte de ocupare, retenție, expirări și plată a instructorilor.
+Pe live rulează backendul integrat prin PR #29 și #30, la revizia
+`0c564e03ec49df7cacdb34c5e9f00b87faf75f05`. [Deploy și smoke tests](docs/DEPLOY.md#pr-29-și-30--integrare-și-deploy-final--24-decembrie-2026)
 
-- **Baza verificată pe main, 75ddcfa.** Login, sesiuni, verificarea PostgreSQL, CI și deploy automat. Vezi [dovezile](docs/DEPLOY.md).
-- **Doar local, feat/account-roles.** Prototipul cu rol unic, migrarea și testele lui rămân separate de twist. Nu se publică. D-006–D-010 descriu modelul aprobat cu roluri multiple și un singur rol activ. Pe această ramură, [API-ul](API.md) gestionează autentificarea, rolurile și deconectarea.
-- **Inițializare locală.** Cu DATABASE_URL, P35_ACCOUNT_EMAIL și P35_ACCOUNT_PASSWORD în mediu, folosește `npm run db:create-manager` o singură dată, pentru un cont nou. Comanda refuză crearea dacă există deja un manager. `npm run db:create-account` creează un cont fără roluri. Migrarea păstrează conturile existente fără a le acorda roluri.
-- **De construit.** Funcțiile de studio, înregistrarea, gestiunea personalului și dashboardurile. E-mailul depinde de proba furnizorului gratuit (Q-009). Loginul, selecția rolului, confirmarea rolului activ și deconectarea sunt implementate în React pe această ramură.
+- **Interfață.** React oferă autentificare, alegerea rolului activ, orarul pentru manager și rezervările și lista de așteptare pentru membru.
+- **Backend.** API-ul oferă abonamente, înghețări, conversii pro-rata, orar recurent, rezervări, acces QR, prezențe și penalizări. Include remunerația instructorilor, rapoartele, reminderele de expirare, încasările, regularizările și chitanțele PDF demonstrative. [API](API.md)
+- **Validări deschise.** Demonstrația QR de pe telefon, validarea remunerației pe o lună reală, feedbackul clientului, Q-019 și acceptarea vizuală finală a PR #28 rămân deschise. Înregistrarea publică și recuperarea depind de proba de e-mail Q-009. [Matricea P35](docs/REQUIREMENTS.md)
+- **Inițializare locală.** Cu `DATABASE_URL`, `P35_ACCOUNT_EMAIL` și `P35_ACCOUNT_PASSWORD` în mediu, folosește `npm run db:create-manager` pentru primul manager. `npm run db:create-account` creează un cont fără roluri.
 
 ## Roluri pentru conturile de test
 
@@ -40,7 +41,7 @@ conturile folosite. Nu modifică datele de producție.
 
 ## Twist și date reale
 
-Stadiu PARTIAL. Am închis 4.7.3.9 pentru mecanismul contractual și financiar al înghețărilor retroactive omise. Conversiile, încasările și restituirile sunt integrate în API. Rezervările și demonstrația integrală a twist-ului rămân de realizat. Vezi [matricea P35](docs/REQUIREMENTS.md).
+Twist-ul are acoperire backend. Testul integrat TW13 trece prin rezervări HTTP, înghețare, upgrade, soldul independent și ambele ordini de consum. Demonstrația completă pe live și comparația remunerației cu calculul managerului rămân deschise. [Matricea P35](docs/REQUIREMENTS.md#twist--catalog-p-101)
 
 [Interviul](INTERVIEW.md) și [planurile](PLANS.md) separă oferta NOR de produsele academice. Local, după migrare și verificarea bazei indicate de `DATABASE_URL`, `npm run db:seed-catalog` încarcă serviciile și cele 8 oferte NOR. Apoi `npm run db:seed-academic-catalog` adaugă cele 12 oferte academice. Repetarea comenzilor păstrează prețurile editate. Niciuna nu creează ferestre off-peak sau încasări.
 
@@ -69,7 +70,7 @@ flowchart LR
   Web --> Prisma --> DB[(PostgreSQL 16)]
 ```
 
-Schema locală din [Prisma](prisma/schema.prisma), pe ramura pentru înghețări:
+Relații principale din [schema Prisma](prisma/schema.prisma):
 
 ```mermaid
 erDiagram
@@ -77,17 +78,12 @@ erDiagram
   Account ||--o{ Subscription : detine
   SubscriptionPlan ||--o{ Subscription : defineste
   Subscription ||--o{ SubscriptionFreeze : include
-  Account ||--o{ SubscriptionFreeze : inregistreaza
-  Account {
-    uuid id PK
-    string email UK
-    string passwordHash
-  }
-  Session {
-    string tokenHash PK
-    uuid accountId FK
-    datetime expiresAt
-  }
+  Account ||--o{ Reservation : rezerva
+  ClassOccurrence ||--o{ Reservation : primeste
+  Reservation ||--o{ ReservationAllocation : aloca
+  Reservation ||--o{ AttendanceEvent : consemneaza
+  Subscription ||--o{ ExpiryReminder : genereaza
+  RefundObligation ||--o{ RegularizationSettlement : deconteaza
 ```
 
 ## Verificări de dezvoltare
@@ -102,5 +98,7 @@ npm run build
 npm audit --audit-level=high
 python3 docs/agents/tools/ledger-lint.py
 ```
+
+Pe revizia instalată, CI a raportat 699 de teste în 39 de fișiere. [Rularea CI](https://github.com/AndreeaZiduu/proiect2-web2/actions/runs/51599752547/job/159485337948)
 
 Pentru dezvoltare urmează [AGENTS.md](AGENTS.md). Cerințele se urmăresc până la cod, test și dovada live. Identificatorii D- și Q- sunt în [registrul Graffino](docs/agents/README.md).

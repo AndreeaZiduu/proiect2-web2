@@ -2,7 +2,7 @@
 
 Acest document consemnează regulile generale aprobate pentru P35 în urma evaluării P10. [Commitul P10 evaluat](https://github.com/AndreeaZiduu/proiect-web2/commit/e27ed539a6f9c1509abf6f41e4449199370873ca) este citat **doar pentru informare**. Vezi [scopul și stack-ul](../README.md). REQ-001–025 păstrează starea inițială. [Matricea P35](#matrice-p35) urmărește progresul separat.
 
-**Praguri de testare.** REQ-001 și P35-G08 cer minimum **10 teste relevante în GitHub Actions** pentru revizia predată. P35-DOD02 cere minimum **8 teste dedicate pro-rata și înghețărilor**, inclusiv suprapuneri respinse și lună de 28 de zile (catalog, p. 101). Aceleași teste relevante pot conta la ambele praguri dacă trec în CI. Opt teste singure nu acoperă pragul general. [CI pe 8d2c23f](https://github.com/AndreeaZiduu/proiect2-web2/actions/runs/50747965633) a raportat 640 de teste trecute, cu scenariul P35-TW13, testele de precizie și valabilitate și verificările pe PostgreSQL. Reverificăm dovezile pe SHA-ul predat.
+**Praguri de testare.** REQ-001 și P35-G08 cer minimum **10 teste relevante în GitHub Actions** pentru revizia predată. P35-DOD02 cere minimum **8 teste dedicate pro-rata și înghețărilor**, inclusiv suprapuneri respinse și lună de 28 de zile (catalog, p. 101). Aceleași teste relevante pot conta la ambele praguri dacă trec în CI. Opt teste singure nu acoperă pragul general. [CI pentru revizia instalată, 0c564e0](https://github.com/AndreeaZiduu/proiect2-web2/actions/runs/51599752547/job/159485337948) a raportat 699 de teste trecute în 39 de fișiere, inclusiv scenariul P35-TW13 prin HTTP și probele pe PostgreSQL. Reverificăm dovezile pe SHA-ul predat.
 
 Statusul `neimplementat` indică o regulă generală pentru care lipsește încă mecanismul de aplicare. `De verificat` indică o regulă cu dovadă de colectat. `Aplicabil condiționat` indică o regulă care se activează dacă funcționalitatea respectivă intră în scopul aprobat.
 
@@ -55,13 +55,19 @@ Statusul `neimplementat` indică o regulă generală pentru care lipsește înc�
 
 **Clarificări academice din 17.12.2026.** Potrivit profesorului, cerințele obligatorii și twist-ul trebuie implementate integral și active implicit. Particularitățile NOR pot fi configurabile. Sursa acestor reguli este răspunsul profesorului, separat de interviul cu managera NOR. [Registrul Q-018](agents/OPEN-QUESTIONS.md) detaliază aplicarea, inclusiv permisiunea de a folosi adresa facultății pentru Brevo și restricția de a trimite exclusiv către adrese de test.
 
-Surse: Catalog Web Avansat, Anul 3, pp. 3–11 și fișa P35 pp. 99–101. Laboratorul 2, pp. 12–17 și 20–21. Referință locală: feat/subscription-freezes la 12 decembrie 2026. [Dovezile de pe main](DEPLOY.md) sunt pentru 75ddcfa.
+Surse: Catalog Web Avansat, Anul 3, pp. 3–11 și fișa P35 pp. 99–101. Laboratorul 2, pp. 12–17 și 20–21. [Dovezi pentru revizia instalată](DEPLOY.md#pr-29-și-30--integrare-și-deploy-final--24-decembrie-2026).
 
 TODO indică lipsa implementării sau a dovezii. PARTIAL indică acoperire incompletă. OK cere fișier și linie, test identificabil și verificarea fluxului conectat la API, interfață și live unde se aplică. Coloana finală indică o probă de executat, cu excepția rezultatelor legate explicit de o rulare. Înlocuiește pașii cu dovezi la verificare. Testele propuse nu se numără ca trecute.
 
 [Dovada PR #28](DEPLOY.md#pr-28--randarea-interfețelor-operaționale) consemnează
 randarea MANAGER și MEMBER confirmată manual pe live de titulară. Acceptarea
 vizuală finală și demonstrațiile de business sunt deschise.
+
+[Dovada deploy-ului PR #29 și #30](DEPLOY.md#pr-29-și-30--integrare-și-deploy-final--24-decembrie-2026)
+leagă revizia `0c564e03ec49df7cacdb34c5e9f00b87faf75f05` de imaginea GHCR,
+cele trei migrări și smoke testele 5/5 pe Lightsail. Verificarea de deploy
+nu închide probele funcționale, demonstrațiile din interfețe sau validarea
+cu datele reale și feedbackul managerului.
 
 ### Cerințe funcționale · catalog p. 100
 
@@ -157,14 +163,14 @@ Ambele calcule sunt exercitate în [testele motorului de valabilitate și preț]
 |---|---|---|---|---|---|
 | P35-G01 | Setup Graffino și registru valid | PARTIAL | AGENTS.md:1 | ledger-lint.py | Rulează ledger-lint pe revizia predată. |
 | P35-G02 | API documentat, exemple și contracte C- | PARTIAL | server/app.js:60 | checks a live PostgreSQL connection | Verifică [API.md](../API.md) după fiecare rută nouă. |
-| P35-G03 | PostgreSQL, migrări și minimum 6 tabele relaționate | PARTIAL | prisma/schema.prisma:9 | migrates the seven P35 tables with their foreign keys | Testul verifică relațiile inițiale. test/conversion-migrations.integration.test.js verifică și trecerea din etapa 3 fără completări istorice. Rămâne verificarea pe live. |
+| P35-G03 | PostgreSQL, migrări și minimum 6 tabele relaționate | PARTIAL | prisma/schema.prisma:9 | migrates the seven P35 tables with their foreign keys | Testele verifică relațiile inițiale și trecerea peste date existente. Cele trei migrări ale PR #29 și #30 sunt confirmate în [logul Lightsail](https://github.com/AndreeaZiduu/proiect2-web2/actions/runs/51599752547/job/159486739360). |
 | P35-G04 | Seed real cu anonimizare după caz | PARTIAL | scripts/seed-catalog.js:12 | loads the eight NOR prices once and preserves subsequent edits | Catalog NOR verificat local. Lipsesc orarul real și verificarea pe live. |
 | P35-G05 | Compose local pentru aplicație și servicii | PARTIAL | compose.yaml:1 | checks a live PostgreSQL connection | docker compose up --build --wait, apoi GET /health pe localhost. Reverifică pe revizia de predare. |
-| P35-G06 | Sesiuni, parole protejate, minimum două roluri distincte aplicate pe server | PARTIAL | server/credentials.js, server/app.js | test/credentials.test.js, test/app.test.js | Argon2id, migrare scrypt, rol activ, 401/403 și logout verificate local. C-006–C-009 verifică rolul activ. Rămâne demonstrația live. |
+| P35-G06 | Sesiuni, parole protejate, minimum două roluri distincte aplicate pe server | PARTIAL | server/credentials.js, server/app.js | test/credentials.test.js, test/app.test.js | Argon2id, migrare scrypt, rol activ, 401/403 și logout verificate local. Rutele operaționale verifică rolul activ. Pe live au trecut sesiunile celor două conturi de test. Rămâne demonstrația permisiunilor în fluxurile operaționale. |
 | P35-G07 | Validare pe server, erori utile, protecții SQL injection și XSS | PARTIAL | server/app.js:50 | validates input on the server | Demonstrează pe toate fluxurile și verifică auditul și secretele. |
-| P35-G08 | Minimum 10 teste unitare și de integrare relevante, CI și ledger lint la fiecare push | PARTIAL | .github/workflows/ci.yml | 28 de fișiere de test, 640 de teste PASS și ledger lint | [Verificare consolidată pe 8d2c23f](https://github.com/AndreeaZiduu/proiect2-web2/actions/runs/50747965633). Reconfirmă pe SHA-ul predat. |
+| P35-G08 | Minimum 10 teste unitare și de integrare relevante, CI și ledger lint la fiecare push | PARTIAL | .github/workflows/ci.yml | 39 de fișiere de test, 699 de teste PASS și ledger lint | [CI pe revizia instalată 0c564e0](https://github.com/AndreeaZiduu/proiect2-web2/actions/runs/51599752547/job/159485337948). Reconfirmă pe SHA-ul predat. |
 | P35-G09 | Minimum 4 teste de business sau twist | PARTIAL | server/freezes.js:70 | serializes competing writes (%j) with a single winner | Verifică acoperirea prin DOD02. |
-| P35-G10 | Deploy stabil HTTPS, automat la integrare și demonstrație live | PARTIAL | server/app.js:60 | checks a live PostgreSQL connection | [Deploy 75ddcfa](DEPLOY.md), verifică din nou la susținere. |
+| P35-G10 | Deploy stabil HTTPS, automat la integrare și demonstrație live | PARTIAL | server/app.js:60 | checks a live PostgreSQL connection | [Deploy 0c564e0 și smoke 5/5](DEPLOY.md#pr-29-și-30--integrare-și-deploy-final--24-decembrie-2026). Rămâne demonstrația la susținere. |
 | P35-G11 | Repo public creat prin gh, minimum 25 de commituri pe 8 zile | PARTIAL | — | — | Verifică istoricul real. La 75ddcfa există 19 commituri pe 3 zile. |
 | P35-G12 | README cu scope, variabile, pornire în 5 minute, .env.example, diagramă și limitări | PARTIAL | README.md:1 | — | Completează datele reale și verifică din clonă curată. |
 | P35-G13 | Minimum 8 decizii aprobate și arhitectură actualizată | PARTIAL | docs/agents/DECISIONS.md:1 | ledger-lint.py | Verifică registrul și o decizie bazată pe interviu. |

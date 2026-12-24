@@ -1,4 +1,4 @@
-import { scheduledUseStart } from './class-timing.js';
+import { attendanceEvidence, scheduledUseStart } from './class-timing.js';
 import { lockSchedule } from './schedule-lock.js';
 import { createHmac } from 'node:crypto';
 import { activeBookingsForGrant, applyBookingCancellations } from './reservations.js';
@@ -119,10 +119,14 @@ export async function recordFreeze(db, context, candidate, policy = freezePolicy
       validateFreeze(requested, own, limits, { overrideAnnualLimit, overrideMinimumDuration }, usage);
       const now = new Date();
       const bookings = await activeBookingsForGrant(tx, subscriptionId);
-      const affected = bookings.filter(({ reservation }) => {
+      const affected = bookings.filter(({ reservation, use, attendanceEvents }) => {
         const { startsAt } = reservation.occurrence;
         const day = studioDate(startsAt);
-        return startsAt > now && startDate <= day && day < endExclusive;
+        if (!(startDate <= day && day < endExclusive)) return false;
+        if (attendanceEvidence({ ...use, allocation: { attendanceEvents, reservation } }, now)?.accessedAt) {
+          throw new Error('AMBIGUOUS_ACCESS');
+        }
+        return startsAt > now;
       }).map(({ id: allocationId, reservation, use }) => ({
         allocationId, reservationId: reservation.id, occurrenceId: reservation.occurrenceId,
         startsAt: reservation.occurrence.startsAt.toISOString(), useId: use.id,

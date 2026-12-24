@@ -22,8 +22,10 @@
 - C-011 · Selecție, utilizare și restituire · provided
 - C-012 · Politica de consum · provided
 - C-021 · Opțiuni eligibile pentru administrarea orarului · provided
-- C-019 · Rezervări și încasarea ședinței punctuale · external
-- C-020 · Lista de așteptare și ofertele de loc · external
+- C-019 · Rezervări și încasarea ședinței punctuale · provided
+- C-020 · Lista de așteptare și ofertele de loc · provided
+- C-022 · Card QR, prezență și restricții de rezervare · provided
+- C-023 · Notificările rezervărilor reprogramate · provided
 
 ### [Conversii](contracts/conversii.md)
 - C-013 · Simularea conversiei · provided
@@ -123,6 +125,32 @@ C-001 și D-005 rămân doar pentru istoricul prototipului local.
 - **Interface:** GET /api/schedule-options cere rolul activ MANAGER și întoarce `{ rooms: [{ id, name }], instructors: [{ id, email }] }`. Sunt incluse sălile existente și conturile active cu rol INSTRUCTOR. Celelalte roluri primesc 403; sesiunea absentă primește 401.
 - **Evidence:** D-019 și D-064. [Teste API](../../test/schedule.api.test.js).
 
+
+## C-019 · Rezervări și încasarea ședinței punctuale
+- **Status:** approved
+- **Interface:** POST /api/classes/:id/reservations confirmă atomic rezervarea și alocarea unui abonament sau prețul ședinței punctuale. POST /api/reservations/:id/cancel aplică eligibilitatea restituirii. GET /api/me/reservations listează rezervările titularului. GET /api/classes/:id/reservations permite consultarea listei de către manager, recepție și instructorul clasei. Numai rolul activ MANAGER primește `memberEmail`; RECEPȚIE și instructorii nu primesc acest câmp. POST /api/reservations/:id/single-session/collections înregistrează încasarea manuală prin manager sau recepție. Scrierile cer rol activ, CSRF și Idempotency-Key UUID. Vezi [API](../../API.md).
+- **Etapa 1:** D-073 refuză operațiunile noi de rezervare în avans pentru membrul restricționat cu 409 `ADVANCE_BOOKING_RESTRICTED`. Confirmarea unei oferte active existente urmează C-020. C-023 oferă notificările pentru reprogramări pe o rută aditivă.
+- **Evidence:** D-034, D-064–D-068 și D-071. [Teste API](../../test/reservations.api.test.js).
+
+
+## C-020 · Lista de așteptare și ofertele de loc
+- **Status:** approved
+- **Interface:** Membrul se înscrie prin POST /api/classes/:id/waitlist, își consultă ofertele și notificările prin GET /api/me/waitlist, se retrage prin POST /api/waitlist/:id/withdraw și confirmă prin POST /api/waitlist/:id/confirm. Confirmarea aplică C-019 și consumă dreptul o singură dată. Scrierile cer rol activ, CSRF și Idempotency-Key UUID. Rolul activ MANAGER gestionează politica prin GET și PUT /api/settings/waitlist. Vezi [API](../../API.md).
+- **Etapa 1:** D-073 refuză înscrierile noi în intervalul restricției cu 409 `ADVANCE_BOOKING_RESTRICTED`. Înscrierile existente își păstrează poziția și pot fi promovate după restricție. Ofertele active deja emise își păstrează termenul și regulile de confirmare.
+- **Evidence:** D-020 și D-069–D-070. [Teste API](../../test/waitlist.api.test.js) și [probe la praguri](../../test/waitlist.test.js).
+
+## C-022 · Card QR, prezență și restricții de rezervare
+- **Status:** approved
+- **Interface:** `GET /api/me/qr-card` este accesibil titularului MEMBER și livrează tokenul, expirarea și PNG-ul QR. `POST /api/classes/:id/check-ins` este disponibil recepției și managerului. Instructorul desemnat sau managerul poate închide clasa prin `POST /api/classes/:id/attendance/close`. `GET /api/classes/:id/attendance` expune starea operațională recepției, managerului și instructorului clasei. Exclusiv managerul poate corecta ulterior prin `POST /api/reservations/:id/attendance` și poate consulta sau înlocui setările prin `GET/PUT /api/settings/no-show`. Scrierile cer CSRF și Idempotency-Key UUID. Vezi [exemple și erori](../../API.md#c-022--card-qr-prezență-și-restricții-de-rezervare).
+- **Evidence:** D-072, D-073, [implementare](../../server/attendance.js) și [probe HTTP](../../test/attendance.api.test.js). Dovada accesului sprijină C-013, C-014 și reconstrucția C-018, cu aceeași formă a contractelor existente.
+- **Confirmed:** 2026-12-24
+
+## C-023 · Notificările rezervărilor reprogramate
+- **Status:** approved
+- **Interface:** `GET /api/me/reservation-notices` întoarce notificările interne persistate ale titularului MEMBER, cu rezervarea, instanța, revizia, noul început și resursele afectate. Reprogramarea le înscrie în aceeași tranzacție ca schimbarea confirmată.
+- **Evidence:** D-064, [orar](../../server/schedule.js), [citire](../../server/reservations.js) și [test HTTP](../../test/attendance.api.test.js).
+- **Confirmed:** 2026-12-24
+
 ## Consumed
 
 No consumed contracts recorded.
@@ -130,15 +158,3 @@ No consumed contracts recorded.
 ## External
 
 No application services identified.
-
-
-## C-019 · Rezervări și încasarea ședinței punctuale
-- **Status:** approved
-- **Interface:** POST /api/classes/:id/reservations confirmă atomic rezervarea și alocarea unui abonament sau prețul ședinței punctuale. POST /api/reservations/:id/cancel aplică eligibilitatea restituirii. GET /api/me/reservations listează rezervările titularului. GET /api/classes/:id/reservations permite consultarea listei de către manager, recepție și instructorul clasei. Numai rolul activ MANAGER primește `memberEmail`; RECEPȚIE și instructorii nu primesc acest câmp. POST /api/reservations/:id/single-session/collections înregistrează încasarea manuală prin manager sau recepție. Scrierile cer rol activ, CSRF și Idempotency-Key UUID. Vezi [API](../../API.md).
-- **Evidence:** D-034, D-064–D-068 și D-071. [Teste API](../../test/reservations.api.test.js).
-
-
-## C-020 · Lista de așteptare și ofertele de loc
-- **Status:** approved
-- **Interface:** Membrul se înscrie prin POST /api/classes/:id/waitlist, își consultă ofertele și notificările prin GET /api/me/waitlist, se retrage prin POST /api/waitlist/:id/withdraw și confirmă prin POST /api/waitlist/:id/confirm. Confirmarea aplică C-019 și consumă dreptul o singură dată. Scrierile cer rol activ, CSRF și Idempotency-Key UUID. Rolul activ MANAGER gestionează politica prin GET și PUT /api/settings/waitlist. Vezi [API](../../API.md).
-- **Evidence:** D-020 și D-069–D-070. [Teste API](../../test/waitlist.api.test.js) și [probe la praguri](../../test/waitlist.test.js).

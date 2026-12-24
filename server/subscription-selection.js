@@ -19,7 +19,7 @@ export function validWindows(windows) {
     w.startMinute >= 0 && w.startMinute < w.endMinute && w.endMinute <= 1440);
 }
 
-function offPeakEligible(row, instant, durationMinutes) {
+export function offPeakEligible(row, instant, durationMinutes, atScan = false) {
   const { offPeakWindows } = row;
   if (!validWindows(offPeakWindows) || !Number.isInteger(durationMinutes) || durationMinutes <= 0 ||
       durationMinutes > 1500 || !(instant instanceof Date) || !Number.isFinite(+instant)) return false;
@@ -27,7 +27,7 @@ function offPeakEligible(row, instant, durationMinutes) {
   const weekday = new Date(date).getUTCDay() || 7;
   // Check each occupied minute against one purchased window, including DST changes.
   const first = Math.floor(+instant / 60000);
-  const end = Math.ceil(+instant / 60000) + durationMinutes;
+  const end = atScan ? first + 1 : Math.ceil(+instant / 60000) + durationMinutes;
   return offPeakWindows.some(window => {
     if (window?.weekday !== weekday) return false;
     for (let minute = first; minute < end; minute++) {

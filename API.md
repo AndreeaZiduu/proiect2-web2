@@ -260,7 +260,7 @@ Valorile intermediare zecimale sunt pentru afișare, cu maximum zece zecimale pr
 
 Expirările sunt exclusive în calendarul Europe/Bucharest. Răspunsul include resetarea, ședințele sau zilele acordate, ferestrele off-peak, înghețările păstrate sau anulate, zilele eliberate și avertismentele. `previewVersion` identifică opac calculul și condițiile relevante. Simularea nu constituie confirmarea operației.
 
-Erorile sunt 400 pentru cerere invalidă, 401 pentru sesiune absentă, 403 pentru lipsa permisiunii, 404 pentru resurse inexistente sau inaccesibile, 409 pentru sursă înlocuită și 422 pentru neeligibilitate. Respingerea comercială include `eligible: false`, `code` și `reasons`. Până la integrarea rezervărilor și prezențelor, utilizările viitoare nereversate și utilizările Unlimited ambigue din ziua curentă produc AMBIGUOUS_ACCESS.
+Erorile sunt 400 pentru cerere invalidă, 401 pentru sesiune absentă, 403 pentru lipsa permisiunii, 404 pentru resurse inexistente sau inaccesibile, 409 pentru sursă înlocuită și 422 pentru neeligibilitate. Respingerea comercială include `eligible: false`, `code` și `reasons`. Prezența confirmată prin C-022 dovedește accesul la alocarea existentă. Mai multe prezențe pe același drept Unlimited folosesc o singură zi civilă. Utilizările viitoare nealocate și utilizările Unlimited din ziua curentă pentru care dovada rămâne ambiguă produc `AMBIGUOUS_ACCESS`.
 
 ## C-014 · Confirmarea conversiei
 
@@ -377,3 +377,46 @@ completă cu `longAboveMinutes`, `mediumFromMinutes`, `shortFromMinutes` și
 sunt 30, 15, 5 și 2 minute. Prima limită este strictă, iar pragurile de
 30 și 10 sunt incluse în intervalele lor superioare. Termenul persistat
 este limitat de ora clasei. Configurația se aplică ofertelor noi.
+
+## C-022 · Card QR, prezență și restricții de rezervare
+
+Rutele cer sesiune și rol activ. Pentru scrieri trimiteți și `Origin` autorizat,
+cookie și antet CSRF și `Idempotency-Key` UUID.
+
+| Rută | Rol activ | Corp / răspuns 200 |
+| --- | --- | --- |
+| `GET /api/me/qr-card` | MEMBER | `{ token, expiresAt, qrDataUrl }`. QR în format PNG data URL. Tokenul este opac pentru consumator și expiră după 60 de secunde. |
+| `POST /api/classes/:id/check-ins` | RECEPTIONIST, MANAGER | `{ "token": "<token>" }` → `{ reservationId, status: "PRESENT", recordedAt }`. |
+| `GET /api/classes/:id/attendance` | RECEPTIONIST, MANAGER, instructorul clasei | `{ occurrenceId, closedAt, reservations: [{ reservationId, memberId, status }] }`. Starea necunoscută este `null`. |
+| `POST /api/classes/:id/attendance/close` | MANAGER, instructorul clasei | `{}` → `{ occurrenceId, closedAt, present, noShows }`. |
+| `POST /api/reservations/:id/attendance` | MANAGER | `{ "status": "PRESENT", "reason": "Justificarea verificată" }` → `{ reservationId, status, recordedAt }`. Starea poate fi și `NO_SHOW`. |
+| `GET /api/settings/no-show` | MANAGER | `{ enabled, threshold, windowDays, restrictionDays }`. |
+| `PUT /api/settings/no-show` | MANAGER | De exemplu `{ "enabled": true, "threshold": 3, "windowDays": 30, "restrictionDays": 7 }`. Înlocuiește configurația integral. |
+
+Scanarea este permisă de la 15 minute înainte până la 10 minute după început,
+inclusiv limitele. Serverul verifică rezervarea și drepturile, inclusiv întreaga
+clasă și momentul efectiv pentru off-peak. Se folosește creditul deja alocat.
+Tokenul invalid sau expirat produce 400 `INVALID_QR`. Lipsa permisiunii produce
+403. Lipsa clasei sau rezervării produce 404. Conflictul de stare produce 409,
+inclusiv `CHECK_IN_UNAVAILABLE`, `ALREADY_CHECKED_IN`, `CLASS_CLOSED`,
+`CLOSURE_UNAVAILABLE` și `KEY_CONFLICT`. Dreptul neeligibil produce 422.
+
+La închiderea unei clase eligibile după terminare, rezervările confirmate rămase
+fără scanare primesc starea `NO_SHOW`. Clasele începute înaintea introducerii
+evidenței de prezență păstrează istoricul necunoscut. Corecția ulterioară
+adaugă un eveniment auditat și actualizează rezultatul calculat.
+Reluarea aceleiași scrieri compatibile returnează rezultatul original.
+O nouă scanare pentru o rezervare deja marcată prezentă returnează 409.
+
+Pentru restricție, ferestrele sunt durate de 24 de ore, raportate la finalul
+claselor cu neprezentări confirmate. Un nou prag atins poate prelungi restricția.
+Rezervările C-019 și înscrierile C-020 noi primesc 409
+`ADVANCE_BOOKING_RESTRICTED`. Ofertele active rămân confirmabile după regulile
+existente.
+
+## C-023 · Notificările rezervărilor reprogramate
+
+`GET /api/me/reservation-notices` cere rol activ MEMBER și returnează
+`{ notices: [{ reservationId, occurrenceId, revisionId, recordedAt, startsAt,
+durationMinutes, roomId, instructorId }] }`. Sunt returnate numai notificările
+rezervărilor titularului, în ordine descrescătoare a momentului înregistrării.

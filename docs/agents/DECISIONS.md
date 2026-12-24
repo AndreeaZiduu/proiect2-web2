@@ -71,6 +71,14 @@
 - D-062 · Persistența corecțiilor contractuale aprobate
 - D-063 · Actualizarea ferestrelor off-peak cere o listă nevidă
 
+### [Operatiuni](decisions/operatiuni.md)
+- D-072 · Card QR, check-in și prezență
+- D-073 · Restricția la rezervare după neprezentări
+- D-074 · Politicile de remunerare
+- D-075 · Indicatorii lunari de ocupare și retenție
+- D-076 · Reminderele și raportul expirărilor
+- D-077 · Chitanța academică și vizibilitatea financiară
+
 ### [Orar rezervari](decisions/orar-rezervari.md)
 - D-064 · Capacitatea și conflictele de orar
 - D-065 · Acces operațional și anularea de către studio

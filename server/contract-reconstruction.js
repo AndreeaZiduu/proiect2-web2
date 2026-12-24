@@ -1,4 +1,4 @@
-import { scheduledUseStart } from './class-timing.js';
+import { attendanceEvidence, scheduledUseStart } from './class-timing.js';
 import { versions } from './contract-corrections.js';
 import { isDeepStrictEqual } from 'node:util';
 import { verifiedReversal } from './session-credits.js';
@@ -151,27 +151,30 @@ function replay(chain, other, asOf, candidate) {
         (f.processedAt ? c && iso(f.startDate) > date : !c || iso(f.endExclusive) <= date)));
     }
     const uses = activeUses(row);
+    const accessToday = [];
     if (uses.some(e => {
       const startsAt = scheduledUseStart(e, instant);
       const reservation = e.allocation?.reservation;
-      const future = !c && reservation && !e.allocation.endedAt && startsAt > instant;
+      const proof = attendanceEvidence(e, instant);
+      if (proof?.accessedAt && studioDate(proof.accessedAt) === date) accessToday.push(proof.accessedAt);
+      const future = !c && reservation && !e.allocation.endedAt && startsAt > instant && !proof?.accessedAt;
       const retainedPenalty = reservation?.cancellationOrigin === 'FREEZE' &&
         reservation.cancelledAt <= instant && reservation.cancelledAt < startsAt;
       if (future || retainedPenalty) return false;
       const day = studioDate(startsAt);
-      return (c && startsAt > instant) || (source.planType === 'UNLIMITED' && day === date) ||
+      return (c && startsAt > instant && !proof?.accessedAt) || (source.planType === 'UNLIMITED' && day === date && !proof) ||
         day < startDate || day >= expiry || freezes.some(f => f.startDate <= day && day < f.endExclusive);
     })) throw new Error('AMBIGUOUS_ACCESS');
 
     const state = { id: row.id, rootSubscriptionId: row.rootSubscriptionId, planType: row.planType,
       startDate, originalExpiryDate: base, freezes, activatedAt: row.activatedAt };
     // This historical projection has no replacedAt. Never pass it to a commercial write.
-    const calendar = next && conversionValidity(state, next, instant, []);
+    const calendar = next && conversionValidity(state, next, instant, accessToday);
     if (calendar && source.planType === 'UNLIMITED') {
       requireHistory(calendar.consumedActiveDays + calendar.remainingActiveDays === source.units);
     }
     const consumed = source.planType === 'UNLIMITED'
-      ? calendar?.consumedActiveDays ?? elapsed(startDate, date, expiry, freezes) : uses.length;
+      ? calendar?.consumedActiveDays ?? elapsed(startDate, date, expiry, freezes) + Number(accessToday.length > 0) : uses.length;
     requireHistory(consumed >= 0 && consumed <= source.units);
     subscriptions.push({ subscriptionId: row.id, planType: row.planType, startDate,
       originalExpiryDate: base, effectiveExpiryDate: expiry, state: getSubscriptionState(state, date),

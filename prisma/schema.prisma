@@ -7,6 +7,9 @@ datasource db {
 }
 
 model Account {
+  noShowPolicyChanges NoShowPolicyChange[]
+  recordedAttendance AttendanceEvent[]
+  closedAttendance   ClassAttendanceClosure[]
   waitlistEntries WaitlistEntry[]
   bookings          Reservation[] @relation("MemberReservations")
   createdBookings   Reservation[] @relation("CreatedReservations")
@@ -376,6 +379,7 @@ model ClassSeries {
 }
 
 model ClassOccurrence {
+  attendanceClosure ClassAttendanceClosure?
   waitlistEntries WaitlistEntry[]
   reservations    Reservation[]
   id              String               @id @default(uuid()) @db.Uuid
@@ -412,6 +416,7 @@ model ScheduleBlock {
 }
 
 model ClassRevision {
+  bookingNotices BookingScheduleNotice[]
   id           String          @id @default(uuid()) @db.Uuid
   occurrenceId String          @db.Uuid
   occurrence   ClassOccurrence @relation(fields: [occurrenceId], references: [id], onDelete: Restrict)
@@ -422,6 +427,8 @@ model ClassRevision {
 }
 
 model Reservation {
+  attendanceEvents AttendanceEvent[]
+  scheduleNotices BookingScheduleNotice[]
   waitlistEntry WaitlistEntry?
   singleSession SingleSessionPurchase?
   id            String                  @id @default(uuid()) @db.Uuid
@@ -449,6 +456,7 @@ model Reservation {
 }
 
 model ReservationAllocation {
+  attendanceEvents AttendanceEvent[]
   id             String             @id @db.Uuid
   reservationId  String             @db.Uuid
   reservation    Reservation        @relation(fields: [reservationId], references: [id], onDelete: Restrict)
@@ -462,6 +470,7 @@ model ReservationAllocation {
   previous       ReservationAllocation? @relation("PreviousAllocation", fields: [previousId], references: [id], onDelete: Restrict)
   next           ReservationAllocation? @relation("PreviousAllocation")
 
+  @@unique([id, reservationId])
   @@index([reservationId, startedAt])
 }
 
@@ -523,4 +532,68 @@ model WaitlistSettings {
   mediumFromMinutes Int
   shortFromMinutes  Int
   offerMinutes      Int[]
+}
+
+model AttendanceEvent {
+  id            String                 @id @default(uuid()) @db.Uuid
+  sequence      BigInt                 @unique @default(autoincrement())
+  reservationId String                 @db.Uuid
+  reservation   Reservation            @relation(fields: [reservationId], references: [id], onDelete: Restrict)
+  allocationId  String?                @db.Uuid
+  allocation    ReservationAllocation? @relation(fields: [allocationId, reservationId], references: [id, reservationId], onDelete: Restrict)
+  operatorId    String                 @db.Uuid
+  operator      Account                @relation(fields: [operatorId], references: [id], onDelete: Restrict)
+  operationKey  String?                @db.Uuid
+  status        String
+  source        String
+  reason        String?
+  recordedAt    DateTime               @db.Timestamptz(3)
+
+  @@unique([operatorId, operationKey])
+  @@index([reservationId, sequence])
+}
+
+model ClassAttendanceClosure {
+  occurrenceId String          @id @db.Uuid
+  occurrence   ClassOccurrence @relation(fields: [occurrenceId], references: [id], onDelete: Restrict)
+  operatorId   String          @db.Uuid
+  operator     Account         @relation(fields: [operatorId], references: [id], onDelete: Restrict)
+  operationKey String          @db.Uuid
+  closedAt     DateTime        @db.Timestamptz(3)
+  present      Int
+  noShows      Int
+
+  @@unique([operatorId, operationKey])
+}
+
+model NoShowSettings {
+  id              Int     @id
+  enabled         Boolean
+  threshold       Int
+  windowDays      Int
+  restrictionDays Int
+  attendanceStartsAt DateTime @default(now()) @db.Timestamptz(3)
+}
+
+model BookingScheduleNotice {
+  reservationId   String        @db.Uuid
+  reservation     Reservation   @relation(fields: [reservationId], references: [id], onDelete: Restrict)
+  revisionId      String        @db.Uuid
+  revision        ClassRevision @relation(fields: [revisionId], references: [id], onDelete: Restrict)
+  startsAt        DateTime      @db.Timestamptz(3)
+  durationMinutes Int
+  roomId          String        @db.Uuid
+  instructorId    String        @db.Uuid
+
+  @@id([reservationId, revisionId])
+}
+
+model NoShowPolicyChange {
+  operatorId   String   @db.Uuid
+  operator     Account  @relation(fields: [operatorId], references: [id], onDelete: Restrict)
+  operationKey String   @db.Uuid
+  policy       Json
+  recordedAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@id([operatorId, operationKey])
 }

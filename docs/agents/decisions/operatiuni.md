@@ -39,7 +39,20 @@ Parametrii din aceste decizii sunt decizii de produs AMA Pilates aprobate de tit
 
 ## D-077 · Chitanța academică și vizibilitatea financiară
 - **Status:** approved
-- **Rule:** Fiecare încasare efectivă confirmată are chitanță PDF academică, fără statut fiscal, cu identificator stabil și unic, emitent, membru, dată, sumă, monedă și operațiune. Accesul este permis managerului, recepției și membrului titular pentru documentele proprii. Expunem separat încasările, obligațiile în ambele sensuri, sumele decontate și deficitele contractuale. Păstrăm istoricul și auditul. Clasificarea drept întârziată cere o scadență aprobată. Politica F privind plata integrală a achizițiilor și decontarea parțială a regularizărilor este consemnată în Q-021 până la reconcilierea deciziilor și contractelor afectate.
+- **Rule:** Fiecare încasare efectivă confirmată are chitanță PDF academică, fără statut fiscal, cu identificator stabil și unic, emitent, membru, dată, sumă, monedă și operațiune. Accesul este permis managerului, recepției și membrului titular pentru documentele proprii. Expunem separat încasările, obligațiile în ambele sensuri, sumele decontate și deficitele contractuale. Păstrăm istoricul și auditul. Clasificarea drept întârziată cere o scadență aprobată. Politica F privind plata integrală a achizițiilor și decontarea parțială a regularizărilor este aplicată prin D-078 și D-079.
 - **Why:** Documentul urmărește o încasare dovedită, iar starea obligației urmărește faptele financiare.
 - **Evidence:** Aprobarea F din planul pentru finalizarea backendului, pentru partea compatibilă cu contractele curente.
+
+## D-078 · Achiziția obișnuită după plata integrală
+- **Status:** approved
+- **Rule:** Recepția și managerul confirmă încasarea integrală și activarea noului abonament în aceeași tranzacție. O ședință punctuală cerută înaintea încasării nu este o rezervare confirmată. Recepția sau managerul verifică eligibilitatea și capacitatea și confirmă rezervarea și încasarea integrală atomic. O ofertă de așteptare folosește termenul deja stabilit. Diferența pozitivă la conversie rămâne integrală conform C-014. La anulare eligibilă sau de studio, suma punctuală încasată devine obligație integrală de restituit. Anularea tardivă sau neprezentarea păstrează încasarea. Păstrăm datele și regulile de reconciliere ale tranzacțiilor istorice, cu documentarea încasărilor reale și prevenirea dublării.
+- **Why:** Un drept nou apare după plata integrală, iar încasările vechi rămân verificabile.
+- **Evidence:** Aprobarea expresă a propunerii financiare după etapa 1. Înlocuiește D-046 și D-068 pentru cumpărările noi și păstrează istoricul lor.
+- **Confirmed:** 2026-12-24
+
+## D-079 · Decontarea regularizărilor în ambele sensuri
+- **Status:** approved
+- **Rule:** Putem deconta integral sau parțial obligațiile născute din conversii, anulări, corecții și înghețări retroactive. Înregistrăm fiecare mișcare efectivă cu operator, sumă, monedă și momente financiare și de înregistrare. Incidentele dovedite rămân distincte de obligațiile contractuale. Verificăm limita disponibilă la recunoașterea restituirilor comerciale și protejăm plafonul la stingere. Decontarea reduce suma restantă, iar recunoașterea obligației afectează soldul contractual o singură dată. Păstrăm scadența aprobată de nouă zile pentru restituirile aprobate din conversii, anulări punctuale și ajustări retroactive negative; în lipsa unei scadențe aprobate, întârzierea nu se deduce. Managerul poate stinge obligațiile inclusiv după dezactivarea titularului. Înregistrarea unei decontări anterioare cere data reală, justificare și dovadă. La reluare verificăm rezultatul anterior.
+- **Why:** Soldul contractual, datoriile în ambele sensuri și fluxul efectiv trebuie să rămână distincte și verificabile.
+- **Evidence:** Aprobarea expresă a propunerii financiare după etapa 1. Înlocuiește D-047 și D-053. Păstrează D-052, D-054–D-058 și încasările istorice.
 - **Confirmed:** 2026-12-24

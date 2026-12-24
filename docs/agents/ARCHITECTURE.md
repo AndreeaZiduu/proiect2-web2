@@ -51,7 +51,7 @@ Conexiunile adaptorului Prisma folosesc UTC pentru momentele absolute. Datele co
 
 SubscriptionConversion leagă sursa și destinația prin aceeași rădăcină, același titular și același serviciu. Cheile unice, indexul parțial pentru resetare și verificarea predecesorului protejează lanțul. Diferența și resturile sunt fracții cu componente întregi NUMERIC. Decontarea este în unități monetare cu cel mult două zecimale. SubscriptionFreeze păstrează legătura spre intervalul transferat sau motivul anulării.
 
-FinancialEntry consemnează o mișcare efectivă, RefundObligation o datorie cu scadență locală, iar FinancialAdjustment o ajustare motivată. Activarea nu generează o încasare. Funcțiile și constrângerile SQL din migrări completează relațiile Prisma. C-018 tratează încasările inițiale și incidentele financiare.
+FinancialEntry consemnează o mișcare efectivă, RefundObligation o datorie cu scadență locală, iar FinancialAdjustment o ajustare motivată. În fluxul istoric, activarea și încasarea erau separate. C-026 le confirmă atomic pentru achizițiile noi. Funcțiile și constrângerile SQL din migrări completează relațiile Prisma. C-018 tratează încasările inițiale și incidentele financiare.
 
 ## Confirmarea conversiilor · C-014
 
@@ -161,3 +161,17 @@ retenție folosesc lunile calendaristice ale studioului.
 Jobul de expirare refolosește calculul de valabilitate al abonamentelor și
 persistă notificările în `ExpiryReminder`. După o schimbare a expirării,
 citirea filtrată de titular nu mai afișează notificarea cu vechiul termen.
+
+### Plata și regularizările · C-026–C-028
+
+Activarea unui abonament și prima încasare integrală se confirmă în aceeași
+tranzacție. Pentru o ședință punctuală `Reservation.paymentPending` marchează
+o cerere, fără loc confirmat, consum sau obligație a membrului. Încasarea
+verifică din nou orarul, drepturile, capacitatea și termenul unei oferte
+active, apoi finalizează rezervarea atomic.
+
+`RegularizationSettlement` păstrează mișcări distincte și imuabile către o
+obligație sau ajustare verificată. Migrarea păstrează încasările, obligațiile
+și legăturile existente. Regularizarea permite decontări în ambele sensuri,
+agregate la data raportării. Documentul PDF se generează din încasarea
+confirmată și include identificatorul stabil.

@@ -537,11 +537,12 @@ it.each(['settings','role','price','freeze','use','refund','activation','collect
 
 it('C-014 links contractual history while C-006 replays the original receipt', async () => {
   const key = randomUUID();
-  const activate = () => post('/api/members/' + member.id + '/subscriptions', desk, key, { planId: plans.get(four).id });
+  const payment = { amount: '270.00', currency: 'RON' };
+  const activate = () => post('/api/members/' + member.id + '/subscriptions', desk, key,
+    { planId: plans.get(four).id, payment });
   const first = (await activate().expect(201)).body;
   const sub = first.subscription;
-  await post('/api/subscriptions/' + sub.id + '/collections', desk, randomUUID(), {
-    amount: '270.00', currency: 'RON' }).expect(201);
+  await post('/api/subscriptions/' + sub.id + '/collections', desk, key, payment).expect(201);
   const target = (await (await offer(sub,eight)).confirm().expect(201)).body.destination;
   const list = (await api.get('/api/me/subscriptions').set('Cookie', member.cookie).expect(200)).body.subscriptions;
   expect(list.find(s => s.id === sub.id)).toMatchObject({ state: 'REPLACED', targetId: target.id });

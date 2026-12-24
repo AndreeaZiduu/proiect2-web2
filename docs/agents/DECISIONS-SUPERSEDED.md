@@ -11,6 +11,14 @@
 - D-005 · Autorizarea pe roluri în P35 · _superseded-by D-006_
 - D-027 · Achiziții simultane în etapa 1B · _superseded-by D-039_
 
+### [Conversii](decisions/conversii.md)
+- D-046 · Încasări dovedite și reconciliere · _superseded-by D-078_
+- D-047 · Restituiri în nouă zile calendaristice · _superseded-by D-079_
+- D-053 · Restituirea efectivă și titularul dezactivat · _superseded-by D-079_
+
+### [Orar rezervari](decisions/orar-rezervari.md)
+- D-068 · Încasarea și restituirea ședinței punctuale · _superseded-by D-078_
+
 ---
 
 ## D-005 · Autorizarea pe roluri în P35

@@ -32,7 +32,7 @@ export async function eligibleForOffer(tx, occurrence, entry, policy, strict = f
   const memberId = entry.memberId;
   if (!await tx.account.findFirst({ where: { id: memberId, enabled: true, roles: { some: { role: 'MEMBER' } } },
     select: { id: true } })) return false;
-  if (await tx.reservation.findFirst({ where: { memberId, cancelledAt: null, occurrence: {
+  if (await tx.reservation.findFirst({ where: { memberId, cancelledAt: null, paymentPending: false, occurrence: {
     startsAt: { lt: occurrence.endsAt }, endsAt: { gt: occurrence.startsAt },
   } }, select: { id: true } })) return false;
   if (entry.singleSessionPlanId) {
@@ -86,7 +86,7 @@ async function currentEntries(tx, occurrence, now, policy, entries) {
 }
 
 async function countBookings(tx, occurrenceId) {
-  return tx.reservation.count({ where: { occurrenceId, cancelledAt: null } });
+  return tx.reservation.count({ where: { occurrenceId, cancelledAt: null, paymentPending: false } });
 }
 
 // Call after acquiring the member, settings, and common schedule locks.

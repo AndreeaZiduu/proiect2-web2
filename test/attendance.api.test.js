@@ -72,15 +72,20 @@ async function makeClass(date, time = '12:00', capacity = 4) {
 }
 
 async function buy(plan, actor) {
+  const key = randomUUID();
+  const payment = { amount: plan.price.toFixed(2), currency: 'RON' };
   const { body: { subscription } } = await write('post', '/api/members/' + accounts[actor].id + '/subscriptions',
-    { planId: plan.id }, 'desk').expect(201);
-  await write('post', '/api/subscriptions/' + subscription.id + '/collections',
-    { amount: plan.price.toFixed(2), currency: 'RON' }, 'desk').expect(201);
+    { planId: plan.id, payment }, 'desk', key).expect(201);
+  await write('post', '/api/subscriptions/' + subscription.id + '/collections', payment, 'desk', key).expect(201);
   return subscription;
 }
 
 async function reserve(occurrence, actor, body = {}) {
-  return (await write('post', '/api/classes/' + occurrence.id + '/reservations', body, actor).expect(201)).body;
+  const { body: booking } = await write('post', '/api/classes/' + occurrence.id + '/reservations', body, actor).expect(201);
+  if (booking.paymentPending) {
+    await write('post', '/api/reservations/' + booking.id + '/single-session/collections', {}, 'desk').expect(201);
+  }
+  return booking;
 }
 
 async function card(actor) {

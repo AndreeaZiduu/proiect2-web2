@@ -51,6 +51,8 @@ Prețurile sunt șiruri zecimale cu minimum două zecimale. Ședințele unice r�
 
 ## C-006 · Activarea unui abonament
 
+Contract istoric. Fluxul curent este descris în C-026.
+
 `POST /api/members/:memberId/subscriptions` acceptă exclusiv corpul JSON
 `{ "planId": "<UUID>" }`. Sunt necesare sesiunea cu rol activ MANAGER sau
 RECEPTIONIST, originea autorizată și protecția CSRF de la autentificare.
@@ -209,6 +211,8 @@ intern. Managerul vede indicatorii financiari ai lanțului verificat.
 
 ## C-016 · Registrul și achitarea restituirilor
 
+Contract istoric. Fluxul curent este descris în C-027.
+
 `GET /api/refunds` cere rol activ MANAGER și acceptă filtrele `memberId` și
 `status` (PENDING, OVERDUE, SETTLED). `refunds` conține obligațiile din conversii
 și ajustări retroactive verificabile. Scadența se calculează în zile calendaristice
@@ -224,6 +228,8 @@ returnează rezultatul inițial. O cheie diferită pentru o obligație achitată
 cel stabilit la recunoașterea obligației.
 
 ## C-018 · Încasări și reconciliere
+
+Contract istoric. Fluxul curent este descris în C-027.
 
 Cele trei rute cer sesiune și rol activ. Pentru POST sunt obligatorii originea autorizată și protecția CSRF. Scrierile cer și `Idempotency-Key` UUID. Folosiți aceeași cheie la reluarea aceleiași operații după o întrerupere. După reverificarea accesului, reluarea identică întoarce același rezultat (201), iar datele incompatibile produc 409. Sumele încasate sau restituite sunt șiruri pozitive cu două zecimale, iar moneda trebuie să corespundă înregistrării. Folosiți o referință unică a mișcării în `evidence`, fără date personale. O referință deja folosită produce 409.
 
@@ -316,6 +322,8 @@ schimbarea orei este respinsă. Intervalele adiacente sunt permise.
 Suprapunerile pe sală sau instructor răspund cu 409 SCHEDULE_CONFLICT.
 
 ## C-019 · Rezervări
+
+Contract istoric. Fluxul curent este descris în C-026.
 
 POST /api/classes/:id/reservations cere `Idempotency-Key` UUID. Membrul
 rezervă pentru sine. Recepția și managerul trimit `memberId`. Cererea poate
@@ -443,6 +451,9 @@ Versiunile sunt ordonate după data aplicabilă clasei și ordinea înregistrăr
 Sumele sunt în RON, exprimate cu două zecimale. Remunerația orară se
 rotunjește o singură dată pe clasă și totalul însumează sumele rezultate.
 Un tarif indisponibil este semnalat prin `RATE_MISSING` și total `null`.
+O versiune cu `employment: "FULL_TIME"` înregistrează separat norma întreagă,
+cu rate nule și fără calcul salarial. În raport, liniile `FULL_TIME` sunt
+excluse din totalul claselor plătibile.
 
 `GET /api/reports/instructor-pay?month=2028-02` include `asOf` pentru
 reproducere, instructorii, totalul și liniile pe clasă. Managerul poate filtra
@@ -464,3 +475,43 @@ capăt. `GET /api/me/expiry-reminders` returnează `{ reminders }` pentru
 membrul din sesiune. Jobul pornește automat și verifică pragurile 7, 3 și
 1 în ziua locală, începând la 09:00 Europe/Bucharest. O repornire în aceeași zi
 poate recupera emisia, iar cheia persistentă previne duplicatele.
+
+## C-026 · Achiziții plătite și rezervarea punctuală
+
+Acest contract înlocuiește regulile de achiziție C-006 și C-019. Pentru
+`POST /api/members/:memberId/subscriptions`, trimiteți `planId` și
+`payment: { amount, currency, evidence? }` după confirmarea plății.
+Suma și moneda trebuie să coincidă cu termenii citiți pe server. Răspunsul
+201 păstrează `subscription` și adaugă `payment`. O cerere fără plata
+integrală confirmată primește 422 `PAYMENT_CONFIRMATION_REQUIRED`.
+
+Pentru oferta punctuală, rezervarea nouă sau cererea bazată pe o ofertă
+activă răspunde cu `paymentPending: true`, fără participare confirmată.
+Recepția și managerul consultă `GET /api/classes/:id/payment-requests`.
+Încasarea integrală se confirmă pe ruta existentă
+`POST /api/reservations/:id/single-session/collections`. Cu corpul gol
+operatorul confirmă integral suma fixată. Dacă trimite `amount`, aceasta
+trebuie să coincidă exact. Capacitatea și, unde se aplică, termenul ofertei
+se verifică la confirmare. Cererea rămâne în lista membrului în starea
+„În așteptarea plății” până la încasarea confirmată sau anulare.
+
+## C-027 · Regularizări, restanțe și reconciliere
+
+Managerul folosește `POST /api/regularizations/:id/settlements`, cu
+`{ "amount": "30.00", "currency": "RON" }`, pentru decontări integrale
+sau parțiale. Se aplică protecțiile CSRF și idempotență. Pentru decontări
+anterioare se trimit momentul ISO `occurredAt`, `reason` și `evidence`.
+Răspunsul include identificatorul mișcării, sensul și soldul rămas.
+După o decontare parțială, același flux gestionează restul obligației.
+
+`GET /api/members/:memberId/receivables` întoarce `memberDebts`,
+`studioDebts`, `incidents`, `movements` și `contractualDeficits` cu
+vizibilitatea rolului activ. Sumele rămân asociate monedei. Fără o scadență
+aprobată, starea unei sume neachitate este în așteptare.
+
+## C-028 · Chitanțe demonstrative
+
+`GET /api/financial-entries/:id/document.pdf` livrează documentul academic
+pentru încasările confirmate, inclusiv încasările dintr-o regularizare.
+Fișierul `receipt-<id>.pdf` are emitent, membru, dată, sumă, monedă și
+operațiune. Membrul poate accesa exclusiv documentele proprii.

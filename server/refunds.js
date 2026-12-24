@@ -20,10 +20,10 @@ function registerChain(rows, asOf) {
     const add = (debt, origin, dates, dueDate) => {
       const { id, amount, currency, settlementId } = debt;
       const payment = movements.get(settlementId);
-      const state = verified ? paymentState(dueDate, payment, asOf) : { status: null, paidAt: null };
+      const state = verified ? paymentState(dueDate, payment, asOf, debt.regularizationSettlements, amount) : { status: null, paidAt: null };
       refunds.push({ id, origin, memberId: row.accountId, subscriptionId: row.id,
         rootSubscriptionId: row.rootSubscriptionId, amount: amount.abs().toFixed(2), currency,
-        ...dates, dueDate, ...state, settlementId, recordedAt: state.paidAt ? payment.recordedAt : null,
+        ...dates, dueDate, ...state, settlementId, recordedAt: state.paidAt ? payment?.recordedAt ?? state.paidAt : null,
         financialDeficit: verified ? basis.financialDeficit : null });
     };
     const debt = row.outgoing?.refund;
@@ -64,13 +64,13 @@ export function listRefunds(db, context, query) {
     const sessions = await tx.refundObligation.findMany({ where: {
       singleSessionId: { not: null }, confirmedAt: { lte: asOf },
       ...(memberId ? { singleSession: { reservation: { memberId } } } : {}),
-    }, include: { settlement: true, singleSession: { include: { reservation: true } } } });
+    }, include: { settlement: true, regularizationSettlements: true, singleSession: { include: { reservation: true } } } });
     for (const row of sessions) {
-      const state = paymentState(iso(row.dueDate), row.settlement, asOf);
+      const state = paymentState(iso(row.dueDate), row.settlement, asOf, row.regularizationSettlements, row.amount);
       refunds.push({ id: row.id, origin: 'SINGLE_SESSION', memberId: row.singleSession.reservation.memberId,
         reservationId: row.singleSession.reservationId, amount: row.amount.toFixed(2), currency: row.currency,
         confirmedAt: row.confirmedAt, ...state, settlementId: row.settlementId,
-        recordedAt: state.paidAt ? row.settlement.recordedAt : null });
+        recordedAt: state.paidAt ? row.settlement?.recordedAt ?? state.paidAt : null });
     }
     return { refunds: status ? refunds.filter(item => item.status === status) : refunds };
   }, { isolationLevel: 'RepeatableRead' });
@@ -142,6 +142,9 @@ export function settleRefund(db, context, id, body, key) {
       return receipt(current, previous);
     }
     if (debt.settlementId) throw new Error('REFUND_ALREADY_SETTLED');
+    if (await tx.regularizationSettlement.count({ where: origin === 'RETROACTIVE' ? { adjustmentId: id } : { refundId: id } })) {
+      throw new Error('USE_REGULARIZATION_SETTLEMENT');
+    }
     await checkReferences(tx, op);
     if (await tx.subscriptionConversion.findUnique({ where: { operatorId_operationKey } }) ||
         await tx.financialAdjustment.findUnique({ where: { operatorId_operationKey } })) throw new Error('KEY_CONFLICT');

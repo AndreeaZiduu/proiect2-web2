@@ -7,6 +7,7 @@ datasource db {
 }
 
 model Account {
+  regularizationSettlements RegularizationSettlement[]
   instructorPayRates InstructorPayRate[] @relation("PayInstructor")
   recordedPayRates   InstructorPayRate[] @relation("PayOperator")
   noShowPolicyChanges NoShowPolicyChange[]
@@ -301,6 +302,7 @@ model SubscriptionConversion {
 }
 
 model RefundObligation {
+  regularizationSettlements RegularizationSettlement[]
   id           String                 @id @default(uuid()) @db.Uuid
   conversionId String?                @unique @db.Uuid
   amount       Decimal                @db.Decimal
@@ -318,6 +320,7 @@ model RefundObligation {
 }
 
 model FinancialAdjustment {
+  regularizationSettlements RegularizationSettlement[]
   contractCorrection ContractCorrection?
   id              String                  @id @default(uuid()) @db.Uuid
   operationKey    String                  @db.Uuid
@@ -430,6 +433,9 @@ model ClassRevision {
 }
 
 model Reservation {
+  paymentPending Boolean @default(false)
+  pendingOfferId String? @db.Uuid
+  pendingOffer   WaitlistEntry? @relation("PendingWaitlistReservation", fields: [pendingOfferId], references: [id], onDelete: Restrict)
   attendanceEvents AttendanceEvent[]
   scheduleNotices BookingScheduleNotice[]
   waitlistEntry WaitlistEntry?
@@ -492,6 +498,7 @@ model SingleSessionPurchase {
 }
 
 model WaitlistEntry {
+  pendingReservations Reservation[] @relation("PendingWaitlistReservation")
   id                String          @id @default(uuid()) @db.Uuid
   position          BigInt          @unique @default(autoincrement())
   occurrenceId      String          @db.Uuid
@@ -611,10 +618,11 @@ model InstructorPayRate {
   operationKey                 String   @db.Uuid
   effectiveFrom                DateTime @db.Date
   recordedAt                   DateTime @db.Timestamptz(3)
+  employment                   String   @default("CLASS_BASED")
   mode                         String
-  rate                         Decimal  @db.Decimal
+  rate                         Decimal? @db.Decimal
   lateCancellationMinutes      Int
-  lateCancellationCompensation Decimal  @db.Decimal
+  lateCancellationCompensation Decimal? @db.Decimal
   demonstration                Boolean
 
   @@unique([operatorId, operationKey])
@@ -629,4 +637,27 @@ model ExpiryReminder {
   generatedAt     DateTime     @db.Timestamptz(3)
 
   @@id([subscriptionId, effectiveExpiry, leadDays])
+}
+
+model RegularizationSettlement {
+  id              String               @id @default(uuid()) @db.Uuid
+  refundId        String?              @db.Uuid
+  refund          RefundObligation?    @relation(fields: [refundId], references: [id], onDelete: Restrict)
+  adjustmentId    String?              @db.Uuid
+  adjustment      FinancialAdjustment? @relation(fields: [adjustmentId], references: [id], onDelete: Restrict)
+  operatorId      String               @db.Uuid
+  operator        Account              @relation(fields: [operatorId], references: [id], onDelete: Restrict)
+  operationKey    String               @db.Uuid
+  kind            String
+  amount          Decimal              @db.Decimal
+  remaining       Decimal              @db.Decimal
+  currency        String               @db.VarChar(3)
+  occurredAt      DateTime             @db.Timestamptz(3)
+  recordedAt      DateTime             @db.Timestamptz(3)
+  reason          String?
+  evidence        String?
+
+  @@unique([operatorId, operationKey])
+  @@index([refundId, occurredAt])
+  @@index([adjustmentId, occurredAt])
 }

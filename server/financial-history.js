@@ -1,6 +1,6 @@
 import { projectGrant, versions } from './contract-corrections.js';
 import { lockOperator, permits } from './authorization.js';
-import { chainBasis, financialRelations, refundDue } from './collections.js';
+import { bani, chainBasis, financialRelations, money, refundDue, settledBani } from './collections.js';
 import { validWindows } from './subscription-selection.js';
 import { calculateEffectiveExpiry, getSubscriptionState, iso, requireMember, studioDate, subscriptionView } from './subscriptions.js';
 
@@ -24,10 +24,17 @@ function entryView(entry, manager) {
     ...(manager ? { recordedAt: entry.recordedAt } : {}) };
 }
 
-export function paymentState(dueDate, payment, asOf) {
-  const paidAt = payment && payment.occurredAt <= asOf ? payment.occurredAt : null;
-  const status = paidAt ? 'SETTLED' : studioDate(asOf) > dueDate ? 'OVERDUE' : 'PENDING';
-  return { dueDate, paidAt, status };
+export function paymentState(dueDate, payment, asOf, regularizationSettlements = [], total = null) {
+  const parts = regularizationSettlements.filter(item => item.occurredAt <= asOf)
+    .sort((a, b) => a.occurredAt - b.occurredAt || a.id.localeCompare(b.id));
+  const settled = settledBani(parts);
+  const remaining = total === null ? null : bani(total.abs()) - settled;
+  const paidAt = payment && payment.occurredAt <= asOf ? payment.occurredAt
+    : remaining === 0n ? parts.at(-1)?.occurredAt ?? null : null;
+  const status = paidAt ? 'SETTLED' : dueDate && studioDate(asOf) > dueDate ? 'OVERDUE' : 'PENDING';
+  return { dueDate, paidAt, status,
+    ...(parts.length ? { settledAmount: money(settled), remaining: money(remaining),
+      settlements: parts.map(item => ({ id: item.id, amount: item.amount.toFixed(2), occurredAt: item.occurredAt })) } : {}) };
 }
 
 function project(rows, role, asOf) {
@@ -46,7 +53,7 @@ function project(rows, role, asOf) {
         const payment = movements.get(settlementId);
         obligations.push({ id, conversionId, amount: amount.toFixed(2), currency, confirmedAt,
           ...(!owner ? { settlementId } : {}),
-          ...(verified ? paymentState(iso(dueDate), payment, asOf) : { dueDate: iso(dueDate), status: null, paidAt: null }) });
+          ...(verified ? paymentState(iso(dueDate), payment, asOf, refund.regularizationSettlements, amount) : { dueDate: iso(dueDate), status: null, paidAt: null }) });
       }
       for (const item of row.adjustments) {
         const { id, subscriptionId, originalEntryId, settlementId, amount, currency } = item;
@@ -55,6 +62,7 @@ function project(rows, role, asOf) {
           incidents.add(originalEntryId);
           incidents.add(settlementId);
           if (!owner) adjustments.push({ ...links, action: 'REPORT', amount: amount.toFixed(2), currency,
+            ...paymentState(null, movements.get(item.settlementId), asOf, item.regularizationSettlements, amount),
             ...(manager ? { recordedAt: item.recordedAt } : {}) });
           continue;
         }
@@ -70,17 +78,24 @@ function project(rows, role, asOf) {
         const adjustment = { id, amount: amount.toFixed(2), currency, approvedAt, explanation };
         if (approvedAt > asOf) continue;
         if (amount.lt(0)) {
-          const state = paymentState(refundDue(approvedAt), payment, asOf);
+          const state = paymentState(refundDue(approvedAt), payment, asOf, item.regularizationSettlements, amount);
           Object.assign(adjustment, state);
           obligations.push({ adjustmentId: id, amount: amount.abs().toFixed(2), currency, approvedAt,
             ...(!owner ? { settlementId } : {}), ...state });
         } else if (amount.gt(0)) {
-          adjustment.paidAt = payment && payment.occurredAt <= asOf ? payment.occurredAt : null;
-          adjustment.status = adjustment.paidAt ? 'SETTLED' : 'PENDING';
+          Object.assign(adjustment, paymentState(null, payment, asOf, item.regularizationSettlements, amount));
         }
         adjustments.push({ ...(!owner ? links : {}), ...adjustment,
           ...(manager ? { recordedAt: item.recordedAt } : {}) });
       }
+    }
+    for (const row of group) {
+      const parts = [...(row.outgoing?.refund?.regularizationSettlements ?? []),
+        ...row.adjustments.filter(item => !owner || item.snapshot?.action !== 'REPORT')
+          .flatMap(item => item.regularizationSettlements ?? [])];
+      entries.push(...parts.filter(part => part.occurredAt <= asOf).map(part => entryView({
+        ...part, subscriptionId: row.id, conversionId: null,
+      }, manager)));
     }
     for (const entry of movements.values()) {
       if (entry.occurredAt > asOf) continue;
@@ -182,13 +197,47 @@ export function financialHistory(db, context, accountId, subscriptionId) {
     const rows = await tx.subscription.findMany({ where: { accountId }, include: financialRelations });
     const result = project(rows, context.activeRole, asOf);
     const purchases = await tx.singleSessionPurchase.findMany({ where: { reservation: { memberId: accountId } },
-      include: { movements: { where: { occurredAt: { lte: asOf } },
-        orderBy: [{ occurredAt: 'asc' }, { id: 'asc' }] }, refund: { include: { settlement: true } } } });
+      include: { reservation: { select: { paymentPending: true } }, movements: { where: { occurredAt: { lte: asOf } },
+        orderBy: [{ occurredAt: 'asc' }, { id: 'asc' }] }, refund: { include: { settlement: true, regularizationSettlements: true } } } });
     if (purchases.length) result.singleSessions = purchases.map(p => ({
       reservationId: p.reservationId, amount: p.price.toFixed(2), currency: p.currency, voidedAt: p.voidedAt,
-      movements: p.movements.map(entry => entryView(entry, context.activeRole === 'MANAGER')),
-      refund: p.refund ? paymentState(iso(p.refund.dueDate), p.refund.settlement, asOf) : null,
+      ...(p.reservation.paymentPending ? { paymentPending: true } : {}),
+      movements: [...p.movements, ...(p.refund?.regularizationSettlements ?? []).filter(entry => entry.occurredAt <= asOf)]
+        .sort((a, b) => a.occurredAt - b.occurredAt || a.id.localeCompare(b.id))
+        .map(entry => entryView(entry, context.activeRole === 'MANAGER')),
+      refund: p.refund ? paymentState(iso(p.refund.dueDate), p.refund.settlement, asOf,
+        p.refund.regularizationSettlements, p.refund.amount) : null,
+      ...(p.refund ? { refundId: p.refund.id } : {}),
     }));
     return result;
   }, { isolationLevel: 'RepeatableRead' });
+}
+
+export async function receivables(db, context, memberId) {
+  const view = await financialHistory(db, context, memberId);
+  const position = (row, amount) => ({ id: row.id ?? row.adjustmentId, amount, currency: row.currency,
+    dueDate: row.dueDate ?? null, status: row.status,
+    settledAmount: row.settledAmount ?? (row.status === 'SETTLED' ? amount : '0.00'),
+    remaining: row.remaining ?? (row.status === 'SETTLED' ? '0.00' : amount),
+    settlements: row.settlements ?? [],
+  });
+  const memberDebts = view.adjustments.filter(row => row.approvedAt && row.amount !== '0.00' && row.amount[0] !== '-')
+    .map(row => position(row, row.amount));
+  const studioDebts = view.obligations.map(row => position(row, row.amount));
+  for (const purchase of view.singleSessions ?? []) {
+    if (purchase.refund) studioDebts.push({ ...position({ ...purchase.refund, id: purchase.refundId,
+      currency: purchase.currency }, purchase.amount), reservationId: purchase.reservationId });
+    else if (!purchase.paymentPending && !purchase.voidedAt && !purchase.movements.some(entry => entry.kind === 'COLLECTION')) {
+      memberDebts.push({ ...position({ id: purchase.reservationId, dueDate: null, status: 'PENDING',
+        currency: purchase.currency }, purchase.amount), reservationId: purchase.reservationId });
+    }
+  }
+  const incidents = view.adjustments.filter(row => row.action === 'REPORT')
+    .map(row => position(row, row.amount.replace('-', '')));
+  const movements = [...view.entries, ...(view.singleSessions ?? []).flatMap(purchase =>
+    purchase.movements.map(entry => ({ ...entry, reservationId: purchase.reservationId })))]
+    .sort((a, b) => a.occurredAt - b.occurredAt || a.id.localeCompare(b.id));
+  return { memberDebts, studioDebts, incidents, movements,
+    contractualDeficits: view.chains.filter(chain => chain.financialDeficit && chain.financialDeficit !== '0.00')
+      .map(chain => ({ rootSubscriptionId: chain.rootSubscriptionId, currency: chain.currency, amount: chain.financialDeficit })) };
 }

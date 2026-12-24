@@ -48,24 +48,26 @@ function read(db, context, roles, run) {
 }
 
 function rateView(row) {
-  const { id, instructorId, effectiveFrom, recordedAt, mode, rate, lateCancellationMinutes,
+  const { id, instructorId, effectiveFrom, recordedAt, employment, mode, rate, lateCancellationMinutes,
     lateCancellationCompensation, demonstration } = row;
-  return { id, instructorId, effectiveFrom: iso(effectiveFrom), recordedAt, mode, rate: rate.toFixed(2),
-    lateCancellationMinutes, lateCancellationCompensation: lateCancellationCompensation.toFixed(2), demonstration };
+  return { id, instructorId, effectiveFrom: iso(effectiveFrom), recordedAt, employment, mode, rate: rate?.toFixed(2) ?? null,
+    lateCancellationMinutes, lateCancellationCompensation: lateCancellationCompensation?.toFixed(2) ?? null, demonstration };
 }
 
 function parseRate(body) {
-  fields(body, ['effectiveFrom', 'mode', 'rate', 'lateCancellationMinutes', 'lateCancellationCompensation', 'demonstration']);
-  const { effectiveFrom, mode = 'PARTICIPANT', rate, lateCancellationMinutes = 1440,
-    lateCancellationCompensation, demonstration = false } = body;
+  fields(body, ['effectiveFrom', 'employment', 'mode', 'rate', 'lateCancellationMinutes', 'lateCancellationCompensation', 'demonstration']);
+  const { effectiveFrom, employment = 'CLASS_BASED', mode = 'PARTICIPANT', rate = null, lateCancellationMinutes = 1440,
+    lateCancellationCompensation = null, demonstration = false } = body;
   const date = new Date(effectiveFrom);
   const amount = value => typeof value === 'string' && /^(0|[1-9]\d{0,11})\.\d{2}$/.test(value);
-  if (!Number.isFinite(+date) || iso(date) !== effectiveFrom || !modes.includes(mode) ||
-      !amount(rate) || !amount(lateCancellationCompensation) || !Number.isInteger(lateCancellationMinutes) ||
+  const validRates = employment === 'CLASS_BASED' ? amount(rate) && amount(lateCancellationCompensation)
+    : employment === 'FULL_TIME' && rate === null && lateCancellationCompensation === null;
+  if (!Number.isFinite(+date) || iso(date) !== effectiveFrom || effectiveFrom.startsWith('0000') || !modes.includes(mode) ||
+      !validRates || !Number.isInteger(lateCancellationMinutes) ||
       lateCancellationMinutes < 1 || lateCancellationMinutes > 2147483647 || typeof demonstration !== 'boolean') {
     throw new Error('INVALID_REQUEST');
   }
-  return { effectiveFrom, mode, rate, lateCancellationMinutes, lateCancellationCompensation, demonstration };
+  return { effectiveFrom, employment, mode, rate, lateCancellationMinutes, lateCancellationCompensation, demonstration };
 }
 
 function settings(db, context, id, change, key) {
@@ -102,7 +104,7 @@ async function monthlyClasses(tx, start, end, asOf, instructorId) {
     where: { startsAt: { gte: start, lt: end }, instructorId },
     orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
     include: { attendanceClosure: true, reservations: {
-      where: { createdAt: { lte: asOf }, OR: [{ cancelledAt: null }, { cancelledAt: { gt: asOf } }] },
+      where: { paymentPending: false, createdAt: { lte: asOf }, OR: [{ cancelledAt: null }, { cancelledAt: { gt: asOf } }] },
       select: { memberId: true, attendanceEvents: { where: { recordedAt: { lte: asOf } },
         orderBy: { sequence: 'desc' }, take: 1, select: { status: true } } },
     } },
@@ -127,7 +129,8 @@ function payLine(row, policy, asOf) {
   const late = wasCancelled && row.startsAt - row.cancelledAt < (policy?.lateCancellationMinutes ?? 1440) * 60000;
   let amount = null;
   let kind = wasCancelled ? (late ? 'LATE_CANCELLATION' : 'CANCELLED') : 'HELD';
-  if (wasCancelled && !late) amount = 0n;
+  if (policy?.employment === 'FULL_TIME') kind = 'FULL_TIME';
+  else if ((wasCancelled && !late) || (!wasCancelled && !policy && participants === 0)) amount = 0n;
   else if (!policy) kind = missing;
   else if (wasCancelled) amount = bani(policy.lateCancellationCompensation);
   else if (policy.mode === 'HOURLY') amount = roundBani(bani(policy.rate) * BigInt(row.durationMinutes), 60n);
@@ -156,8 +159,9 @@ async function payReport(tx, context, query, now) {
       const day = studioDate(row.startsAt);
       return payLine(row, policies.get(id)?.find(policy => iso(policy.effectiveFrom) <= day), asOf);
     });
-    const total = lines.some(line => line.amount === null) ? null
-      : money(lines.reduce((sum, line) => sum + BigInt(line.amount.replace('.', '')), 0n));
+    const payable = lines.filter(line => line.kind !== 'FULL_TIME');
+    const total = !payable.length || payable.some(line => line.amount === null) ? null
+      : money(payable.reduce((sum, line) => sum + BigInt(line.amount.replace('.', '')), 0n));
     return { instructorId: id, currency: 'RON', total, classes: lines };
   });
   return { month, asOf, instructors };

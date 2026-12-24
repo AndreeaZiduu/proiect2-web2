@@ -773,9 +773,11 @@ it('rejects REPORT referencing a successful retroactive approval even without a 
 it('P35-TW13 integrates a ten-day freeze, a paid upgrade and an independent ten-session pack', async () => {
   const ten = await db.subscriptionPlan.findUniqueOrThrow({ where: { catalogKey: 'ACADEMIC-GROUP-PACKAGE-10' } });
   const buyAndPay = async (plan, amount) => {
+    const key = randomUUID();
+    const payment = { amount, currency: 'RON' };
     const { body: { subscription } } = await post('/api/members/' + member.id + '/subscriptions',
-      { planId: plan.id }, desk).expect(201);
-    await post('/api/subscriptions/' + subscription.id + '/collections', { amount, currency: 'RON' }, desk).expect(201);
+      { planId: plan.id, payment }, desk).set('Idempotency-Key', key).expect(201);
+    await post('/api/subscriptions/' + subscription.id + '/collections', payment, desk).set('Idempotency-Key', key).expect(201);
     return subscription;
   };
   const monthly = await buyAndPay(four, '270.00');

@@ -27,7 +27,7 @@
 - Q-016 · Cum normalizăm datele și aplicăm limitele înghețărilor? · _answered_
 - Q-017 · Cum demonstrăm plata în funcție de prezenți dacă NOR plătește pe oră? · _investigating_
 - Q-018 · Cum se aplică cerințele academice când practica NOR diferă? · _answered_
-- Q-021 · Cum migrăm plata integrală și decontările parțiale ale regularizărilor? · _investigating_
+- Q-021 · Cum migrăm plata integrală și decontările parțiale ale regularizărilor? · _answered_
 
 ### [Conversii](questions/conversii.md)
 - Q-019 · Ce convenție de durată și ce demonstrație a upgrade-ului lunar așteaptă evaluatorul? · _investigating_
@@ -164,7 +164,8 @@
 - **Confirmed:** 2026-12-17
 
 ## Q-021 · Cum migrăm plata integrală și decontările parțiale ale regularizărilor?
-- **Status:** investigating
-- **Partial answer:** Titulara a aprobat în F plata integrală a achizițiilor și diferențelor comerciale uzuale, cu decontări integrale sau parțiale permise pentru regularizările ulterioare în ambele sensuri. D-077 consemnează documentele și vizibilitatea. Nu modificăm încasările originale și nu deducem scadențe lipsă.
-- **Blocks:** C-006 și C-018 separă activarea de încasare. C-019 și D-068 permit încasarea punctuală ulterioară și păstrarea unei sume datorate. C-016, D-047 și D-053 au o singură stingere integrală, iar D-057 și C-018 sting integral ajustările pozitive. Este necesară aprobarea explicită a propunerii de supersedare și a modificărilor de contract înaintea schimbărilor financiare. Independența etapei de acces este păstrată.
+- **Status:** answered
+- **Answer:** Titulara a aprobat supersedarea regulilor afectate. D-078 fixează plata integrală înaintea confirmării achiziției. D-079 permite decontarea integrală sau parțială a regularizărilor ulterioare în ambele sensuri și păstrarea istoricului original. C-026 și C-027 înlocuiesc contractele anterioare.
+- **Evidence:** Aprobarea propunerii financiare în planul pentru finalizarea backendului, după etapa 1.
 - **Who answers:** Titulara proiectului
+- **Confirmed:** 2026-12-24

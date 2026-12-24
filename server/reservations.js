@@ -33,7 +33,7 @@ function view(row, use) {
     subscriptionId: use?.subscriptionId ?? null,
     ...(row.singleSession ? { singleSession: { planId: row.singleSession.planId,
       price: row.singleSession.price.toFixed(2), currency: row.singleSession.currency } } : {}),
-    createdAt: row.createdAt, cancelledAt: row.cancelledAt };
+    createdAt: row.createdAt, cancelledAt: row.cancelledAt, ...(row.paymentPending ? { paymentPending: true } : {}) };
 }
 
 const activeAllocation = { where: { endedAt: null }, include: { use: true } };
@@ -62,14 +62,14 @@ function book(db, context, occurrenceId, body, operationKey, offerId = null) {
     if (previous) {
       if (previous.memberId !== memberId || previous.occurrenceId !== occurrenceId ||
           previous.requestedId !== requestedId || (previous.singleSession?.planId ?? null) !== singleSessionPlanId ||
-          (previous.waitlistEntry?.id ?? null) !== offerId) throw new Error('KEY_CONFLICT');
+          (previous.waitlistEntry?.id ?? previous.pendingOfferId ?? null) !== offerId) throw new Error('KEY_CONFLICT');
       return view({ ...previous, cancelledAt: null }, previous.allocations[0]?.use);
     }
 
     const occurrence = await tx.classOccurrence.findUnique({ where: { id: occurrenceId } });
     if (!occurrence) throw new Error('NOT_FOUND');
     if (occurrence.cancelledAt || occurrence.startsAt <= new Date()) throw new Error('CLASS_UNAVAILABLE');
-    const active = { cancelledAt: null };
+    const active = { cancelledAt: null, paymentPending: false };
     const instant = new Date();
     if (!offerId && await advanceBookingBlocked(tx, memberId, instant)) throw new Error('ADVANCE_BOOKING_RESTRICTED');
     const offer = await verifyWaitlistPlace(tx, occurrence, memberId, offerId, instant, policy);
@@ -86,10 +86,11 @@ function book(db, context, occurrenceId, body, operationKey, offerId = null) {
     if (occurrence.startsAt <= now || (offer && offer.expiresAt <= now)) throw new Error('OFFER_UNAVAILABLE');
     const row = await tx.reservation.create({ data: {
       occurrenceId, memberId, createdById: context.accountId, operationKey, requestedId, createdAt: now,
+      paymentPending: !!purchase, pendingOfferId: purchase ? offer?.id : null,
       ...(use ? { allocations: { create: { id: allocationId, useId: use.id, startedAt: now } } }
         : { singleSession: { create: purchase } }),
     }, include: { singleSession: true } });
-    await completeOffer(tx, offer, occurrence, row.id, now);
+    if (!purchase) await completeOffer(tx, offer, occurrence, row.id, now);
     return view(row, use);
   }, { isolationLevel: 'ReadCommitted' });
 }
@@ -155,7 +156,7 @@ export function reservationRoutes(app, db, authenticated, csrf) {
         const code = error.code === 'P2002' ? 'KEY_CONFLICT' : error.message;
         const statuses = { INVALID_REQUEST: 400, ACCESS_DENIED: 403, NOT_FOUND: 404,
           CLASS_UNAVAILABLE: 409, CLASS_FULL: 409, RESERVATION_CONFLICT: 409, KEY_CONFLICT: 409,
-          ALREADY_CANCELLED: 409, ADVANCE_BOOKING_RESTRICTED: 409, WAITLIST_PRIORITY: 409, OFFER_UNAVAILABLE: 409, INELIGIBLE: 422, MEMBER_REQUIRED: 422, SUBSCRIPTION_REPLACED: 422 };
+          ALREADY_CANCELLED: 409, ADVANCE_BOOKING_RESTRICTED: 409, WAITLIST_PRIORITY: 409, OFFER_UNAVAILABLE: 409, INELIGIBLE: 422, PAYMENT_CONFIRMATION_REQUIRED: 422, MEMBER_REQUIRED: 422, SUBSCRIPTION_REPLACED: 422 };
         if (!Object.hasOwn(statuses, code)) throw error;
         res.status(statuses[code]).json({ code });
       }
@@ -163,13 +164,14 @@ export function reservationRoutes(app, db, authenticated, csrf) {
   }
   app.get('/api/classes/:id/reservations', authenticated, handler(200,
     (_db, context, id) => listClassReservations(db, context, id), true));
+  app.get('/api/classes/:id/payment-requests', authenticated, handler(200, listPaymentRequests, true));
   app.get('/api/me/reservation-notices', authenticated, handler(200, listOwnNotices, true));
   app.get('/api/me/reservations', authenticated, handler(200,
     (_db, context) => listOwnReservations(db, context), true));
   app.post('/api/classes/:id/reservations', authenticated, csrf, handler(201, book));
   app.post('/api/reservations/:id/single-session/collections', authenticated, csrf,
     handler(201, (database, context, id, body, key) =>
-      collectSingleSession(database, context, id, key, fields(body, ['evidence']))));
+      collectSingleSession(database, context, id, key, fields(body, ['evidence', 'amount']))));
   app.post('/api/reservations/:id/cancel', authenticated, csrf, handler(200, cancel));
   app.post('/api/waitlist/:id/confirm', authenticated, csrf, handler(201, confirmWaitlist));
 }
@@ -310,7 +312,7 @@ export async function listClassReservations(db, context, occurrenceId) {
       ...(context.activeRole === 'INSTRUCTOR' ? { instructorId: context.accountId } : {}) },
     });
     if (!occurrence) throw new Error('NOT_FOUND');
-    const reservations = await tx.reservation.findMany({ where: { occurrenceId, cancelledAt: null },
+    const reservations = await tx.reservation.findMany({ where: { occurrenceId, cancelledAt: null, paymentPending: false },
       select: { id: true, memberId: true,
         ...(context.activeRole === 'MANAGER' ? { member: { select: { email: true } } } : {}) },
       orderBy: { createdAt: 'asc' } });
@@ -318,6 +320,21 @@ export async function listClassReservations(db, context, occurrenceId) {
       ...reservation,
       ...(context.activeRole === 'MANAGER' ? { memberEmail: member.email } : {}),
     })) };
+  }, { isolationLevel: 'RepeatableRead' });
+}
+
+function listPaymentRequests(db, context, occurrenceId) {
+  if (!permits(context, ['RECEPTIONIST', 'MANAGER'])) throw new Error('ACCESS_DENIED');
+  return db.$transaction(async tx => {
+    if (!await lockOperator(tx, context)) throw new Error('ACCESS_DENIED');
+    const occurrence = await tx.classOccurrence.findUnique({ where: { id: occurrenceId } });
+    if (!occurrence) throw new Error('NOT_FOUND');
+    const now = new Date();
+    if (occurrence.cancelledAt || occurrence.startsAt <= now) return { requests: [] };
+    const rows = await tx.reservation.findMany({ where: { occurrenceId, paymentPending: true, cancelledAt: null,
+      OR: [{ pendingOfferId: null }, { pendingOffer: { status: 'OFFERED', expiresAt: { gt: now } } }] },
+      include: { singleSession: true }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
+    return { requests: rows.map(row => view(row, null)) };
   }, { isolationLevel: 'RepeatableRead' });
 }
 
@@ -345,7 +362,7 @@ export async function listOwnReservations(db, context) {
 }
 
 export async function validateBookingChanges(tx, row, proposed) {
-  const bookings = await tx.reservation.findMany({ where: { occurrenceId: row.id, cancelledAt: null },
+  const bookings = await tx.reservation.findMany({ where: { occurrenceId: row.id, cancelledAt: null, paymentPending: false },
     include: { allocations: activeAllocation, singleSession: { include: { plan: { select: { type: true } } } },
       attendanceEvents: { orderBy: { sequence: 'desc' }, take: 1, select: { status: true } } } });
   if (proposed.capacity < bookings.length) throw new Error('RESERVATION_CONFLICT');
@@ -357,7 +374,7 @@ export async function validateBookingChanges(tx, row, proposed) {
   const date = studioDate(proposed.startsAt);
   for (const booking of bookings) {
     if (await tx.reservation.findFirst({ where: { id: { not: booking.id }, cancelledAt: null,
-      memberId: booking.memberId, occurrence: {
+      memberId: booking.memberId, paymentPending: false, occurrence: {
         startsAt: { lt: proposed.endsAt }, endsAt: { gt: proposed.startsAt },
       } } })) throw new Error('RESERVATION_CONFLICT');
     const purchase = booking.singleSession;

@@ -105,7 +105,7 @@ function checkIn(db, context, id, body, key, secret) {
     const occurrence = await classForOperator(tx, context, id);
     if (occurrence.cancelledAt || now - occurrence.startsAt < -15 * 60000 ||
         now - occurrence.startsAt > 10 * 60000) throw new Error('CHECK_IN_UNAVAILABLE');
-    const reservation = await tx.reservation.findFirst({ where: { occurrenceId: id, memberId, cancelledAt: null },
+    const reservation = await tx.reservation.findFirst({ where: { occurrenceId: id, memberId, cancelledAt: null, paymentPending: false },
       include: { allocations: activeAllocation, singleSession: { include: { plan: true } }, attendanceEvents: latestEvent } });
     if (!reservation) throw new Error('NOT_FOUND');
     const [current] = reservation.attendanceEvents;
@@ -147,7 +147,7 @@ function closeClass(db, context, id, body, key) {
     if (occurrence.cancelledAt || occurrence.endsAt > now || occurrence.startsAt < attendanceStartsAt) {
       throw new Error('CLOSURE_UNAVAILABLE');
     }
-    const reservations = await tx.reservation.findMany({ where: { occurrenceId: id, cancelledAt: null },
+    const reservations = await tx.reservation.findMany({ where: { occurrenceId: id, cancelledAt: null, paymentPending: false },
       include: { allocations: activeAllocation, attendanceEvents: latestEvent } });
     const absent = reservations.filter(row => row.attendanceEvents[0]?.status !== 'PRESENT');
     if (absent.length) await tx.attendanceEvent.createMany({ data: absent.map(row => ({
@@ -184,7 +184,7 @@ function correct(db, context, id, body, key) {
     const current = await tx.reservation.findUniqueOrThrow({ where: { id }, include: {
       occurrence: { include: { attendanceClosure: true } }, allocations: activeAllocation,
     } });
-    if (current.cancelledAt || !current.occurrence.attendanceClosure) throw new Error('CLOSURE_UNAVAILABLE');
+    if (current.cancelledAt || current.paymentPending || !current.occurrence.attendanceClosure) throw new Error('CLOSURE_UNAVAILABLE');
     return eventView(await tx.attendanceEvent.create({ data: { reservationId: id,
       allocationId: current.allocations[0]?.id, operatorId, operationKey: key, source: 'CORRECTION',
       status, reason: reason.trim(), recordedAt: new Date() } }));
@@ -197,7 +197,7 @@ function roster(db, context, id) {
     if (!await lockOperator(tx, context)) throw new Error('ACCESS_DENIED');
     const occurrence = await classForOperator(tx, context, id);
     const closure = await tx.classAttendanceClosure.findUnique({ where: { occurrenceId: id } });
-    const rows = await tx.reservation.findMany({ where: { occurrenceId: id, cancelledAt: null },
+    const rows = await tx.reservation.findMany({ where: { occurrenceId: id, cancelledAt: null, paymentPending: false },
       orderBy: { id: 'asc' }, include: { attendanceEvents: latestEvent } });
     return { occurrenceId: occurrence.id, closedAt: closure?.closedAt ?? null, reservations: rows.map(row => ({
       reservationId: row.id, memberId: row.memberId, status: row.attendanceEvents[0]?.status ?? null,

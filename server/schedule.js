@@ -150,7 +150,7 @@ async function revise(tx, row, data, context) {
     recordedAt: new Date(), before: JSON.parse(JSON.stringify(row)) } });
   if (booked && (['roomId', 'instructorId', 'durationMinutes', 'serviceId'].some(field => row[field] !== data[field]) ||
       +row.startsAt !== +data.startsAt)) {
-    const reservations = await tx.reservation.findMany({ where: { occurrenceId: row.id, cancelledAt: null },
+    const reservations = await tx.reservation.findMany({ where: { occurrenceId: row.id, cancelledAt: null, paymentPending: false },
       select: { id: true } });
     const { startsAt, durationMinutes, roomId, instructorId } = data;
     await tx.bookingScheduleNotice.createMany({ data: reservations.map(reservation => ({

@@ -68,6 +68,7 @@ export default function MemberBooking() {
   };
   const activeReservation = row => !row.cancelledAt;
   const bookedIds = new Set(reservations.filter(activeReservation).map(row => row.occurrenceId));
+  const pendingIds = new Set(reservations.filter(row => activeReservation(row) && row.paymentPending).map(row => row.occurrenceId));
   const waitlistedIds = new Set(entries.filter(row => ['WAITING', 'OFFERED'].includes(row.status)).map(row => row.occurrenceId));
 
   const loadCalendar = useCallback(async () => {
@@ -164,8 +165,10 @@ export default function MemberBooking() {
     if (choice === null) { setActionError('Alege abonamentul sau oferta punctuală.'); return; }
     setBusy(true); setActionError(''); setNotice('');
     try {
-      await mutate(`book:${selected.id}`, `/classes/${selected.id}/reservations`, choice);
-      setNotice('Rezervarea a fost confirmată de server. Soldurile sunt actualizate din API.');
+      const reservation = await mutate(`book:${selected.id}`, `/classes/${selected.id}/reservations`, choice);
+      setNotice(reservation.paymentPending
+        ? 'Cererea este în așteptarea plății integrale la recepție. Locul se confirmă după încasare.'
+        : 'Rezervarea a fost confirmată de server. Soldurile sunt actualizate din API.');
       await refreshAfterWrite();
     } catch (error) {
       setActionError(errorMessage(error, 'Nu am putut confirma rezervarea.'));
@@ -201,8 +204,10 @@ export default function MemberBooking() {
     if (choice === null) { setActionError('Alege abonamentul sau oferta punctuală.'); return; }
     setBusy(true); setActionError('');
     try {
-      await mutate(`confirm:${entry.id}`, `/waitlist/${entry.id}/confirm`, choice);
-      setNotice('Oferta a fost confirmată de server. Soldurile au fost recitite din API.');
+      const reservation = await mutate(`confirm:${entry.id}`, `/waitlist/${entry.id}/confirm`, choice);
+      setNotice(reservation.paymentPending
+        ? 'Oferta se confirmă după plata integrală la recepție, în termenul afișat.'
+        : 'Oferta a fost confirmată de server. Soldurile au fost recitite din API.');
       await refreshAfterWrite();
     } catch (error) { setActionError(errorMessage(error, 'Nu am putut confirma oferta.')); }
     finally { setBusy(false); }
@@ -247,7 +252,7 @@ export default function MemberBooking() {
                 {classOnDay(day).map(row => <button key={row.id} type="button" className={`member-class${selectedId === row.id ? ' member-class--selected' : ''}`}
                   aria-pressed={selectedId === row.id} onClick={() => choose(row)}>
                   <span>{classClock(row.startsAt)}</span><strong>{serviceName(row.serviceId)}</strong>
-                  <span className="member-class__hint">{classStatus(row) || (bookedIds.has(row.id) ? 'Rezervată de tine' : waitlistedIds.has(row.id) ? 'Pe lista de așteptare' : 'Deschide detaliile')}</span>
+                  <span className="member-class__hint">{classStatus(row) || (pendingIds.has(row.id) ? 'În așteptarea plății' : bookedIds.has(row.id) ? 'Rezervată de tine' : waitlistedIds.has(row.id) ? 'Pe lista de așteptare' : 'Deschide detaliile')}</span>
                 </button>)}
                 {!classOnDay(day).length && <p className="day-empty">Nu sunt clase programate.</p>}
               </div>
@@ -258,12 +263,13 @@ export default function MemberBooking() {
             <p className="eyebrow">Detaliile clasei</p><h3 id="class-detail-title">{serviceName(selected.serviceId)}</h3>
             <dl className="detail-list"><div><dt>Data și ora</dt><dd>{formatDateTime(selected.startsAt)}</dd></div>
               <div><dt>Durata</dt><dd>{selected.durationMinutes} minute</dd></div>
-              <div><dt>Loc</dt><dd>Confirmarea locului se face de server la rezervare.</dd></div></dl>
+              <div><dt>Loc</dt><dd>{access.mode === 'single' ? 'Locul se confirmă după plata integrală.' : 'Confirmarea locului se face de server la rezervare.'}</dd></div></dl>
             {selectedStatus && <span className="status-pill status-pill--past">{selectedStatus}</span>}
             <AccessSelector subscriptions={subscriptions} credits={credits} catalog={catalog} {...access} onChange={setAccess} />
             {actionError && <p className="studio-feedback studio-feedback--error" role="alert">{actionError}</p>}
             <div className="member-actions">
-              {bookedIds.has(selected.id) ? <p className="studio-feedback studio-feedback--success">Ai o rezervare activă pentru această clasă.</p>
+              {pendingIds.has(selected.id) ? <p className="studio-feedback">Cererea așteaptă plata integrală la recepție.</p>
+                : bookedIds.has(selected.id) ? <p className="studio-feedback studio-feedback--success">Ai o rezervare activă pentru această clasă.</p>
                 : waitlistedIds.has(selected.id) ? <p className="studio-feedback">Ești înscris(ă) pe lista de așteptare.</p>
                   : <button className="studio-button studio-button--primary" type="button" onClick={book} disabled={busy || Boolean(selectedStatus)}>{busy ? 'Se trimite cererea…' : 'Rezervă clasa'}</button>}
               {fullClassId === selected.id && !waitlistedIds.has(selected.id) && !selectedStatus && <button className="studio-button" type="button" onClick={() => joinWaitlist(selected)} disabled={busy}>Înscrie-te pe lista de așteptare</button>}
@@ -277,7 +283,7 @@ export default function MemberBooking() {
           const occurrence = classFor(row.occurrenceId);
           return <li key={row.id} className={row.cancelledAt ? 'member-record member-record--closed' : 'member-record'}>
             <div><strong>{occurrence ? serviceName(occurrence.serviceId) : 'Rezervare'}</strong>
-              <span>{formatDateTime(row.startsAt)} · {row.cancelledAt ? 'Anulată' : 'Confirmată'}</span>
+              <span>{formatDateTime(row.startsAt)} · {row.cancelledAt ? 'Anulată' : row.paymentPending ? 'În așteptarea plății' : 'Confirmată'}</span>
               {row.singleSession && <span>Ședință punctuală · {row.singleSession.price} {row.singleSession.currency}</span>}</div>
             {!row.cancelledAt && <button className="studio-button studio-button--quiet" type="button" onClick={() => setCancelTarget(row)}>Anulează</button>}
           </li>;
@@ -299,7 +305,7 @@ export default function MemberBooking() {
             </div>
             {open && <div className="member-record__actions">
               {offered && <><AccessSelector subscriptions={subscriptions} credits={credits} catalog={catalog} {...access} onChange={setAccess} />
-                <button className="studio-button studio-button--primary" type="button" onClick={() => confirmOffer(entry)} disabled={busy}>Confirmă oferta</button></>}
+                <button className="studio-button studio-button--primary" type="button" onClick={() => confirmOffer(entry)} disabled={busy || pendingIds.has(entry.occurrenceId)}>Confirmă oferta</button></>}
               <button className="studio-button studio-button--quiet" type="button" onClick={() => withdraw(entry)} disabled={busy}>Retrage înscrierea</button>
             </div>}
           </li>;

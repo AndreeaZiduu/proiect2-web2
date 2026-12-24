@@ -1,7 +1,7 @@
 import { versions, projectGrant } from './contract-corrections.js';
 import { lockOperator, permits } from './authorization.js';
 import { priceConversion } from './conversion-pricing.js';
-import { iso, isUuid, lockMember, requireMember, studioDate } from './subscriptions.js';
+import { activateSubscription, iso, isUuid, lockMember, requireMember, studioDate } from './subscriptions.js';
 
 export function bani(value) {
   if (!value?.isFinite() || value.decimalPlaces() > 2) throw new Error('INSUFFICIENT_BASIS');
@@ -233,6 +233,14 @@ function uniqueSequence(changes) {
   return true;
 }
 
+function paymentsOf({ payment, regularizationSettlements = [] }) {
+  return payment ? [payment] : regularizationSettlements;
+}
+
+export function settledBani(payments, accepts = () => true) {
+  return payments.reduce((total, entry) => total + (accepts(entry) ? bani(entry.amount) : 0n), 0n);
+}
+
 function initialObligations(root, receipts) {
   const byId = new Map();
   let recognized = 0n;
@@ -240,7 +248,7 @@ function initialObligations(root, receipts) {
     if (item.snapshot?.action === 'REPORT') continue;
     const change = initialCorrection(root, receipts, item);
     if (!change || byId.has(item.id)) return null;
-    byId.set(item.id, change);
+    byId.set(item.id, { ...change, regularizationSettlements: item.regularizationSettlements });
     if (change.difference < 0n) recognized -= change.difference;
   }
   const corrections = versions(root);
@@ -325,13 +333,13 @@ function conversionHistory(chain, entries, initial, corrections, price) {
     for (const correction of corrections) {
       if (correction.approved > approved) continue;
       if (correction.approved === approved && correction.difference !== 0n) return null;
-      if (correction.difference > 0n && (!correction.payment ||
-          correction.payment.occurredAt >= confirmedAt || !registeredBy(correction.payment, confirmedAt))) return null;
+      if (correction.difference > 0n && settledBani(paymentsOf(correction),
+        payment => payment.occurredAt < confirmedAt && registeredBy(payment, confirmedAt)) !== correction.difference) return null;
       available += correction.difference;
     }
     if (difference < 0n && available + difference < 0n) return null;
     balance += difference;
-    events.push({ approved, difference, payment, targetId: change.targetId });
+    events.push({ approved, difference, payment, regularizationSettlements: refund?.regularizationSettlements, targetId: change.targetId });
   }
   return entries.size ? null : events;
 }
@@ -391,14 +399,14 @@ function historicalBasis(rows, root, receipts, result, asOf, confirming) {
   if (!events) return failure;
   // D-057 requires both effective collection and registration. The economic
   // cash totals below still follow occurredAt alone (D-056).
-  const unpaidPositiveAdjustment = corrections.some(({ approved, difference, payment }) =>
-    approved <= cutoff && difference > 0n && !(payment && payment.occurredAt <= asOf &&
-      registeredBy(payment, asOf)));
+  const unpaidPositiveAdjustment = corrections.some(change =>
+    change.approved <= cutoff && change.difference > 0n && settledBani(paymentsOf(change),
+      payment => payment.occurredAt <= asOf && registeredBy(payment, asOf)) !== change.difference);
   // C-014: a new confirmation must be replayable by conversionHistory.
   // Registration may coincide with confirmation, economic events must precede it.
-  if (confirming && !unpaidPositiveAdjustment && corrections.some(({ approved, difference, payment }) =>
-    (difference !== 0n && approved === cutoff) ||
-    (approved < cutoff && difference > 0n && payment.occurredAt.getTime() === cutoff))) return failure;
+  if (confirming && !unpaidPositiveAdjustment && corrections.some(change =>
+    (change.difference !== 0n && change.approved === cutoff) || (change.approved < cutoff && change.difference > 0n &&
+      paymentsOf(change).some(payment => payment.occurredAt.getTime() === cutoff)))) return failure;
   let subscriptionId = root.id;
   let collected = 0n;
   for (const entry of initial.values()) {
@@ -407,21 +415,28 @@ function historicalBasis(rows, root, receipts, result, asOf, confirming) {
   const today = studioDate(asOf);
   let recognized = 0n, paid = 0n, received = 0n, overdue = 0n;
   for (const change of [...corrections, ...events]) {
-    const { difference, approved, payment } = change;
+    const { difference, approved } = change;
     if (approved > cutoff) continue;
     if (change.targetId) subscriptionId = change.targetId;
-    const settled = payment && payment.occurredAt.getTime() <= cutoff;
+    const paidAmount = settledBani(paymentsOf(change), payment => payment.occurredAt.getTime() <= cutoff);
     if (difference < 0n) {
       recognized -= difference;
-      if (settled) paid -= difference;
-      else if (today > refundDue(approved)) overdue -= difference;
-    } else if (settled) received += difference;
+      paid += paidAmount;
+      if (today > refundDue(approved)) overdue += -difference - paidAmount;
+    } else if (difference > 0n) received += paidAmount;
   }
   let totalCollected = collected + received, totalRefunded = paid;
   for (const entry of incidents.values()) {
     if (entry.occurredAt.getTime() > cutoff) continue;
     if (entry.kind === 'COLLECTION') totalCollected += bani(entry.amount);
     else totalRefunded += bani(entry.amount);
+  }
+  for (const row of rows) {
+    for (const item of row.adjustments) {
+      if (item.snapshot?.action === 'REPORT') {
+        totalRefunded += settledBani(item.regularizationSettlements ?? [], payment => payment.occurredAt <= asOf);
+      }
+    }
   }
   const net = collected + received - recognized;
   const fullyPaid = collected === price;
@@ -460,10 +475,14 @@ export function chainBasis(rows, { asOf, confirming = false } = {}) {
   try {
     result.fullyPaid = !conflictingReceipt && collected > 0n && collected === bani(root.purchasePrice) &&
       receipts.every(e => e.currency === root.currency);
-    if (asOf === undefined && root.adjustments.some(a => a.contractCorrection)) {
+    const hasRegularizations = rows.some(row => row.outgoing?.refund?.regularizationSettlements?.length ||
+      row.adjustments.some(item => item.regularizationSettlements?.length));
+    if (asOf === undefined && (root.adjustments.some(a => a.contractCorrection) || hasRegularizations)) {
       // Aggregate callers include all known events independently of the wall clock.
       const last = rows.reduce((time, row) => Math.max(time, row.outgoing?.confirmedAt?.getTime() ?? 0,
         ...row.adjustments.map(a => a.recordedAt.getTime()),
+        ...(row.outgoing?.refund?.regularizationSettlements ?? []).map(entry => +entry.recordedAt),
+        ...row.adjustments.flatMap(a => (a.regularizationSettlements ?? []).map(entry => +entry.recordedAt)),
         ...row.financialEntries.flatMap(e => [+e.occurredAt, +e.recordedAt])), 0);
       return historicalBasis(rows, root, receipts, result, new Date(last), confirming);
     }
@@ -513,8 +532,8 @@ export function chainBasis(rows, { asOf, confirming = false } = {}) {
 
 const include = {
   financialEntries: { include: { adjustments: true, resolvedAdjustment: true } },
-  outgoing: { include: { movement: true, refund: true } },
-  adjustments: { include: { contractCorrection: true } },
+  outgoing: { include: { movement: true, refund: { include: { regularizationSettlements: true } } } },
+  adjustments: { include: { contractCorrection: true, regularizationSettlements: true } },
 };
 
 export { include as financialRelations };
@@ -619,6 +638,7 @@ async function checkAdjustment(tx, op, previous) {
     where: { id: op.adjustmentId }, include: { originalEntry: true, contractCorrection: true },
   });
   if (!adjustment || adjustment.subscriptionId !== op.subscriptionId) throw new Error('ADJUSTMENT_NOT_FOUND');
+  if (await tx.regularizationSettlement.count({ where: { adjustmentId: adjustment.id } })) throw new Error('KEY_CONFLICT');
   if (adjustment.settlementId !== (previous?.id ?? null)) throw new Error('KEY_CONFLICT');
   const original = adjustment.originalEntry;
   const incident = adjustment.snapshot?.action === 'REPORT' && adjustment.amount.lt(0) &&
@@ -658,6 +678,9 @@ export async function checkReferences(tx, op) {
   if (await tx.financialAdjustment.findFirst({ where: { OR: keys.map(key => ({
     snapshot: { path: ['originalOperationKey'], equals: key },
   })) } })) throw new Error('KEY_CONFLICT');
+  if (await tx.regularizationSettlement.findFirst({ where: { OR: [
+    { operationKey: { in: keys } }, ...(op.evidence ? [{ evidence: op.evidence }] : []),
+  ] } })) throw new Error('KEY_CONFLICT');
   if (op.evidence && await tx.financialEntry.findFirst({ where: { evidence: op.evidence } })) {
     throw new Error('KEY_CONFLICT');
   }
@@ -720,5 +743,40 @@ export function recordFinancialOperation(db, context, body, key, id) {
       if (!result.count) throw new Error('KEY_CONFLICT');
     }
     return { entry: view(entry), adjustmentId };
+  }, { isolationLevel: 'ReadCommitted' });
+}
+
+export function activatePaidSubscription(db, context, memberId, planId, id, operationKey, payment) {
+  if (!permits(context, staff)) throw new Error('ACCESS_DENIED');
+  if (payment === undefined) throw new Error('PAYMENT_CONFIRMATION_REQUIRED');
+  if (!payment || Array.isArray(payment) || typeof payment !== 'object' ||
+      Object.keys(payment).some(name => !['amount', 'currency', 'evidence'].includes(name)) ||
+      typeof payment.amount !== 'string' || !/^(0|[1-9]\d{0,14})\.\d{2}$/.test(payment.amount) ||
+      payment.amount === '0.00' || typeof payment.currency !== 'string' || !/^[A-Z]{3}$/.test(payment.currency) ||
+      (payment.evidence !== undefined && (typeof payment.evidence !== 'string' || !payment.evidence.trim()))) {
+    throw new Error('INVALID_REQUEST');
+  }
+  const { amount, currency } = payment;
+  const evidence = payment.evidence?.trim() ?? null;
+  const operatorId = context.accountId;
+  const key = { operatorId_operationKey: { operatorId, operationKey } };
+  return db.$transaction(async tx => {
+    await lockReferences(tx, { operationKey, evidence });
+    const row = await activateSubscription(tx, memberId, planId, new Date(), id, context);
+    const previous = await tx.financialEntry.findUnique({ where: key });
+    if (previous) {
+      if (previous.subscriptionId !== id || previous.kind !== 'COLLECTION' || previous.conversionId ||
+          previous.amount.toFixed(2) !== amount || previous.currency !== currency || previous.evidence !== evidence ||
+          +previous.occurredAt !== +row.activatedAt) throw new Error('KEY_CONFLICT');
+      return { row, payment: view(previous) };
+    }
+    await checkReferences(tx, { operationKey, evidence });
+    if (await tx.subscriptionConversion.findUnique({ where: key }) ||
+        await tx.financialAdjustment.findUnique({ where: key }) ||
+        await tx.financialEntry.count({ where: { subscriptionId: id } })) throw new Error('KEY_CONFLICT');
+    if (row.purchasePrice.toFixed(2) !== amount || row.currency !== currency) throw new Error('PAYMENT_CONFIRMATION_REQUIRED');
+    const entry = await tx.financialEntry.create({ data: { subscriptionId: id, operationKey, operatorId, amount,
+      currency, evidence, kind: 'COLLECTION', occurredAt: row.activatedAt, recordedAt: row.activatedAt } });
+    return { row, payment: view(entry) };
   }, { isolationLevel: 'ReadCommitted' });
 }

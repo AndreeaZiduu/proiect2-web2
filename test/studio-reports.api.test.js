@@ -197,3 +197,18 @@ it('generates reminders at 09:00 local with concurrent deduplication and superse
       effectiveExpiry: '2028-05-08', leadDays })));
   expect((await read(path, 'second').expect(200)).body.reminders).toEqual([]);
 });
+
+it('reports full-time employment distinctly without calculating a salary', async () => {
+  clock('2028-07-01T09:00:00Z');
+  const configuration = { effectiveFrom: '2028-07-01', employment: 'FULL_TIME' };
+  const path = payPath + accounts.group.id;
+  expect((await write('put', path, configuration, 'manager').expect(200)).body).toMatchObject({
+    employment: 'FULL_TIME', rate: null, lateCancellationCompensation: null,
+  });
+  const occurrence = await makeClass('2028-07-05');
+  await hold(occurrence, []);
+  const report = await read('/api/reports/instructor-pay?month=2028-07', 'group').expect(200);
+  expect(report.body.instructors).toEqual([expect.objectContaining({ total: null, classes: [
+    expect.objectContaining({ occurrenceId: occurrence.id, kind: 'FULL_TIME', amount: null }),
+  ] })]);
+});

@@ -52,14 +52,11 @@
 - D-043 · Durata și resetarea unică
 - D-044 · Unlimited adaptat și zile active
 - D-045 · Direcția comercială și rolul activ
-- D-046 · Încasări dovedite și reconciliere
-- D-047 · Restituiri în nouă zile calendaristice
 - D-048 · Reconcilierea înghețărilor
 - D-049 · Configurarea și selecția off-peak
 - D-050 · Înlocuire atomică și independența achizițiilor
 - D-051 · Reconstituirea și corectarea drepturilor contractuale
 - D-052 · Obligația retroactivă și scadența locală
-- D-053 · Restituirea efectivă și titularul dezactivat
 - D-054 · Vizibilitatea istoricului financiar
 - D-055 · Sold contractual, obligații și flux de numerar
 - D-056 · Reconcilierea indicatorilor pe perioade
@@ -78,13 +75,14 @@
 - D-075 · Indicatorii lunari de ocupare și retenție
 - D-076 · Reminderele și raportul expirărilor
 - D-077 · Chitanța academică și vizibilitatea financiară
+- D-078 · Achiziția obișnuită după plata integrală
+- D-079 · Decontarea regularizărilor în ambele sensuri
 
 ### [Orar rezervari](decisions/orar-rezervari.md)
 - D-064 · Capacitatea și conflictele de orar
 - D-065 · Acces operațional și anularea de către studio
 - D-066 · Înghețarea și rezervările incompatibile
 - D-067 · Alocarea rezervărilor în lanțul conversiei
-- D-068 · Încasarea și restituirea ședinței punctuale
 - D-069 · Promovarea și eligibilitatea pe lista de așteptare
 - D-070 · Termenul adaptiv și notificarea promovării
 - D-071 · Anulările acceptate la conversia unui abonament

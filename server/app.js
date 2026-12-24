@@ -1,18 +1,21 @@
+import { paymentPdf } from './payment-documents.js';
+import { settleRegularization } from './regularizations.js';
+import { studioReportRoutes } from './studio-reports.js';
 import { attendanceRoutes } from './attendance.js';
 import { waitlistRoutes } from './waitlist.js';
 import { randomUUID } from 'node:crypto';
 import { reservationRoutes, reservationSelection } from './reservations.js';
 import { scheduleRoutes } from './schedule.js';
 import { confirmConversion, previewConversion } from './conversions.js';
-import { recordFinancialOperation } from './collections.js';
+import { activatePaidSubscription, recordFinancialOperation } from './collections.js';
 import { listRefunds, settleRefund } from './refunds.js';
 import { approveRetroactive, previewRetroactive } from './financial-adjustments.js';
-import { financialHistory } from './financial-history.js';
+import { financialHistory, receivables } from './financial-history.js';
 import { listOffPeakSettings, replaceOffPeakWindows } from './commercial-catalog.js';
 import { managerSettings } from './consumption-settings.js';
 import { creditHistory } from './session-credits.js';
 import { freezeHistory, recordFreeze } from './freezes.js';
-import { activateSubscription, commercialCatalog, isUuid, listSubscriptions, publicCatalog, studioDate, subscriptionView } from './subscriptions.js';
+import { commercialCatalog, isUuid, listSubscriptions, publicCatalog, studioDate, subscriptionView } from './subscriptions.js';
 import { canManageSubscriptions, permits, hashToken, selectRole, sessionContext, startSession } from './authorization.js';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -150,6 +153,7 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
   reservationRoutes(app, db, authenticated, csrf);
   waitlistRoutes(app, db, authenticated, csrf);
   attendanceRoutes(app, db, authenticated, csrf, authSecret);
+  studioReportRoutes(app, db, authenticated, csrf);
 
   app.get('/api/me', authenticated, (_request, response) => {
     response.json({ email: response.locals.context.email });
@@ -213,7 +217,7 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
 
   app.post(memberPath, authenticated, csrf, staff, async (request, response) => {
     const key = request.get('Idempotency-Key');
-    if (!isUuid(request.body?.planId) || Object.keys(request.body).length !== 1 ||
+    if (!isUuid(request.body?.planId) || Object.keys(request.body).some(name => !['planId', 'payment'].includes(name)) ||
         !isUuid(key)) {
       return response.status(400).json({ error: 'Cerere invalidă.' });
     }
@@ -222,9 +226,12 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
     const planId = request.body.planId.toLowerCase();
     try {
       const id = operationId('subscription', context.accountId, key);
-      const row = await activateSubscription(db, memberId, planId, new Date(), id, context);
-      return response.status(201).json({ subscription: subscriptionView(row) });
+      const { row, payment } = await activatePaidSubscription(db, context, memberId, planId, id,
+        key.toLowerCase(), request.body.payment);
+      return response.status(201).json({ subscription: subscriptionView(row), payment });
     } catch (error) {
+      if (error.message === 'PAYMENT_CONFIRMATION_REQUIRED') return response.status(422).json({ code: error.message });
+      if (error.message === 'INVALID_REQUEST') return response.status(400).json({ code: error.message });
       if (error.message === 'ACCESS_DENIED') return response.status(403).json({ error: 'Acces refuzat.' });
       if (error.message === 'PLAN_NOT_FOUND' || (error.message === 'MEMBER_REQUIRED' &&
           !await db.account.count({ where: { id: memberId } }))) {
@@ -303,6 +310,26 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
   app.get('/api/members/:memberId/financial-history', authenticated, commercial, async (request, response) => {
     response.json(await financialHistory(db, response.locals.context, request.params.memberId.toLowerCase()));
   });
+
+  app.get('/api/financial-entries/:entryId/document.pdf', authenticated,
+    subscriptionAccess(['MEMBER', 'RECEPTIONIST', 'MANAGER']), async (request, response) => {
+      try {
+        const { filename, buffer } = await paymentPdf(db, response.locals.context, request.params.entryId.toLowerCase());
+        response.attachment(filename).type('application/pdf').send(buffer);
+      } catch (error) {
+        if (error.message === 'NOT_FOUND') return response.status(404).json({ code: 'NOT_FOUND' });
+        if (error.message === 'ACCESS_DENIED') return response.status(403).json({ code: 'ACCESS_DENIED' });
+        throw error;
+      }
+    });
+  app.get('/api/members/:memberId/receivables', authenticated, commercial, async (request, response) => {
+    response.json(await receivables(db, response.locals.context, request.params.memberId.toLowerCase()));
+  });
+  app.post('/api/regularizations/:id/settlements', authenticated, csrf, subscriptionAccess(['MANAGER']),
+    async (request, response) => {
+      response.status(201).json(await settleRegularization(db, response.locals.context,
+        request.params.id.toLowerCase(), request.body, request.get('Idempotency-Key')));
+    });
 
   app.get('/api/refunds', authenticated, async (request, response) => {
     response.json(await listRefunds(db, response.locals.context, request.query));
@@ -386,10 +413,11 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
     });
 
   app.use('/api', (error, request, response, next) => {
-    if (request.route?.path !== settingsPath && request.route?.path !== offPeakPath && request.route?.path !== writeFreeze + '/preview' && !/\/(freezes|credits|conversions|collections|financial-history|financial-reconciliations|refunds|settle)$/.test(request.route?.path)) return next(error);
+    if (request.route?.path !== settingsPath && request.route?.path !== offPeakPath && request.route?.path !== writeFreeze + '/preview' && !/\/(freezes|credits|conversions|collections|financial-history|financial-reconciliations|refunds|settle|receivables|settlements)$/.test(request.route?.path)) return next(error);
     const errors = {
       PLAN_NOT_FOUND: [404], NOT_OFF_PEAK: [422],
-      PREVIEW_STALE: [409], RESERVATION_CANCELLATION_CONSENT_REQUIRED: [409], AMBIGUOUS_ACCESS: [422], REFUND_NOT_FOUND: [404], REFUND_ALREADY_SETTLED: [409], AMBIGUOUS_REFUND: [409],
+      PREVIEW_STALE: [409], RESERVATION_CANCELLATION_CONSENT_REQUIRED: [409], AMBIGUOUS_ACCESS: [422], REFUND_NOT_FOUND: [404], REFUND_ALREADY_SETTLED: [409], AMBIGUOUS_REFUND: [409], USE_REGULARIZATION_SETTLEMENT: [409],
+      REGULARIZATION_SETTLED: [409], NOT_FOUND: [404],
       UNVERIFIED_FINANCIAL_BASIS: [409], INVALID_REQUEST: [400], MEMBER_NOT_FOUND: [404], ADJUSTMENT_NOT_FOUND: [404], INSUFFICIENT_BASIS: [422],
       INVALID_DATE: [400], INVALID_INTERVAL: [400], REASON_REQUIRED: [400],
       ACCESS_DENIED: [403], MANAGER_REQUIRED: [403], SUBSCRIPTION_NOT_FOUND: [404],

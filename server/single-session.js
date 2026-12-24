@@ -1,3 +1,7 @@
+import { advanceBookingBlocked } from './no-shows.js';
+import { lockSchedule } from './schedule-lock.js';
+import { lockSettings } from './consumption-settings.js';
+import { completeOffer, verifyWaitlistPlace } from './waitlist.js';
 import { lockOperator, permits } from './authorization.js';
 import { checkReferences, lockReferences, refundDue } from './collections.js';
 import { selectEligibleSubscription } from './subscription-selection.js';
@@ -31,7 +35,7 @@ export async function cancelSingleSession(tx, purchase, cancelledAt) {
 
 export async function collectSingleSession(db, context, reservationId, operationKey, body) {
   if (!permits(context, ['RECEPTIONIST', 'MANAGER'])) throw new Error('ACCESS_DENIED');
-  if (Object.keys(body).some(key => key !== 'evidence') ||
+  if (Object.keys(body).some(key => !['evidence', 'amount'].includes(key)) ||
       (body.evidence !== undefined && (typeof body.evidence !== 'string' || !body.evidence.trim()))) {
     throw new Error('INVALID_REQUEST');
   }
@@ -41,26 +45,49 @@ export async function collectSingleSession(db, context, reservationId, operation
     if (!purchase) throw new Error('NOT_FOUND');
     const op = { operationKey, evidence };
     await lockReferences(tx, op);
-    await lockMember(tx, purchase.reservation.memberId);
+    const memberId = purchase.reservation.memberId;
+    await lockMember(tx, memberId);
+    const { policy } = await lockSettings(tx);
+    await lockSchedule(tx);
     if (!await lockOperator(tx, context)) throw new Error('ACCESS_DENIED');
     await requireMember(tx, purchase.reservation.memberId);
+    if (body.amount !== undefined && body.amount !== purchase.price.toFixed(2)) throw new Error('PAYMENT_CONFIRMATION_REQUIRED');
     const where = { operatorId_operationKey: { operatorId: context.accountId, operationKey } };
     let entry = await tx.financialEntry.findUnique({ where });
     if (entry && (entry.singleSessionId !== purchase.id || entry.kind !== 'COLLECTION' ||
         entry.evidence !== evidence)) throw new Error('KEY_CONFLICT');
     if (!entry) {
-      const current = await tx.singleSessionPurchase.findUniqueOrThrow({ where: { id: purchase.id } });
+      const current = await tx.singleSessionPurchase.findUniqueOrThrow({ where: { id: purchase.id },
+        include: { plan: { select: { serviceId: true, type: true } }, reservation: { include: { occurrence: true } } } });
       if (current.voidedAt) throw new Error('CLASS_UNAVAILABLE');
       await checkReferences(tx, op);
       if (await tx.subscriptionConversion.findUnique({ where }) || await tx.financialAdjustment.findUnique({ where })) {
         throw new Error('KEY_CONFLICT');
       }
       const now = new Date();
+      const { reservation, plan } = current;
+      const { occurrence, paymentPending, pendingOfferId } = reservation;
+      let offer = null;
+      if (paymentPending) {
+        if (reservation.cancelledAt || occurrence.cancelledAt || occurrence.startsAt <= now) throw new Error('CLASS_UNAVAILABLE');
+        if (!pendingOfferId && await advanceBookingBlocked(tx, memberId, now)) throw new Error('ADVANCE_BOOKING_RESTRICTED');
+        offer = await verifyWaitlistPlace(tx, occurrence, memberId, pendingOfferId, now, policy);
+        if (await tx.reservation.findFirst({ where: { memberId, paymentPending: false, cancelledAt: null, occurrence: {
+          startsAt: { lt: occurrence.endsAt }, endsAt: { gt: occurrence.startsAt },
+        } }, select: { id: true } })) throw new Error('RESERVATION_CONFLICT');
+        selectEligibleSubscription([{ id: current.id, serviceId: plan.serviceId, planType: plan.type,
+          state: 'ACTIVE', remaining: 1, offPeakWindows: current.windows }], occurrence.serviceId,
+          'PACKAGE_FIRST', current.id, occurrence.startsAt, occurrence.durationMinutes);
+      }
       entry = await tx.financialEntry.create({ data: {
         operatorId: context.accountId, operationKey, singleSessionId: current.id,
         kind: 'COLLECTION', amount: current.price, currency: current.currency,
         occurredAt: now, recordedAt: now, evidence,
       } });
+      if (paymentPending) {
+        await tx.reservation.update({ where: { id: reservationId }, data: { paymentPending: false } });
+        await completeOffer(tx, offer, occurrence, reservationId, now);
+      }
     }
     return { reservationId, entryId: entry.id, amount: entry.amount.toFixed(2), currency: entry.currency,
       occurredAt: entry.occurredAt };

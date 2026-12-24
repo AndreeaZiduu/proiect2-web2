@@ -45,7 +45,8 @@ it('upgrades the PR #28 schema without inventing attendance or modifying reserva
       JOIN "SessionCreditEntry" u ON u.id = a."useId"
     `)).rows;
     const before = await history();
-    for (const name of migrations.slice(boundary)) await apply(name);
+    const attendanceBoundary = migrations.indexOf('20261224000000_attendance') + 1;
+    for (const name of migrations.slice(boundary, attendanceBoundary)) await apply(name);
     expect(await history()).toEqual(before);
     expect((await db.query('SELECT * FROM "AttendanceEvent"')).rows).toEqual([]);
     expect((await db.query('SELECT * FROM "ClassAttendanceClosure"')).rows).toEqual([]);

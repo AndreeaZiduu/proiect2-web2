@@ -6,6 +6,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { createApp } from '../server/app.js';
 import { hashToken } from '../server/authorization.js';
 import { migrateTestDatabase } from './migrate.js';
+import { activateSubscription } from '../server/subscriptions.js';
 
 const origin = 'http://localhost:3000';
 const authSecret = randomBytes(32).toString('hex');
@@ -15,7 +16,6 @@ const client = db => request(createApp({ db, origin, authSecret }));
 const schema = 'api_' + randomUUID().replaceAll('-', '');
 const serviceId = randomUUID();
 const planId = randomUUID();
-const path = id => '/api/members/' + id + '/subscriptions';
 let db, api, csrf, manager, desk, member, instructor;
 
 async function session(activeRole, roles = [activeRole], expiresAt = new Date(Date.now() + 600000)) {
@@ -60,11 +60,6 @@ afterAll(async () => {
   }
 });
 
-function post(actor, id = member.id, key = randomUUID(), app = api) {
-  return app.post(path(id)).set('Cookie', actor.cookie + '; ' + csrf.headers['set-cookie'][0].split(';')[0])
-    .set('Origin', origin).set('X-CSRF-Token', csrf.body.token).set('Idempotency-Key', key);
-}
-
 const reconcile = '/api/financial-reconciliations';
 const history = actor => api.get('/api/members/' + member.id + '/financial-history').set('Cookie', actor.cookie);
 const collect = id => '/api/subscriptions/' + id + '/collections';
@@ -74,7 +69,8 @@ function write(actor, url, body, key = randomUUID(), app = api) {
     .set('Origin', origin).set('X-CSRF-Token', csrf.body.token).set('Idempotency-Key', key).send(body);
 }
 async function purchase() {
-  return (await post(desk).send({ planId }).expect(201)).body.subscription.id;
+  // Legacy purchase: this fixture intentionally precedes the atomic checkout contract.
+  return (await activateSubscription(db, member.id, planId, new Date())).id;
 }
 async function basis(id) {
   return (await history(manager).expect(200)).body.chains.find(c => c.subscriptionId === id);

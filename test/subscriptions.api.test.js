@@ -69,6 +69,8 @@ afterAll(async () => {
   }
 });
 
+const fullPayment = { amount: '270.00', currency: 'RON' };
+
 function post(actor, id = member.id, key = randomUUID(), app = api) {
   return app.post(path(id)).set('Cookie', actor.cookie + '; ' + csrf.headers['set-cookie'][0].split(';')[0])
     .set('Origin', origin).set('X-CSRF-Token', csrf.body.token).set('Idempotency-Key', key);
@@ -94,30 +96,30 @@ it('requires a current session and correct active role before looking up targets
   await api.get(mine).set('Cookie', expired.cookie).expect(401);
   for (const actor of [member, instructor, await session(null, ['MANAGER', 'MEMBER'])]) {
     await api.get(path(other.id)).set('Cookie', actor.cookie).expect(403);
-    await post(actor, randomUUID()).send({ planId }).expect(403);
+    await post(actor, randomUUID()).send({ planId, payment: fullPayment }).expect(403);
   }
   for (const actor of [desk, instructor, manager]) await api.get(mine).set('Cookie', actor.cookie).expect(403);
 });
 
 it('checks origin, CSRF, UUIDs, size and strict fields before writing', async () => {
-  await post(manager).unset('Origin').send({ planId }).expect(403);
-  await post(manager).unset('X-CSRF-Token').send({ planId }).expect(403);
-  await post(manager, 'bad').send({ planId }).expect(400);
-  await post(manager, member.id, 'bad').send({ planId }).expect(400);
+  await post(manager).unset('Origin').send({ planId, payment: fullPayment }).expect(403);
+  await post(manager).unset('X-CSRF-Token').send({ planId, payment: fullPayment }).expect(403);
+  await post(manager, 'bad').send({ planId, payment: fullPayment }).expect(400);
+  await post(manager, member.id, 'bad').send({ planId, payment: fullPayment }).expect(400);
   await post(manager).send({ planId: 'x'.repeat(5000) }).expect(413);
   for (const data of [{}, { planId: [planId] }, { planId, price: 1 }, { planId, startDate: '2000-01-01' }]) {
     await post(manager).send(data).expect(400);
   }
-  await post(manager, randomUUID()).send({ planId }).expect(404);
-  await post(manager).send({ planId: randomUUID() }).expect(404);
-  await post(manager, instructor.id).send({ planId }).expect(409);
-  await post(manager).send({ planId: single }).expect(409);
+  await post(manager, randomUUID()).send({ planId, payment: fullPayment }).expect(404);
+  await post(manager).send({ planId: randomUUID(), payment: fullPayment }).expect(404);
+  await post(manager, instructor.id).send({ planId, payment: fullPayment }).expect(409);
+  await post(manager).send({ planId: single, payment: fullPayment }).expect(409);
   expect(await db.subscription.count({ where: { accountId: member.id } })).toBe(0);
 });
 
 it('deduplicates concurrent retries but accepts a second purchase', async () => {
   const key = randomUUID();
-  const buy = () => post(desk, member.id, key).send({ planId });
+  const buy = () => post(desk, member.id, key).send({ planId, payment: fullPayment });
   const [a, b] = await Promise.all([buy(), buy()]);
   expect(a.status).toBe(201);
   expect(b.status).toBe(201);
@@ -125,15 +127,15 @@ it('deduplicates concurrent retries but accepts a second purchase', async () => 
   expect(b.body).toEqual(a.body);
   expect(a.body.subscription).toMatchObject({ planId, purchasePrice: '270.00', initialSessionLimit: 4,
     startDate: studioDate(new Date()), state: 'ACTIVE' });
-  await post(desk, other.id, key).send({ planId }).expect(409);
-  await post(desk, member.id, key).send({ planId: academic }).expect(409);
-  await post(desk).send({ planId }).expect(201);
+  await post(desk, other.id, key).send({ planId, payment: fullPayment }).expect(409);
+  await post(desk, member.id, key).send({ planId: academic, payment: fullPayment }).expect(409);
+  await post(desk).send({ planId, payment: fullPayment }).expect(201);
   expect(await db.subscription.count({ where: { accountId: member.id } })).toBe(2);
 });
 
 it('supports academic activation and isolates member histories', async () => {
   const owner = await session('MEMBER');
-  const { body } = await post(manager, owner.id).send({ planId: academic }).expect(201);
+  const { body } = await post(manager, owner.id).send({ planId: academic, payment: fullPayment }).expect(201);
   expect(body.subscription.initialSessionLimit).toBeNull();
   const result = await api.get(mine).set('Cookie', owner.cookie).expect('Cache-Control', 'no-store').expect(200);
   expect(result.body).toEqual({ asOf: studioDate(new Date()), subscriptions: [body.subscription] });
@@ -152,24 +154,24 @@ it('rechecks a revoked grant before inserting', async () => {
     await db.accountRole.deleteMany({ where: { accountId: actor.id } });
     return db.$transaction(fn);
   } });
-  await post(actor, other.id, randomUUID(), guarded).send({ planId }).expect(403);
+  await post(actor, other.id, randomUUID(), guarded).send({ planId, payment: fullPayment }).expect(403);
   expect(await db.subscription.count({ where: { accountId: other.id } })).toBe(0);
 });
 
 it('rejects a replay after the member is disabled', async () => {
   const owner = await session('MEMBER');
   const key = randomUUID();
-  await post(manager, owner.id, key).send({ planId }).expect(201);
+  await post(manager, owner.id, key).send({ planId, payment: fullPayment }).expect(201);
   await db.account.update({ where: { id: owner.id }, data: { enabled: false } });
-  await post(manager, owner.id, key).send({ planId }).expect(409);
+  await post(manager, owner.id, key).send({ planId, payment: fullPayment }).expect(409);
   await api.get(path(owner.id)).set('Cookie', manager.cookie).expect(409);
 });
 
 it('rejects missing and malformed keys without creating a purchase', async () => {
   const owner = await session('MEMBER');
-  await post(manager, owner.id).unset('Idempotency-Key').send({ planId }).expect(400);
+  await post(manager, owner.id).unset('Idempotency-Key').send({ planId, payment: fullPayment }).expect(400);
   for (const key of ['', 'invalid', randomUUID() + ',' + randomUUID()]) {
-    await post(manager, owner.id, key).send({ planId }).expect(400);
+    await post(manager, owner.id, key).send({ planId, payment: fullPayment }).expect(400);
   }
   expect(await db.subscription.count({ where: { accountId: owner.id } })).toBe(0);
 });
@@ -201,11 +203,11 @@ it('isolates retry keys by operator and never gives a member a staff receipt', a
   const key = randomUUID();
   const first = await session('MEMBER');
   const second = await session('MEMBER');
-  const a = await post(manager, first.id, key).send({ planId }).expect(201);
-  const b = await post(desk, second.id, key).send({ planId }).expect(201);
+  const a = await post(manager, first.id, key).send({ planId, payment: fullPayment }).expect(201);
+  const b = await post(desk, second.id, key).send({ planId, payment: fullPayment }).expect(201);
   expect(b.body.subscription.id).not.toBe(a.body.subscription.id);
-  await post(manager, first.id, key.toUpperCase()).send({ planId }).expect(201, a.body);
-  const denied = await post(second, first.id, key).send({ planId }).expect(403);
+  await post(manager, first.id, key.toUpperCase()).send({ planId, payment: fullPayment }).expect(201, a.body);
+  const denied = await post(second, first.id, key).send({ planId, payment: fullPayment }).expect(403);
   expect(denied.body).not.toHaveProperty('subscription');
   expect(await db.subscription.count({ where: { accountId: first.id } })).toBe(1);
 });
@@ -214,7 +216,7 @@ it('commits only one of two concurrent operations sharing an operator key', asyn
   const owner = await session('MEMBER');
   const key = randomUUID();
   const results = await Promise.all([planId, academic].map(id =>
-    post(manager, owner.id, key).send({ planId: id })));
+    post(manager, owner.id, key).send({ planId: id, payment: fullPayment })));
   expect(results.map(r => r.status).sort()).toEqual([201, 409]);
   expect(results.find(r => r.status === 409).body).not.toHaveProperty('subscription');
   expect(await db.subscription.count({ where: { accountId: owner.id } })).toBe(1);
@@ -475,7 +477,7 @@ it('requires both overrides when three days exceed the annual budget', async () 
 // 3A uses persisted fixtures only, independently of selection and consumption.
 it('reads purchased credits without reconstructing operations and protects staff metadata', async () => {
   const owner = await session('MEMBER');
-  const { body: { subscription } } = await post(manager, owner.id).send({ planId }).expect(201);
+  const { body: { subscription } } = await post(manager, owner.id).send({ planId, payment: fullPayment }).expect(201);
   const suffix = '/' + subscription.id + '/credits';
   const read = actor => api.get(mine + suffix).set('Cookie', actor.cookie);
   const initial = await read(owner).expect(200);
@@ -525,28 +527,28 @@ it('limits persistent settings to the active manager role', async () => {
 it('serializes competing purchases, preserves receipts and existing rights when disabled', async () => {
   const owner = await session('MEMBER');
   const key = randomUUID();
-  await post(manager, owner.id, key).send({ planId }).expect(201);
-  await post(manager, owner.id).send({ planId }).expect(201);
+  await post(manager, owner.id, key).send({ planId, payment: fullPayment }).expect(201);
+  await post(manager, owner.id).send({ planId, payment: fullPayment }).expect(201);
   await configure(manager, false).expect(200);
   try {
-    await post(manager, owner.id, key).send({ planId }).expect(201);
-    await post(manager, owner.id).send({ planId }).expect(409);
+    await post(manager, owner.id, key).send({ planId, payment: fullPayment }).expect(201);
+    await post(manager, owner.id).send({ planId, payment: fullPayment }).expect(409);
     expect(await db.subscription.count({ where: { accountId: owner.id } })).toBe(2);
     const fresh = await session('MEMBER');
     await purchase(fresh, '2020-01-01');
-    const results = await Promise.all([desk, manager].map(actor => post(actor, fresh.id).send({ planId })));
+    const results = await Promise.all([desk, manager].map(actor => post(actor, fresh.id).send({ planId, payment: fullPayment })));
     expect(results.map(r => r.status).sort()).toEqual([201, 409]);
   } finally { await configure(manager, true).expect(200); }
 });
 
 it('waits for a concurrent setting change before deciding on a new activation', async () => {
   const owner = await session('MEMBER');
-  await post(manager, owner.id).send({ planId }).expect(201);
+  await post(manager, owner.id).send({ planId, payment: fullPayment }).expect(201);
   let activation;
   try {
     await db.$transaction(async tx => {
       await tx.$executeRaw`UPDATE "ConsumptionSettings" SET simultaneous = false`;
-      activation = post(desk, owner.id).send({ planId }).then(r => r.status);
+      activation = post(desk, owner.id).send({ planId, payment: fullPayment }).then(r => r.status);
       await expect.poll(async () => {
         const [row] = await tx.$queryRaw`SELECT count(*)::int AS n FROM pg_stat_activity
           WHERE pid <> pg_backend_pid() AND pg_backend_pid() = ANY(pg_blocking_pids(pid))`;
@@ -656,8 +658,8 @@ it('blocks activation while frozen but allows a new purchase after exhaustion', 
   await use({ ...booking, classStart: new Date() });
   await configure(manager, false).expect(200);
   try {
-    await post(manager, owner.id).send({ planId }).expect(409);
-    await post(manager, exhausted.id).send({ planId }).expect(201);
+    await post(manager, owner.id).send({ planId, payment: fullPayment }).expect(409);
+    await post(manager, exhausted.id).send({ planId, payment: fullPayment }).expect(201);
     const { body } = await api.get(mine + '/' + sub.id + '/credits').set('Cookie', owner.cookie).expect(200);
     expect(body).toMatchObject({ remaining: 4, available: 0, state: 'FROZEN' });
   } finally { await configure(manager, true).expect(200); }

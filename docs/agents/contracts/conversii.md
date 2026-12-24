@@ -30,21 +30,19 @@ Extinderile 4.7 descriu comportamentul aprobat pentru implementare. Verificăm a
 - **Confirmed:** 2026-12-19
 
 ### C-016 · Obligații și restituiri
-- **Status:** approved
+- **Status:** superseded-by C-027
 - **Interface:** Exclusiv manager. GET /api/refunds permite filtrare după membru și situație PENDING, OVERDUE sau SETTLED conform D-047. POST /api/refunds/:refundId/settle confirmă restituirea deja efectuată. Suma se citește din obligație. O singură mișcare de restituire per obligație.
 - **4.7:** Filtrele memberId și status acoperă ambele origini din D-052. Identificăm distinct fiecare obligație, originea, suma, moneda, scadența și plata. SETTLED are prioritate, altfel calculăm starea la data locală. Managerul vede deficitul separat. Aplicăm D-053 inclusiv pentru titular dezactivat. Serverul determină titularul, suma și moneda. Pentru plata anterioară cerem occurredAt real, justificare și dovadă. Asociem atomic o singură mișcare REFUND integrală și auditul. O altă cheie pentru o obligație achitată produce 409. API-ul nu transferă bani.
 - **Etapa 5:** D-068. Registrul și confirmarea restituirii includ originea SINGLE_SESSION, cu suma și scadența persistate.
 - **Evidence:** Planul revizuit al Etapei 4 aprobat de titulară, [decizii](../decisions/conversii.md). Completări aprobate prin planul 4.7 și clarificarea financiară din 19.12.2026.
-- **Confirmed:** 2026-12-19
 
 ### C-017 · Catalog comercial și ferestre off-peak
 - **Status:** approved
 - **Interface:** GET /api/commercial-catalog oferă catalogul autentificat rolurilor comerciale și membrului, cu proveniența, disponibilitatea și motivele indisponibilității. GET și PUT /api/settings/off-peak sunt rezervate managerului și gestionează ferestrele ofertelor conform D-049. Lista goală la PUT produce 400 și păstrează configurația, conform D-063. C-005 rămâne exclusiv NOR.
 - **Evidence:** Planul revizuit al Etapei 4 aprobat de titulară, [decizii](../decisions/conversii.md). Vezi [rutele](../../../server/app.js) și [testele API](../../../test/commercial-catalog.api.test.js).
-- **Confirmed:** 2026-12-19
 
 ### C-018 · Încasări și reconciliere
-- **Status:** approved
+- **Status:** superseded-by C-027
 - **Interface:** POST /api/subscriptions/:subscriptionId/collections înregistrează o încasare inițială reală prin recepție sau manager conform D-046. GET /api/members/:memberId/financial-history oferă istoricul personalului comercial autorizat. POST /api/financial-reconciliations este rezervat managerului pentru verificarea și soluționarea documentată a incidentelor și ajustărilor. Numai managerul poate confirma încasări istorice documentate. Păstrăm distinct momentele reale și cele ale înregistrării.
 - **4.7:** Păstrăm REPORT și SETTLE pentru incidente. Pentru ajustări aplicăm D-051–D-058. Managerul simulează fără scrieri situația anterioară și cea corectată, efectele asupra drepturilor, soldului și deficitului. La aprobarea explicită reverificăm sub blocaje și cerem o nouă simulare dacă datele relevante s-au schimbat. Înregistrăm atomic ajustarea, auditul și efectele. C-016 gestionează restituirea obligației negative. Managerul înregistrează o singură încasare reală asociată diferenței pozitive. Istoricul distinge încasările inițiale de totalul mișcărilor efective. Pentru manager separăm încasările, restituirile efective, fluxul net, obligațiile totale, plata asociată acestora, rămasul, partea întârziată, soldul contractual, disponibilul și deficitul conform D-055–D-056. Aplicăm D-054 fiecărei proiecții.
 - **Aprobare retroactivă (implementată în ed8f1f9):** POST /api/financial-reconciliations cu action APPROVE_RETROACTIVE cere manager autorizat, datele factuale ale simulării, motiv, previewVersion și Idempotency-Key. Serverul recalculează exclusiv din datele verificate sub blocaje, aplică D-059–D-061 și cere o nouă simulare prin 409 PREVIEW_STALE când versiunea nu mai corespunde. Persistăm atomic aprobarea, auditul și efectele, fără mișcări fictive de numerar. Reluarea autorizată a aceleiași cereri restituie rezultatul inițial persistent fără duplicarea efectelor.

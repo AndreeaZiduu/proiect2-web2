@@ -1,3 +1,4 @@
+import { startRecurringJob } from './recurring-job.js';
 import { advanceBookingBlocked } from './no-shows.js';
 import { lockOperator, permits } from './authorization.js';
 import { lockSettings } from './consumption-settings.js';
@@ -31,7 +32,7 @@ export async function eligibleForOffer(tx, occurrence, entry, policy, strict = f
   const memberId = entry.memberId;
   if (!await tx.account.findFirst({ where: { id: memberId, enabled: true, roles: { some: { role: 'MEMBER' } } },
     select: { id: true } })) return false;
-  if (await tx.reservation.findFirst({ where: { memberId, cancelledAt: null, occurrence: {
+  if (await tx.reservation.findFirst({ where: { memberId, cancelledAt: null, paymentPending: false, occurrence: {
     startsAt: { lt: occurrence.endsAt }, endsAt: { gt: occurrence.startsAt },
   } }, select: { id: true } })) return false;
   if (entry.singleSessionPlanId) {
@@ -85,7 +86,7 @@ async function currentEntries(tx, occurrence, now, policy, entries) {
 }
 
 async function countBookings(tx, occurrenceId) {
-  return tx.reservation.count({ where: { occurrenceId, cancelledAt: null } });
+  return tx.reservation.count({ where: { occurrenceId, cancelledAt: null, paymentPending: false } });
 }
 
 // Call after acquiring the member, settings, and common schedule locks.
@@ -176,21 +177,8 @@ export async function runWaitlistJob(db, clock = () => new Date()) {
 }
 
 export function startWaitlistJob(db, log = console, interval = 2000) {
-  let stopped = false, timer;
-  let running = Promise.resolve();
-  function tick() {
-    running = runWaitlistJob(db).catch(error => {
-      log.error('P35 waitlist job failed', error.code ?? error.name);
-    }).finally(() => {
-      if (!stopped) timer = setTimeout(tick, interval);
-    });
-  }
-  tick();
-  return async () => {
-    stopped = true;
-    clearTimeout(timer);
-    await running;
-  };
+  return startRecurringJob(() => runWaitlistJob(db),
+    error => log.error('P35 waitlist job failed', error.code ?? error.name), interval);
 }
 
 function requireMemberRole(context) {

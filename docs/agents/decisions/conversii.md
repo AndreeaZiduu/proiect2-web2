@@ -38,18 +38,16 @@ Reguli academice aprobate pentru implementare după 4.0. [Oferta reală](../../.
 - **Confirmed:** 2026-12-19
 
 ## D-046 · Încasări dovedite și reconciliere
-- **Status:** approved
+- **Status:** superseded-by D-078
 - **Rule:** Prețul de achiziție și reluarea activării C-006 nu dovedesc plata. Asociem încasările manuale reale cu achiziția sau conversia și păstrăm suma, moneda, operatorul, momentul financiar, momentul înregistrării și referința disponibilă. Nu generăm încasări istorice. Doar managerul poate înregistra ulterior o încasare istorică verificată documentar. Verificăm întregul lanț inclusiv valoarea transferată. Blocăm conversia afectată de date insuficiente fără pierderea accesului. Pentru M pozitiv activăm numai după acceptarea calculului actualizat și confirmarea integrală a încasării. La zero păstrăm auditul fără mișcare de bani. După eșec verificăm cheia înainte de orice reluare. Încasările fizice rămase fără conversie se înregistrează o singură dată și se semnalează imediat managerului pentru reconciliere sau returnare reală, fără avans automat ori activare retroactivă.
 - **Why:** O tranzacție PostgreSQL nu poate anula o încasare fizică.
 - **Evidence:** Planul revizuit al Etapei 4 aprobat de titulară la 19.12.2026, [contracte](../CONTRACTS.md).
-- **Confirmed:** 2026-12-19
 
 ## D-047 · Restituiri în nouă zile calendaristice
-- **Status:** approved
+- **Status:** superseded-by D-079
 - **Rule:** La M negativ managerul aprobă și activează imediat destinația, fixând separat obligația și scadența la data locală + 9 zile calendaristice. Restanța începe după ziua scadenței. Noua obligație nu poate depăși încasările confirmate ale lanțului minus obligațiile anterioare, numărate o singură dată inclusiv după plată. Refuzăm integral dacă baza nu ajunge. Managerul confirmă o singură dată restituirea efectuată. Fără închidere automată, portofel, compensare sau obligație de a cumpăra. Trecerea timpului, expirarea și conversiile ulterioare nu modifică datoria. Întârzierea nu afectează drepturile sau conversiile eligibile.
 - **Why:** Termen academic aprobat de titulară, fără atribuire studioului sau interpretare juridică.
 - **Evidence:** Planul revizuit al Etapei 4 aprobat de titulară la 19.12.2026, [contracte](../CONTRACTS.md).
-- **Confirmed:** 2026-12-19
 
 ## D-048 · Reconcilierea înghețărilor
 - **Status:** approved
@@ -87,11 +85,10 @@ Reguli academice aprobate pentru implementare după 4.0. [Oferta reală](../../.
 - **Confirmed:** 2026-12-19
 
 ## D-053 · Restituirea efectivă și titularul dezactivat
-- **Status:** approved
+- **Status:** superseded-by D-079
 - **Rule:** Obligația rămâne activă inclusiv după dezactivarea titularului. Managerul o poate consulta și confirma ca achitată integral o singură dată, inclusiv în deficit, fără reactivare. Serverul stabilește occurredAt la confirmarea curentă. Pentru o restituire anterioară managerul furnizează momentul real, justificarea și dovada documentară. Păstrăm separat recordedAt. După o eroare verificăm rezultatul operațiunii și reconciliem plata fizică fără repetare automată.
 - **Why:** O eroare de înregistrare nu anulează o restituire fizică.
 - **Evidence:** Planul 4.7 și clarificarea financiară aprobate de titulară la 19.12.2026, [contracte](../contracts/conversii.md).
-- **Confirmed:** 2026-12-19
 
 ## D-054 · Vizibilitatea istoricului financiar
 - **Status:** approved

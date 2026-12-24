@@ -1,0 +1,200 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from '@prisma/client';
+import request from 'supertest';
+import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
+import { createApp } from '../server/app.js';
+import { hashToken } from '../server/authorization.js';
+import { activateSubscription } from '../server/subscriptions.js';
+import { seedAcademicCatalog } from '../scripts/seed-academic-catalog.js';
+import { seedCatalog } from '../scripts/seed-catalog.js';
+import { migrateTestDatabase } from './migrate.js';
+
+const schema = 'p35_completed_payment_' + randomUUID().replaceAll('-', '');
+const origin = 'http://localhost:3000';
+const accounts = {};
+let db, api, csrf, four, eight, unlimited;
+
+beforeAll(async () => {
+  const connectionString = migrateTestDatabase(schema);
+  db = new PrismaClient({ adapter: new PrismaPg({ connectionString,
+    options: '-c timezone=UTC -c search_path=' + schema }, { schema }) });
+  await db.$transaction(seedCatalog);
+  await db.$transaction(seedAcademicCatalog);
+  const plans = await db.subscriptionPlan.findMany({ where: { service: { type: 'GROUP' } } });
+  four = plans.find(row => row.type === 'PACKAGE' && row.sessionLimit === 4);
+  eight = plans.find(row => row.type === 'PACKAGE' && row.sessionLimit === 8);
+  unlimited = plans.find(row => row.type === 'UNLIMITED');
+  for (const [label, role] of [['first', 'MEMBER'], ['second', 'MEMBER'], ['desk', 'RECEPTIONIST'],
+    ['manager', 'MANAGER'], ['instructor', 'INSTRUCTOR']]) {
+    const id = randomUUID(), token = randomBytes(32).toString('hex');
+    await db.account.create({ data: { id, email: id + '@example.test', passwordHash: 'disabled',
+      roles: { create: [{ role }] }, sessions: { create: { activeRole: role, tokenHash: hashToken(token),
+        expiresAt: new Date('2099-01-01') } } } });
+    accounts[label] = { id, cookie: '__Host-p35-session=' + token };
+  }
+  api = request(createApp({ db, origin, authSecret: randomBytes(32).toString('hex') }));
+  csrf = await api.get('/api/csrf').expect(200);
+}, 30000);
+
+afterEach(() => vi.useRealTimers());
+
+afterAll(async () => {
+  if (!db) return;
+  try {
+    await db.$executeRawUnsafe(`DROP SCHEMA "${schema}" CASCADE`);
+  } finally {
+    await db.$disconnect();
+  }
+});
+
+function clock(value) {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(value));
+}
+
+function read(path, actor) {
+  return api.get(path).set('Cookie', accounts[actor].cookie);
+}
+
+function post(path, body, actor = 'manager', key = randomUUID()) {
+  return api.post(path)
+    .set('Cookie', accounts[actor].cookie + '; ' + csrf.headers['set-cookie'][0].split(';')[0])
+    .set('Origin', origin).set('X-CSRF-Token', csrf.body.token).set('Idempotency-Key', key).send(body);
+}
+
+async function legacyPaid(plan, actor) {
+  const sub = await activateSubscription(db, accounts[actor].id, plan.id, new Date());
+  const entry = await db.financialEntry.create({ data: { subscriptionId: sub.id, operatorId: accounts.desk.id,
+    operationKey: randomUUID(), kind: 'COLLECTION', amount: plan.price, currency: 'RON', occurredAt: new Date(), recordedAt: new Date() } });
+  return { sub, entry };
+}
+
+function settlement(id, amount, key = randomUUID(), actor = 'manager') {
+  return post('/api/regularizations/' + id + '/settlements', { amount, currency: 'RON' }, actor, key);
+}
+
+function document(id, actor) {
+  return read('/api/financial-entries/' + id + '/document.pdf', actor).buffer(true).parse((response, done) => {
+    const chunks = [];
+    response.on('data', chunk => chunks.push(chunk));
+    response.on('end', () => done(null, Buffer.concat(chunks)));
+    response.on('error', done);
+  });
+}
+
+it('returns a stable academic PDF for a confirmed collection only to the holder and commercial staff', async () => {
+  clock('2028-04-04T09:00:00Z');
+  const { entry } = await legacyPaid(four, 'first');
+  const expected = 'receipt-' + entry.id + '.pdf';
+  for (const actor of ['first', 'desk', 'manager']) {
+    const result = await document(entry.id, actor).expect('Content-Type', /application\/pdf/).expect(200);
+    expect(result.headers['content-disposition']).toContain(expected);
+    expect(result.body.subarray(0, 5).toString()).toBe('%PDF-');
+    expect(result.body.length).toBeGreaterThan(1000);
+  }
+  await document(entry.id, 'second').expect(404);
+  await document(entry.id, 'instructor').expect(403);
+  await document(randomUUID(), 'manager').expect(404);
+});
+
+it('settles a conversion refund in parts without consuming the contractual obligation twice', async () => {
+  clock('2028-04-04T09:00:00Z');
+  const { sub } = await legacyPaid(eight, 'first');
+  clock('2028-04-05T09:00:00Z');
+  const conversion = '/api/subscriptions/' + sub.id + '/conversions';
+  const { body: quote } = await post(conversion + '/preview', { targetPlanId: four.id }).expect(200);
+  const { body: result } = await post(conversion, { targetPlanId: four.id, previewVersion: quote.previewVersion,
+    acceptedDifference: quote.difference }).expect(201);
+  expect(quote.difference).toBe('-230.00');
+  const id = result.financial.obligationId;
+  await settlement(id, '30.00', randomUUID(), 'desk').expect(403);
+  const key = randomUUID();
+  const first = await settlement(id, '30.00', key).expect(201);
+  expect(first.body).toMatchObject({ amount: '30.00', remaining: '200.00', kind: 'REFUND' });
+  expect((await settlement(id, '30.00', key).expect(201)).body).toEqual(first.body);
+  await settlement(id, '31.00', key).expect(409);
+  const ledger = '/api/members/' + accounts.first.id + '/financial-history';
+  expect((await read(ledger, 'manager').expect(200)).body.chains).toContainEqual(expect.objectContaining({
+    rootSubscriptionId: sub.id, netFinancialBalance: '270.00', totalRefunded: '30.00', outstandingRefunds: '200.00',
+  }));
+  expect((await read('/api/refunds', 'manager').expect(200)).body.refunds).toContainEqual(
+    expect.objectContaining({ id, amount: '230.00', settledAmount: '30.00', remaining: '200.00', status: 'PENDING' }));
+  const bids = await Promise.all([settlement(id, '200.00'), settlement(id, '200.00')]);
+  expect(bids.map(response => response.status).sort()).toEqual([201, 409]);
+  expect((await read(ledger, 'manager').expect(200)).body.chains).toContainEqual(expect.objectContaining({
+    rootSubscriptionId: sub.id, netFinancialBalance: '270.00', totalRefunded: '230.00', outstandingRefunds: '0.00',
+  }));
+  await document(first.body.id, 'first').expect(404);
+});
+
+it('displays a member regularization without an invented due date and unblocks conversion after the full amount arrives', async () => {
+  clock('2028-05-01T09:00:00Z');
+  const { sub, entry } = await legacyPaid(four, 'second');
+  clock('2028-05-02T09:00:00Z');
+  const state = settlement => ({ settlement, units: 4, referencePrice: '270.00' });
+  const adjustment = await db.financialAdjustment.create({ data: { subscriptionId: sub.id,
+    originalEntryId: entry.id, operatorId: accounts.manager.id, operationKey: randomUUID(), reason: 'Regularizare de test',
+    amount: '50.00', currency: 'RON', recordedAt: new Date(), snapshot: { action: 'RETROACTIVE',
+      originalEntryId: entry.id, before: state('0.00'), corrected: state('50.00'), calculation: { difference: '50.00' },
+      approval: { role: 'MANAGER', operatorId: accounts.manager.id, approvedAt: new Date().toISOString() } } } });
+  clock('2028-05-14T09:00:00Z');
+  const path = '/api/members/' + accounts.second.id + '/receivables';
+  expect((await read(path, 'desk').expect(200)).body.memberDebts).toContainEqual(expect.objectContaining({
+    id: adjustment.id, remaining: '50.00', dueDate: null, status: 'PENDING',
+  }));
+  const paid = await settlement(adjustment.id, '20.00').expect(201);
+  expect(paid.body).toMatchObject({ remaining: '30.00', kind: 'COLLECTION' });
+  await document(paid.body.id, 'second').expect(200);
+  const preview = '/api/subscriptions/' + sub.id + '/conversions/preview';
+  expect((await post(preview, { targetPlanId: unlimited.id }).expect(422)).body.code).toBe('UNPAID_POSITIVE_ADJUSTMENT');
+  await settlement(adjustment.id, '30.00').expect(201);
+  clock('2028-05-14T09:01:00Z');
+  expect((await post(preview, { targetPlanId: unlimited.id }).expect(200)).body.eligible).toBe(true);
+});
+
+it('activates a new subscription atomically with the full verified receipt only', async () => {
+  clock('2028-07-01T09:00:00Z');
+  const path = '/api/members/' + accounts.first.id + '/subscriptions';
+  const before = await db.subscription.count({ where: { accountId: accounts.first.id } });
+  await post(path, { planId: four.id }, 'desk').expect(422);
+  await post(path, { planId: four.id, payment: { amount: '0.01', currency: 'RON' } }, 'desk').expect(422);
+  expect(await db.subscription.count({ where: { accountId: accounts.first.id } })).toBe(before);
+  const payment = { amount: '270.00', currency: 'RON', evidence: randomUUID() };
+  const key = randomUUID();
+  const buy = () => post(path, { planId: four.id, payment }, 'desk', key).expect(201);
+  const [a, b] = await Promise.all([buy(), buy()]);
+  expect(a.body).toEqual(b.body);
+  expect(a.body.subscription.state).toBe('ACTIVE');
+  expect(a.body.payment).toMatchObject({ amount: '270.00', currency: 'RON' });
+  expect(await db.financialEntry.count({ where: { subscriptionId: a.body.subscription.id } })).toBe(1);
+});
+
+it('keeps a single-session request out of confirmed occupancy and confirms it only with the full collection', async () => {
+  clock('2028-08-01T09:00:00Z');
+  const instructor = accounts.instructor.id;
+  const { body: room } = await post('/api/rooms', { name: 'Sala de teste pentru plată' }).expect(201);
+  const { body: { occurrences: [occurrence] } } = await post('/api/classes', { roomId: room.id, instructorId: instructor,
+    serviceId: four.serviceId, date: '2028-08-03', time: '12:00', durationMinutes: 50, capacity: 1 }).expect(201);
+  const single = await db.subscriptionPlan.findFirstOrThrow({ where: { serviceId: four.serviceId, sessionLimit: 1, type: 'PACKAGE' } });
+  const path = '/api/classes/' + occurrence.id + '/reservations';
+  const { body: booking } = await post(path, { singleSessionPlanId: single.id }, 'first').expect(201);
+  expect(booking.paymentPending).toBe(true);
+  expect((await read(path, 'desk').expect(200)).body.reservations).toEqual([]);
+  const pending = '/api/classes/' + occurrence.id + '/payment-requests';
+  await read(pending, 'first').expect(403);
+  expect((await read(pending, 'desk').expect(200)).body.requests).toMatchObject([
+    { id: booking.id, memberId: accounts.first.id, paymentPending: true },
+  ]);
+  const pay = '/api/reservations/' + booking.id + '/single-session/collections';
+  await post(pay, { amount: '0.01' }, 'desk').expect(422);
+  await post(pay, {}, 'first').expect(403);
+  const key = randomUUID();
+  const takePayment = () => post(pay, { amount: single.price.toFixed(2) }, 'desk', key).expect(201);
+  const [a, b] = await Promise.all([takePayment(), takePayment()]);
+  expect(a.body).toEqual(b.body);
+  expect((await read(path, 'desk').expect(200)).body.reservations)
+    .toMatchObject([{ id: booking.id, memberId: accounts.first.id }]);
+  expect(await db.financialEntry.count({ where: { singleSession: { reservationId: booking.id } } })).toBe(1);
+  expect((await read(pending, 'desk').expect(200)).body.requests).toEqual([]);
+});

@@ -28,7 +28,7 @@ export default function AccessSelector({ subscriptions, credits, catalog, mode, 
     {oneOffPlans.length > 0 && <>
       <label className="access-choice"><input type="radio" name="access-mode" checked={mode === 'single'}
         onChange={() => onChange({ mode: 'single', selectedId: '', singlePlanId: singlePlanId || oneOffPlans[0]?.id || '' })} />
-        <span><strong>Ședință punctuală</strong><small>Plata se înregistrează la studio; rezervarea fixează oferta.</small></span></label>
+        <span><strong>Ședință punctuală</strong><small>Locul se confirmă după plata integrală la studio.</small></span></label>
       {mode === 'single' && <select aria-label="Oferta pentru ședința punctuală" required value={singlePlanId}
         onChange={event => onChange({ mode, selectedId: '', singlePlanId: event.target.value })}>
         <option value="">Alege oferta</option>

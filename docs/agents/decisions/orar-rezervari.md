@@ -27,7 +27,7 @@ Deciziile de mai jos sunt ale titularei pentru AMA Pilates. Practicile observate
 - **Evidence:** Decizia de proiectare a titularei pentru Etapa 5 în aplicarea Q-012 și D-042–D-050, inclusiv extinderile C-010, C-011 și C-013–C-015.
 
 ## D-068 · Încasarea și restituirea ședinței punctuale
-- **Status:** approved
+- **Status:** superseded-by D-078
 - **Rule:** Rezervarea fixează prețul și moneda, cu plată manuală la studio. Recepția sau managerul confirmă încasarea reală. Anularea membrului la minimum 24 de ore și anularea clasei de către studio sting suma neachitată sau creează obligația de restituire integrală a încasării. La anulare sub 24 de ore sau neprezentare plata se păstrează ori suma rămâne datorată. Managerul confirmă restituirea reală, cu termen de nouă zile calendaristice de la recunoașterea obligației. Evidența rămâne separată de baza pro-rata și de soldurile abonamentelor.
 - **Why:** Legăm mișcările reale de participarea punctuală fără a crea un abonament independent.
 - **Evidence:** Decizia de proiectare a titularei pentru Etapa 5 în completarea D-041, cu extinderea C-016 și C-018.

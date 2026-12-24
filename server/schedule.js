@@ -27,7 +27,7 @@ function clock(value) {
   return value;
 }
 
-function instant(date, time) {
+export function instant(date, time) {
   const civil = +dateValue(date) + (+time.slice(0, 2) * 60 + +time.slice(3)) * minuteMs;
   // Collect offsets around the requested civil time so a missing or repeated
   // local hour cannot silently move the class to a different instant.
@@ -150,7 +150,7 @@ async function revise(tx, row, data, context) {
     recordedAt: new Date(), before: JSON.parse(JSON.stringify(row)) } });
   if (booked && (['roomId', 'instructorId', 'durationMinutes', 'serviceId'].some(field => row[field] !== data[field]) ||
       +row.startsAt !== +data.startsAt)) {
-    const reservations = await tx.reservation.findMany({ where: { occurrenceId: row.id, cancelledAt: null },
+    const reservations = await tx.reservation.findMany({ where: { occurrenceId: row.id, cancelledAt: null, paymentPending: false },
       select: { id: true } });
     const { startsAt, durationMinutes, roomId, instructorId } = data;
     await tx.bookingScheduleNotice.createMany({ data: reservations.map(reservation => ({

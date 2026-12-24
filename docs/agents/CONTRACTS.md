@@ -14,7 +14,7 @@
 - C-003 · Autentificare și verificarea disponibilității · provided
 - C-004 · Înregistrarea publică a membrilor · provided
 - C-005 · Catalogul public NOR · provided
-- C-006 · Activarea unui abonament · provided
+- C-006 · Activarea unui abonament · provided · _superseded-by C-026_
 - C-007 · Istoricul abonamentelor · provided
 - C-008 · Înregistrarea înghețărilor · provided
 - C-009 · Istoricul înghețărilor · provided
@@ -22,18 +22,23 @@
 - C-011 · Selecție, utilizare și restituire · provided
 - C-012 · Politica de consum · provided
 - C-021 · Opțiuni eligibile pentru administrarea orarului · provided
-- C-019 · Rezervări și încasarea ședinței punctuale · provided
+- C-019 · Rezervări și încasarea ședinței punctuale · provided · _superseded-by C-026_
 - C-020 · Lista de așteptare și ofertele de loc · provided
 - C-022 · Card QR, prezență și restricții de rezervare · provided
 - C-023 · Notificările rezervărilor reprogramate · provided
+- C-024 · Tarife datate și rapoarte lunare · provided
+- C-025 · Raport de expirare și remindere interne · provided
+- C-026 · Achiziții plătite și rezervarea punctuală · provided
+- C-027 · Regularizări, restanțe și reconciliere · provided
+- C-028 · Chitanțe demonstrative · provided
 
 ### [Conversii](contracts/conversii.md)
 - C-013 · Simularea conversiei · provided
 - C-014 · Confirmarea conversiei · provided
 - C-015 · Istoric contractual · provided
-- C-016 · Obligații și restituiri · provided
+- C-016 · Obligații și restituiri · provided · _superseded-by C-027_
 - C-017 · Catalog comercial și ferestre off-peak · provided
-- C-018 · Încasări și reconciliere · provided
+- C-018 · Încasări și reconciliere · provided · _superseded-by C-027_
 
 ---
 
@@ -72,11 +77,10 @@ C-001 și D-005 rămân doar pentru istoricul prototipului local.
 - **Confirmed:** 2026-12-19
 
 ## C-006 · Activarea unui abonament
-- **Status:** approved
+- **Status:** superseded-by C-026
 - **Interface:** POST /api/members/:memberId/subscriptions activează planul identificat prin planId pentru un membru eligibil. Antetul Idempotency-Key (UUID) este obligatoriu (400 dacă lipsește sau este invalid). Pentru același operator, cheia identifică o singură achiziție inclusiv la cereri concurente. Schimbarea membrului sau a planului cu aceeași cheie produce 409. D-039 limitează activările noi la dezactivarea simultaneității (409), păstrând confirmările anterioare. Vezi [API](../../API.md).
 - **Evidence:** Etapa 1B, [rute](../../server/app.js) și [teste HTTP](../../test/subscriptions.api.test.js).
 - **Etapa 4:** Extensie aprobată, de implementat după 4.0. Extindem activarea la produsele academice eligibile cu snapshot-urile D-044, D-045 și D-049. Asociem încasarea reală prin C-018 fără a o deduce din preț. Achizițiile independente respectă D-039.
-- **Confirmed:** 2026-12-19
 
 ## C-007 · Istoricul abonamentelor
 - **Status:** approved
@@ -127,7 +131,7 @@ C-001 și D-005 rămân doar pentru istoricul prototipului local.
 
 
 ## C-019 · Rezervări și încasarea ședinței punctuale
-- **Status:** approved
+- **Status:** superseded-by C-026
 - **Interface:** POST /api/classes/:id/reservations confirmă atomic rezervarea și alocarea unui abonament sau prețul ședinței punctuale. POST /api/reservations/:id/cancel aplică eligibilitatea restituirii. GET /api/me/reservations listează rezervările titularului. GET /api/classes/:id/reservations permite consultarea listei de către manager, recepție și instructorul clasei. Numai rolul activ MANAGER primește `memberEmail`; RECEPȚIE și instructorii nu primesc acest câmp. POST /api/reservations/:id/single-session/collections înregistrează încasarea manuală prin manager sau recepție. Scrierile cer rol activ, CSRF și Idempotency-Key UUID. Vezi [API](../../API.md).
 - **Etapa 1:** D-073 refuză operațiunile noi de rezervare în avans pentru membrul restricționat cu 409 `ADVANCE_BOOKING_RESTRICTED`. Confirmarea unei oferte active existente urmează C-020. C-023 oferă notificările pentru reprogramări pe o rută aditivă.
 - **Evidence:** D-034, D-064–D-068 și D-071. [Teste API](../../test/reservations.api.test.js).
@@ -149,6 +153,36 @@ C-001 și D-005 rămân doar pentru istoricul prototipului local.
 - **Status:** approved
 - **Interface:** `GET /api/me/reservation-notices` întoarce notificările interne persistate ale titularului MEMBER, cu rezervarea, instanța, revizia, noul început și resursele afectate. Reprogramarea le înscrie în aceeași tranzacție ca schimbarea confirmată.
 - **Evidence:** D-064, [orar](../../server/schedule.js), [citire](../../server/reservations.js) și [test HTTP](../../test/attendance.api.test.js).
+- **Confirmed:** 2026-12-24
+
+## C-024 · Tarife datate și rapoarte lunare
+- **Status:** approved
+- **Interface:** Managerul consultă și înregistrează tarife prin `GET/PUT /api/settings/instructor-pay/:id`. PUT adaugă o versiune și cere CSRF și Idempotency-Key UUID. `GET /api/reports/instructor-pay` expune raportul propriu instructorului și raportul global managerului. `GET /api/reports/occupancy` și `GET /api/reports/retention` cer rolul MANAGER. Parametrii și răspunsurile sunt descriși în [API](../../API.md#c-024--tarife-datate-și-rapoarte-lunare).
+- **Evidence:** D-074, D-075, [rapoarte](../../server/studio-reports.js) și [probe HTTP](../../test/studio-reports.api.test.js).
+- **Confirmed:** 2026-12-24
+
+## C-025 · Raport de expirare și remindere interne
+- **Status:** approved
+- **Interface:** `GET /api/reports/expiring-subscriptions?days=30` este disponibil managerului. `GET /api/me/expiry-reminders` expune notificările proprii pentru rolul activ MEMBER. Jobul persistă cel mult un reminder per abonament, expirare efectivă și prag. Notificările cu expirare depășită de o schimbare nu mai sunt afișate.
+- **Evidence:** D-076, [job și proiecții](../../server/expiry-reminders.js) și [probe HTTP](../../test/studio-reports.api.test.js).
+- **Confirmed:** 2026-12-24
+
+## C-026 · Achiziții plătite și rezervarea punctuală
+- **Status:** approved
+- **Interface:** Activarea prin `POST /api/members/:memberId/subscriptions` păstrează câmpul `subscription` și adaugă `payment`. Cererea valabilă include plata integrală. `POST /api/classes/:id/reservations` și `POST /api/waitlist/:id/confirm` întorc `paymentPending` la cererea punctuală. Recepția și managerul consultă cererile prin `GET /api/classes/:id/payment-requests` și confirmă încasarea integrală prin ruta existentă `POST /api/reservations/:id/single-session/collections`. Restul operațiilor de rezervare și acces rămân supuse D-064–D-073. Vezi [API](../../API.md#c-026--achiziții-plătite-și-rezervarea-punctuală).
+- **Evidence:** D-078 și [teste HTTP](../../test/payment-completion.api.test.js). Înlocuiește C-006 și C-019.
+- **Confirmed:** 2026-12-24
+
+## C-027 · Regularizări, restanțe și reconciliere
+- **Status:** approved
+- **Interface:** Managerul confirmă o decontare prin `POST /api/regularizations/:id/settlements`, cu sumă, monedă, CSRF și Idempotency-Key UUID. `GET /api/members/:memberId/receivables` expune personalului comercial situația membrului în limita vizibilității aprobate. Rutele istorice de reconciliere, restituire, încasare și istoricul existent continuă să consulte și să gestioneze înregistrările anterioare. Vezi [API](../../API.md#c-027--regularizări-restanțe-și-reconciliere).
+- **Evidence:** D-079 și [teste HTTP](../../test/payment-completion.api.test.js). Înlocuiește C-016 și C-018.
+- **Confirmed:** 2026-12-24
+
+## C-028 · Chitanțe demonstrative
+- **Status:** approved
+- **Interface:** `GET /api/financial-entries/:id/document.pdf` răspunde cu PDF pentru o încasare confirmată. Recepția și managerul pot consulta documentele, iar membrul le poate consulta numai pe cele proprii. Identificatorul documentului este stabil și derivă din identificatorul mișcării confirmate.
+- **Evidence:** D-077 și [teste HTTP](../../test/payment-completion.api.test.js).
 - **Confirmed:** 2026-12-24
 
 ## Consumed

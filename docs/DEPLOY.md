@@ -1,5 +1,45 @@
 # P35 — Deploy de producție
 
+## PR #29 și #30 · Integrare și deploy final · 24 decembrie 2026
+
+Titulara a confirmat backupul PostgreSQL manual înaintea integrării,
+verificarea arhivei, restaurarea în PostgreSQL izolat, eliminarea bazei
+temporare și calcularea SHA-256.
+
+- [PR #29](https://github.com/AndreeaZiduu/proiect2-web2/pull/29) a intrat în
+  `main` prin `375524ba2f9dea798e1ef8b6ca631c53d8df2649`, cu ramura păstrată.
+  [CI și GHCR](https://github.com/AndreeaZiduu/proiect2-web2/actions/runs/51598798485)
+  au trecut. Deploy-ul a fost omis cu `P35_DEPLOY_ENABLED=false`.
+- [PR #30](https://github.com/AndreeaZiduu/proiect2-web2/pull/30) a fost
+  mutat pe baza `main` și sincronizat prin merge la
+  `4f032a8950e961a03e24f5495d68991fddec36d5`. Diff-ul etapei 2 a rămas
+  identic. Au trecut [CI push](https://github.com/AndreeaZiduu/proiect2-web2/actions/runs/51599388858)
+  și [CI PR, cu secret-scan](https://github.com/AndreeaZiduu/proiect2-web2/actions/runs/51599391313).
+- După reactivarea comutatorului, PR-ul #30 a intrat în `main` prin
+  `0c564e03ec49df7cacdb34c5e9f00b87faf75f05`.
+  [CI](https://github.com/AndreeaZiduu/proiect2-web2/actions/runs/51599752547/job/159485337948),
+  [publicarea GHCR](https://github.com/AndreeaZiduu/proiect2-web2/actions/runs/51599752547/job/159486169496)
+  și [deploy-ul Lightsail](https://github.com/AndreeaZiduu/proiect2-web2/actions/runs/51599752547/job/159486739360)
+  au trecut. CI a raportat 699 de teste în 39 de fișiere. Imaginea este
+  etichetată cu SHA-ul final și are digestul
+  `sha256:2fc8942c4700b2ed69848ce81ca9a81bbe3c1a3541b942d95939d61a2d8b1f41`.
+
+Prisma a găsit 20 de migrări versionate și a aplicat cu succes, în ordine,
+cele trei migrări restante:
+
+1. `20261224000000_attendance`
+2. `20261224010000_studio_reports`
+3. `20261224020000_regularizations`
+
+Scriptul Lightsail a confirmat SHA-ul final după 5/5 smoke tests la
+[URL-ul public](https://p35-pilates.duckdns.org): `/health` 200, `/login` 200,
+`/api/me` anonim 401 și autentificarea ambelor conturi de test.
+`P35_DEPLOY_ENABLED` a rămas `true` la final.
+
+Dovezile acoperă livrarea tehnică. Demonstrația QR de pe telefon, validarea
+remunerației pe o lună reală, feedbackul clientului, Q-019 și acceptarea
+vizuală finală a PR #28 rămân deschise.
+
 ## PR #28 · Randarea interfețelor operaționale
 
 Titulara proiectului a confirmat verificarea manuală pe live a randării

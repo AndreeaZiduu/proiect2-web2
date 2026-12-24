@@ -26,7 +26,7 @@ Cookie: __Host-p35-csrf=<valoarea primită>
 
 3. După succes, solicită GET /api/me cu cookie-ul de sesiune. Serverul returnează exclusiv adresa contului. Exemplu fără sesiune: HTTP 401 și `{"error":"Autentifică-te pentru a continua."}`.
 
-Cookie-urile au HttpOnly, Secure, SameSite=Lax și Path=/. Răspunsurile API nu se păstrează în cache. JSON incorect produce 400, corpul peste 4 KiB produce 413, o rută API necunoscută produce 404. Erorile interne folosesc 500 cu mesaj generic. Rutele de studio urmează separat.
+Cookie-urile au HttpOnly, Secure, SameSite=Lax și Path=/. Răspunsurile API nu se păstrează în cache. JSON incorect produce 400, corpul peste 4 KiB produce 413, o rută API necunoscută produce 404. Erorile interne folosesc 500 cu mesaj generic. Rutele de studio și contractele curente sunt descrise mai jos.
 
 ## Roluri și deconectare · C-002
 
@@ -90,7 +90,7 @@ NOT_STARTED, ACTIVE, FROZEN, EXPIRED și REPLACED. Condițiile istorice necunosc
 
 În lanțurile convertite, istoricul include `rootSubscriptionId`, `sourceId` și `targetId` pentru identificarea legăturilor. O sursă REPLACED păstrează soldul istoric și are disponibil zero. Pe destinație, `purchasePrice` reprezintă tariful planului la acordare. Valoarea contractuală ajustată și încasarea efectivă se păstrează separat.
 
-C-006 și C-007 resping parametrii de interogare. Erorile includ 400 pentru
+Citirile C-007 resping parametrii de interogare. Erorile includ 400 pentru
 date invalide, 401 pentru sesiune absentă sau expirată, 403 pentru acces refuzat,
 404 pentru cont sau plan inexistent, 409 pentru membru indisponibil, plan
 incomplet sau conflict de cheie, 413 pentru corp peste 4 KiB și 500 pentru erori interne.
@@ -276,7 +276,7 @@ Recepția poate confirma upgrade și echivalență cu plată sau zero. Managerul
 
 La 409 `PREVIEW_STALE`, `reason` distinge condițiile schimbate (`CONDITIONS_CHANGED`) de suma acceptată incorect (`ACCEPTED_DIFFERENCE_MISMATCH`). Pentru o incompatibilitate comercială sau financiară care împiedică recalcularea, 422 păstrează motivul C-013. În ambele cazuri cereți o simulare validă și o nouă acceptare. Lipsa confirmării încasării pozitive produce 422 `PAYMENT_CONFIRMATION_REQUIRED`.
 
-După pierderea răspunsului, reluați cererea identică cu cheia inițială. Serverul reverifică accesul înainte de a restitui rezultatul inițial. Datele incompatibile, cheile asociate incidentelor și o nouă operație pe o sursă înlocuită produc 409. Anularea tranzacției nu anulează o încasare fizică. Verificați cheia înainte de orice reluare sau raportare conform C-018.
+După pierderea răspunsului, reluați cererea identică cu cheia inițială. Serverul reverifică accesul înainte de a restitui rezultatul inițial. Datele incompatibile, cheile asociate incidentelor și o nouă operație pe o sursă înlocuită produc 409. Anularea tranzacției nu anulează o încasare fizică. Verificați cheia înainte de orice reluare sau raportare conform C-027.
 
 Celelalte erori sunt 400 pentru cerere invalidă, 401 pentru sesiune absentă, 403 pentru acces refuzat, 404 pentru resursă inexistentă și 500 pentru eroare internă.
 
@@ -352,7 +352,7 @@ operațiuni.
 POST /api/subscriptions/:subscriptionId/freezes/preview simulează anulările
 și consecințele asupra creditelor. Trimite apoi `previewVersion` și
 `acceptReservationCancellations: true` la confirmare dacă există anulări.
-C-018 cere același acord la aprobarea retroactivă cu anulări viitoare.
+Reconcilierea C-027 cere același acord la aprobarea retroactivă cu anulări viitoare.
 
 C-013/C-014 acceptă `selectedReservationIds` pentru selecția rezervărilor
 transferate. Simularea prezintă `reservationsToTransfer` și
@@ -369,8 +369,9 @@ notificările persistate. Interfața poate reciti acest endpoint periodic și
 la revenirea în aplicație.
 
 POST /api/waitlist/:id/confirm confirmă o ofertă proprie activă, cu un corp gol
-pentru alegerea inițială sau o alegere nouă explicită. Locul și consumul se
-confirmă în aceeași tranzacție. POST /api/waitlist/:id/withdraw, cu un corp gol,
+pentru alegerea inițială sau o alegere nouă explicită. Cu abonament, locul și
+consumul se confirmă în aceeași tranzacție. O ședință punctuală returnează
+`paymentPending: true` până la confirmarea plății conform C-026. POST /api/waitlist/:id/withdraw, cu un corp gol,
 eliberează locul și încheie înscrierea. Scrierile cer CSRF și o cheie UUID
 `Idempotency-Key`. În caz de ofertă indisponibilă sau prioritate a listei
 serverul răspunde 409. Înscrierile temporar neeligibile sunt sărite la promovare,
@@ -418,7 +419,7 @@ O nouă scanare pentru o rezervare deja marcată prezentă returnează 409.
 
 Pentru restricție, ferestrele sunt durate de 24 de ore, raportate la finalul
 claselor cu neprezentări confirmate. Un nou prag atins poate prelungi restricția.
-Rezervările C-019 și înscrierile C-020 noi primesc 409
+Rezervările C-026 și înscrierile C-020 noi primesc 409
 `ADVANCE_BOOKING_RESTRICTED`. Ofertele active rămân confirmabile după regulile
 existente.
 
@@ -480,8 +481,9 @@ poate recupera emisia, iar cheia persistentă previne duplicatele.
 
 Acest contract înlocuiește regulile de achiziție C-006 și C-019. Pentru
 `POST /api/members/:memberId/subscriptions`, trimiteți `planId` și
-`payment: { amount, currency, evidence? }` după confirmarea plății.
-Suma și moneda trebuie să coincidă cu termenii citiți pe server. Răspunsul
+`payment: { amount, currency, evidence? }` după confirmarea plății. Ruta
+cere rolul activ MANAGER sau RECEPTIONIST, CSRF, originea autorizată și
+`Idempotency-Key` UUID. Suma și moneda trebuie să coincidă cu termenii citiți pe server. Răspunsul
 201 păstrează `subscription` și adaugă `payment`. O cerere fără plata
 integrală confirmată primește 422 `PAYMENT_CONFIRMATION_REQUIRED`.
 
@@ -503,6 +505,10 @@ sau parțiale. Se aplică protecțiile CSRF și idempotență. Pentru decontări
 anterioare se trimit momentul ISO `occurredAt`, `reason` și `evidence`.
 Răspunsul include identificatorul mișcării, sensul și soldul rămas.
 După o decontare parțială, același flux gestionează restul obligației.
+`GET /api/refunds` listează obligațiile, iar ruta istorică
+`POST /api/refunds/:refundId/settle` înregistrează o stingere unică integrală.
+După o decontare parțială, înregistrează plățile rămase prin
+`POST /api/regularizations/:id/settlements`.
 
 `GET /api/members/:memberId/receivables` întoarce `memberDebts`,
 `studioDebts`, `incidents`, `movements` și `contractualDeficits` cu

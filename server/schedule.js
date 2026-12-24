@@ -27,7 +27,7 @@ function clock(value) {
   return value;
 }
 
-function instant(date, time) {
+export function instant(date, time) {
   const civil = +dateValue(date) + (+time.slice(0, 2) * 60 + +time.slice(3)) * minuteMs;
   // Collect offsets around the requested civil time so a missing or repeated
   // local hour cannot silently move the class to a different instant.

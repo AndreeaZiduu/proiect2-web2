@@ -7,6 +7,8 @@ datasource db {
 }
 
 model Account {
+  instructorPayRates InstructorPayRate[] @relation("PayInstructor")
+  recordedPayRates   InstructorPayRate[] @relation("PayOperator")
   noShowPolicyChanges NoShowPolicyChange[]
   recordedAttendance AttendanceEvent[]
   closedAttendance   ClassAttendanceClosure[]
@@ -109,6 +111,7 @@ model SubscriptionPlan {
 }
 
 model Subscription {
+  expiryReminders ExpiryReminder[]
   correctionHistory ContractCorrection[] @relation("CorrectionRoot")
   correctedGrants ContractCorrection[] @relation("CorrectedGrant")
   creditEntries       SessionCreditEntry[]
@@ -596,4 +599,34 @@ model NoShowPolicyChange {
   recordedAt   DateTime @default(now()) @db.Timestamptz(3)
 
   @@id([operatorId, operationKey])
+}
+
+model InstructorPayRate {
+  id                           String   @id @default(uuid()) @db.Uuid
+  sequence                     BigInt   @unique @default(autoincrement())
+  instructorId                 String   @db.Uuid
+  instructor                   Account  @relation("PayInstructor", fields: [instructorId], references: [id], onDelete: Restrict)
+  operatorId                   String   @db.Uuid
+  operator                     Account  @relation("PayOperator", fields: [operatorId], references: [id], onDelete: Restrict)
+  operationKey                 String   @db.Uuid
+  effectiveFrom                DateTime @db.Date
+  recordedAt                   DateTime @db.Timestamptz(3)
+  mode                         String
+  rate                         Decimal  @db.Decimal
+  lateCancellationMinutes      Int
+  lateCancellationCompensation Decimal  @db.Decimal
+  demonstration                Boolean
+
+  @@unique([operatorId, operationKey])
+  @@index([instructorId, effectiveFrom, sequence])
+}
+
+model ExpiryReminder {
+  subscriptionId  String       @db.Uuid
+  subscription    Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  effectiveExpiry DateTime     @db.Date
+  leadDays        Int
+  generatedAt     DateTime     @db.Timestamptz(3)
+
+  @@id([subscriptionId, effectiveExpiry, leadDays])
 }

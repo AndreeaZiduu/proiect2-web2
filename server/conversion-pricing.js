@@ -14,15 +14,19 @@ function subtract(a, b) {
     a.denominator * b.denominator);
 }
 
+// Division truncates toward zero. Round the magnitude, then restore the sign.
+export function roundBani(numerator, denominator) {
+  const magnitude = numerator < 0n ? -numerator : numerator;
+  const rounded = (2n * magnitude + denominator) / (2n * denominator);
+  return numerator < 0n ? -rounded : rounded;
+}
+
 function settle(difference, previousRemainder) {
   const { numerator: n, denominator: d } = previousRemainder;
   if (2n * n < -d || 2n * n > d) throw new Error('INVALID_REMAINDER');
   const adjusted = subtract(difference, fraction(-n, d));
   const { numerator, denominator } = adjusted;
-  const magnitude = numerator < 0n ? -numerator : numerator;
-  // Integer division truncates toward zero. Round the magnitude, then restore the sign.
-  const rounded = (2n * magnitude + denominator) / (2n * denominator);
-  const settlement = numerator < 0n ? -rounded : rounded;
+  const settlement = roundBani(numerator, denominator);
   return {
     previousRemainder, settlement, remainder: subtract(adjusted, fraction(settlement)),
     financialAction: settlement > 0n ? 'COLLECT' : settlement < 0n ? 'REFUND' : 'NONE',

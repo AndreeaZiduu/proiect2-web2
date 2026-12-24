@@ -420,3 +420,47 @@ existente.
 `{ notices: [{ reservationId, occurrenceId, revisionId, recordedAt, startsAt,
 durationMinutes, roomId, instructorId }] }`. Sunt returnate numai notificările
 rezervărilor titularului, în ordine descrescătoare a momentului înregistrării.
+
+## C-024 · Tarife datate și rapoarte lunare
+
+Managerul consultă versiunile prin `GET /api/settings/instructor-pay/:id` și
+înregistrează o versiune cu `PUT`, CSRF și cheie de idempotență UUID. Exemplu
+demonstrativ:
+
+```json
+{
+  "effectiveFrom": "2028-01-01",
+  "mode": "HOURLY",
+  "rate": "45.01",
+  "lateCancellationMinutes": 1440,
+  "lateCancellationCompensation": "18.50",
+  "demonstration": true
+}
+```
+
+Metoda implicită este `PARTICIPANT`. Pragul implicit este 1440 de minute.
+Versiunile sunt ordonate după data aplicabilă clasei și ordinea înregistrării.
+Sumele sunt în RON, exprimate cu două zecimale. Remunerația orară se
+rotunjește o singură dată pe clasă și totalul însumează sumele rezultate.
+Un tarif indisponibil este semnalat prin `RATE_MISSING` și total `null`.
+
+`GET /api/reports/instructor-pay?month=2028-02` include `asOf` pentru
+reproducere, instructorii, totalul și liniile pe clasă. Managerul poate filtra
+cu `instructorId`. Instructorul vede numai rezultatul propriu.
+
+`GET /api/reports/occupancy?month=2028-02` include rânduri pe clasă și agregare
+pe ora locală. Agregatele împart totalul persoanelor la suma capacităților.
+Clasele anulate ies din ocupare. Valoarea efectivă este disponibilă după
+închidere. `GET /api/reports/retention?month=2028-02` include dimensiunile
+cohortelor, numărul de reveniri și raportul dintre reveniri și cohorta lunii
+precedente. Raporturile folosesc șiruri zecimale cu patru poziții sau `null`
+când numitorul este zero. Ambele rute cer rolul activ MANAGER.
+
+## C-025 · Raportul expirărilor și reminderele
+
+`GET /api/reports/expiring-subscriptions?days=30` cere rol activ MANAGER.
+Orizontul acceptat este între 1 și 366 de zile, inclusiv ziua calculată la
+capăt. `GET /api/me/expiry-reminders` returnează `{ reminders }` pentru
+membrul din sesiune. Jobul pornește automat și verifică pragurile 7, 3 și
+1 în ziua locală, începând la 09:00 Europe/Bucharest. O repornire în aceeași zi
+poate recupera emisia, iar cheia persistentă previne duplicatele.

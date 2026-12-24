@@ -145,3 +145,19 @@ Verificarea restricției, compunerea listelor de așteptare și scrierile de
 prezență se serializează cu blocajul comun al orarului. Când operațiunea
 blochează și membrul, blocajul membrului precede orarul. `BookingScheduleNotice`
 leagă notificarea de revizia clasei și de rezervare, în tranzacția reviziei.
+
+### Remunerație, rapoarte și remindere · D-074–D-076, C-024–C-025
+
+`feat/p35-reports-finance` pornește din `2573f76` de pe
+`feat/p35-access-attendance`, commitul verificat în CI al PR #29.
+Modificările etapei 2 se livrează separat de PR #29.
+
+Rapoartele folosesc închiderea clasei și ultima versiune a prezenței cunoscută
+la momentul raportării. `InstructorPayRate` păstrează versiunile și ordinea
+scrierilor, fără tarife deduse pentru instructorii existenți. Raportul de plată
+reproduce calculul pentru data de referință furnizată. Rapoartele de ocupare și
+retenție folosesc lunile calendaristice ale studioului.
+
+Jobul de expirare refolosește calculul de valabilitate al abonamentelor și
+persistă notificările în `ExpiryReminder`. După o schimbare a expirării,
+citirea filtrată de titular nu mai afișează notificarea cu vechiul termen.

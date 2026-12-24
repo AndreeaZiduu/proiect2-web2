@@ -1,3 +1,4 @@
+import { studioReportRoutes } from './studio-reports.js';
 import { attendanceRoutes } from './attendance.js';
 import { waitlistRoutes } from './waitlist.js';
 import { randomUUID } from 'node:crypto';
@@ -150,6 +151,7 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
   reservationRoutes(app, db, authenticated, csrf);
   waitlistRoutes(app, db, authenticated, csrf);
   attendanceRoutes(app, db, authenticated, csrf, authSecret);
+  studioReportRoutes(app, db, authenticated, csrf);
 
   app.get('/api/me', authenticated, (_request, response) => {
     response.json({ email: response.locals.context.email });

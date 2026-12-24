@@ -26,6 +26,8 @@
 - C-020 · Lista de așteptare și ofertele de loc · provided
 - C-022 · Card QR, prezență și restricții de rezervare · provided
 - C-023 · Notificările rezervărilor reprogramate · provided
+- C-024 · Tarife datate și rapoarte lunare · provided
+- C-025 · Raport de expirare și remindere interne · provided
 
 ### [Conversii](contracts/conversii.md)
 - C-013 · Simularea conversiei · provided
@@ -149,6 +151,18 @@ C-001 și D-005 rămân doar pentru istoricul prototipului local.
 - **Status:** approved
 - **Interface:** `GET /api/me/reservation-notices` întoarce notificările interne persistate ale titularului MEMBER, cu rezervarea, instanța, revizia, noul început și resursele afectate. Reprogramarea le înscrie în aceeași tranzacție ca schimbarea confirmată.
 - **Evidence:** D-064, [orar](../../server/schedule.js), [citire](../../server/reservations.js) și [test HTTP](../../test/attendance.api.test.js).
+- **Confirmed:** 2026-12-24
+
+## C-024 · Tarife datate și rapoarte lunare
+- **Status:** approved
+- **Interface:** Managerul consultă și înregistrează tarife prin `GET/PUT /api/settings/instructor-pay/:id`. PUT adaugă o versiune și cere CSRF și Idempotency-Key UUID. `GET /api/reports/instructor-pay` expune raportul propriu instructorului și raportul global managerului. `GET /api/reports/occupancy` și `GET /api/reports/retention` cer rolul MANAGER. Parametrii și răspunsurile sunt descriși în [API](../../API.md#c-024--tarife-datate-și-rapoarte-lunare).
+- **Evidence:** D-074, D-075, [rapoarte](../../server/studio-reports.js) și [probe HTTP](../../test/studio-reports.api.test.js).
+- **Confirmed:** 2026-12-24
+
+## C-025 · Raport de expirare și remindere interne
+- **Status:** approved
+- **Interface:** `GET /api/reports/expiring-subscriptions?days=30` este disponibil managerului. `GET /api/me/expiry-reminders` expune notificările proprii pentru rolul activ MEMBER. Jobul persistă cel mult un reminder per abonament, expirare efectivă și prag. Notificările cu expirare depășită de o schimbare nu mai sunt afișate.
+- **Evidence:** D-076, [job și proiecții](../../server/expiry-reminders.js) și [probe HTTP](../../test/studio-reports.api.test.js).
 - **Confirmed:** 2026-12-24
 
 ## Consumed

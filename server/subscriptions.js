@@ -226,6 +226,18 @@ async function activateInTransaction(tx, accountId, planId, instant, id, context
 // Never substitute current catalog values for unknown legacy purchase terms.
 export async function listSubscriptions(db, accountId, date, subscriptionId = null) {
   if (!isUuid(accountId)) throw new Error('MEMBER_REQUIRED');
+  return subscriptionRows(db, accountId, date, subscriptionId);
+}
+
+export async function effectiveSubscriptionExpiries(db, date, through, accountId = null) {
+  const rows = await subscriptionRows(db, accountId, date, null);
+  return rows.filter(row => !row.replacedAt && row.state !== 'NOT_STARTED' &&
+    row.effectiveExpiry >= date && row.effectiveExpiry <= through)
+    .map(row => ({ subscriptionId: row.id, memberId: row.accountId, planId: row.planId,
+      effectiveExpiry: row.effectiveExpiry }));
+}
+
+async function subscriptionRows(db, accountId, date, subscriptionId) {
   day(date);
   // A concurrent purchase and freeze must appear together or neither should appear.
   const rows = await db.$queryRaw`
@@ -248,7 +260,12 @@ export async function listSubscriptions(db, accountId, date, subscriptionId = nu
     ) prior ON true
     LEFT JOIN "SubscriptionConversion" incoming ON incoming."targetId" = s.id
     LEFT JOIN "SubscriptionConversion" outgoing ON outgoing."sourceId" = s.id
-    WHERE s."accountId" = ${accountId}::uuid AND (${subscriptionId}::uuid IS NULL OR s.id = ${subscriptionId}::uuid)
+    WHERE (${accountId}::uuid = s."accountId" OR
+      (${accountId}::uuid IS NULL AND s."replacedAt" IS NULL AND EXISTS (
+        SELECT 1 FROM "Account" a JOIN "AccountRole" r ON r."accountId"=a.id
+        WHERE a.id=s."accountId" AND a.enabled AND r.role='MEMBER'
+      )))
+      AND (${subscriptionId}::uuid IS NULL OR s.id = ${subscriptionId}::uuid)
     ORDER BY s."startDate" DESC, s.id ASC`;
   return rows.map(({ history, correctedBase, correctedExpiry, correctedDays, correctedNumerator, correctedDenominator, ...row }) => {
     if (correctedBase) row.originalExpiryDate = correctedBase;

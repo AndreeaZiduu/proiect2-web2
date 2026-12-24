@@ -1,3 +1,4 @@
+import { startRecurringJob } from './recurring-job.js';
 import { advanceBookingBlocked } from './no-shows.js';
 import { lockOperator, permits } from './authorization.js';
 import { lockSettings } from './consumption-settings.js';
@@ -176,21 +177,8 @@ export async function runWaitlistJob(db, clock = () => new Date()) {
 }
 
 export function startWaitlistJob(db, log = console, interval = 2000) {
-  let stopped = false, timer;
-  let running = Promise.resolve();
-  function tick() {
-    running = runWaitlistJob(db).catch(error => {
-      log.error('P35 waitlist job failed', error.code ?? error.name);
-    }).finally(() => {
-      if (!stopped) timer = setTimeout(tick, interval);
-    });
-  }
-  tick();
-  return async () => {
-    stopped = true;
-    clearTimeout(timer);
-    await running;
-  };
+  return startRecurringJob(() => runWaitlistJob(db),
+    error => log.error('P35 waitlist job failed', error.code ?? error.name), interval);
 }
 
 function requireMemberRole(context) {

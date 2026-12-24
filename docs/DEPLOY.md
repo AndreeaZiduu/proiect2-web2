@@ -1,5 +1,13 @@
 # P35 — Deploy de producție
 
+## PR #28 · Randarea interfețelor operaționale
+
+Titulara proiectului a confirmat verificarea manuală pe live a randării
+ecranelor MANAGER (orar) și MEMBER (rezervări). Codul de referință este
+merge-ul PR #28, `3a2a8a1f8985e7d8bc60b0876db36afaf32b1ae5`.
+Confirmarea nu include identificatorul imaginii rulate sau o probă live
+a operațiunilor de scriere. Acceptarea vizuală finală rămâne deschisă.
+
 ## Etapa 4 · verificare backend și deploy · 22 decembrie 2026
 
 Titulara proiectului a confirmat deploy-ul imaginii

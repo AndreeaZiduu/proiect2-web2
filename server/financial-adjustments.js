@@ -1,4 +1,4 @@
-import { scheduledUseStart } from './class-timing.js';
+import { attendanceEvidence, attendanceHistory, scheduledUseStart } from './class-timing.js';
 import { lockSchedule } from './schedule-lock.js';
 import { activeBookingsForGrant, applyBookingCancellations } from './reservations.js';
 import { refundable } from './subscription-selection.js';
@@ -58,7 +58,7 @@ async function evaluate(tx, accountId, rootSubscriptionId, request, asOf, secret
   const rows = await tx.subscription.findMany({ where: { accountId, rootSubscriptionId }, orderBy: { id: 'asc' },
     include: { ...financialRelations, freezes: { orderBy: { id: 'asc' } },
       creditEntries: { orderBy: { id: 'asc' },
-        include: { allocation: { include: { reservation: { include: {
+        include: { allocation: { include: { attendanceEvents: attendanceHistory, reservation: { include: {
           occurrence: { include: { revisions: { select: { recordedAt: true, before: true } } } },
         } } } } } } } });
   const others = await tx.subscriptionFreeze.findMany({ where: { processedAt: null, subscription: { accountId },
@@ -67,11 +67,15 @@ async function evaluate(tx, accountId, rootSubscriptionId, request, asOf, secret
     request, asOf);
   const tip = result.corrected.subscriptions.at(-1);
   const bookings = await activeBookingsForGrant(tx, tip.subscriptionId);
-  const affected = bookings.filter(({ reservation }) => {
+  const affected = bookings.filter(({ reservation, use, attendanceEvents }) => {
     const { startsAt } = reservation.occurrence;
     const date = studioDate(startsAt);
-    return startsAt > asOf && (date < tip.startDate || date >= tip.effectiveExpiryDate ||
-      tip.freezes.some(f => f.startDate <= date && date < f.endExclusive));
+    const incompatible = date < tip.startDate || date >= tip.effectiveExpiryDate ||
+      tip.freezes.some(f => f.startDate <= date && date < f.endExclusive);
+    if (incompatible && attendanceEvidence({ ...use, allocation: { attendanceEvents, reservation } }, asOf)?.accessedAt) {
+      throw new Error('AMBIGUOUS_ACCESS');
+    }
+    return startsAt > asOf && incompatible;
   }).map(({ id: allocationId, reservation, use }) => ({
     allocationId, reservationId: reservation.id, occurrenceId: reservation.occurrenceId, useId: use.id,
     startsAt: reservation.occurrence.startsAt.toISOString(),

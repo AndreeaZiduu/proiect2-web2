@@ -1,3 +1,5 @@
+import { attendanceHistory } from './class-timing.js';
+import { advanceBookingBlocked } from './no-shows.js';
 import { completeOffer, verifyWaitlistPlace } from './waitlist.js';
 import { lockSchedule } from './schedule-lock.js';
 import { cancelSingleSession, collectSingleSession, singleSessionTerms } from './single-session.js';
@@ -68,7 +70,9 @@ function book(db, context, occurrenceId, body, operationKey, offerId = null) {
     if (!occurrence) throw new Error('NOT_FOUND');
     if (occurrence.cancelledAt || occurrence.startsAt <= new Date()) throw new Error('CLASS_UNAVAILABLE');
     const active = { cancelledAt: null };
-    const offer = await verifyWaitlistPlace(tx, occurrence, memberId, offerId, new Date(), policy);
+    const instant = new Date();
+    if (!offerId && await advanceBookingBlocked(tx, memberId, instant)) throw new Error('ADVANCE_BOOKING_RESTRICTED');
+    const offer = await verifyWaitlistPlace(tx, occurrence, memberId, offerId, instant, policy);
     if (await tx.reservation.findFirst({ where: { ...active, memberId, occurrence: {
       startsAt: { lt: occurrence.endsAt }, endsAt: { gt: occurrence.startsAt },
     } } })) throw new Error('RESERVATION_CONFLICT');
@@ -151,7 +155,7 @@ export function reservationRoutes(app, db, authenticated, csrf) {
         const code = error.code === 'P2002' ? 'KEY_CONFLICT' : error.message;
         const statuses = { INVALID_REQUEST: 400, ACCESS_DENIED: 403, NOT_FOUND: 404,
           CLASS_UNAVAILABLE: 409, CLASS_FULL: 409, RESERVATION_CONFLICT: 409, KEY_CONFLICT: 409,
-          ALREADY_CANCELLED: 409, WAITLIST_PRIORITY: 409, OFFER_UNAVAILABLE: 409, INELIGIBLE: 422, MEMBER_REQUIRED: 422, SUBSCRIPTION_REPLACED: 422 };
+          ALREADY_CANCELLED: 409, ADVANCE_BOOKING_RESTRICTED: 409, WAITLIST_PRIORITY: 409, OFFER_UNAVAILABLE: 409, INELIGIBLE: 422, MEMBER_REQUIRED: 422, SUBSCRIPTION_REPLACED: 422 };
         if (!Object.hasOwn(statuses, code)) throw error;
         res.status(statuses[code]).json({ code });
       }
@@ -159,6 +163,7 @@ export function reservationRoutes(app, db, authenticated, csrf) {
   }
   app.get('/api/classes/:id/reservations', authenticated, handler(200,
     (_db, context, id) => listClassReservations(db, context, id), true));
+  app.get('/api/me/reservation-notices', authenticated, handler(200, listOwnNotices, true));
   app.get('/api/me/reservations', authenticated, handler(200,
     (_db, context) => listOwnReservations(db, context), true));
   app.post('/api/classes/:id/reservations', authenticated, csrf, handler(201, book));
@@ -180,7 +185,7 @@ export function reservationSelection(ids) {
 export async function activeBookingsForGrant(tx, subscriptionId) {
   return tx.reservationAllocation.findMany({
     where: { endedAt: null, use: { subscriptionId }, reservation: { cancelledAt: null } },
-    include: { use: true, reservation: { include: { occurrence: true } } },
+    include: { use: true, attendanceEvents: attendanceHistory, reservation: { include: { occurrence: true } } },
     orderBy: { reservationId: 'asc' },
   });
 }
@@ -316,6 +321,17 @@ export async function listClassReservations(db, context, occurrenceId) {
   }, { isolationLevel: 'RepeatableRead' });
 }
 
+async function listOwnNotices(db, context) {
+  if (!permits(context, ['MEMBER'])) throw new Error('ACCESS_DENIED');
+  return db.$transaction(async tx => {
+    if (!await lockOperator(tx, context)) throw new Error('ACCESS_DENIED');
+    const rows = await tx.bookingScheduleNotice.findMany({ where: { reservation: { memberId: context.accountId } },
+      orderBy: [{ revision: { recordedAt: 'desc' } }, { revisionId: 'asc' }, { reservationId: 'asc' }],
+      include: { revision: { select: { occurrenceId: true, recordedAt: true } } } });
+    return { notices: rows.map(({ revision, ...row }) => ({ ...row, ...revision })) };
+  }, { isolationLevel: 'RepeatableRead' });
+}
+
 export async function listOwnReservations(db, context) {
   if (!permits(context, ['MEMBER'])) throw new Error('ACCESS_DENIED');
   return db.$transaction(async tx => {
@@ -330,11 +346,14 @@ export async function listOwnReservations(db, context) {
 
 export async function validateBookingChanges(tx, row, proposed) {
   const bookings = await tx.reservation.findMany({ where: { occurrenceId: row.id, cancelledAt: null },
-    include: { allocations: activeAllocation, singleSession: { include: { plan: { select: { type: true } } } } } });
+    include: { allocations: activeAllocation, singleSession: { include: { plan: { select: { type: true } } } },
+      attendanceEvents: { orderBy: { sequence: 'desc' }, take: 1, select: { status: true } } } });
   if (proposed.capacity < bookings.length) throw new Error('RESERVATION_CONFLICT');
   if (!bookings.length || (proposed.serviceId === row.serviceId && +proposed.startsAt === +row.startsAt &&
       proposed.durationMinutes === row.durationMinutes)) return bookings.length;
-  if (proposed.serviceId !== row.serviceId) throw new Error('RESERVATION_CONFLICT');
+  if (proposed.serviceId !== row.serviceId || bookings.some(booking => booking.attendanceEvents[0]?.status === 'PRESENT')) {
+    throw new Error('RESERVATION_CONFLICT');
+  }
   const date = studioDate(proposed.startsAt);
   for (const booking of bookings) {
     if (await tx.reservation.findFirst({ where: { id: { not: booking.id }, cancelledAt: null,

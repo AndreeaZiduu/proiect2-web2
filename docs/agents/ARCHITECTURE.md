@@ -129,3 +129,19 @@ C-010 citește într-o tranzacție REPEATABLE READ achiziția, înghețările ș
 Scrierile folosesc READ COMMITTED pentru ca recitirea după așteptare să vadă modificările confirmate. Ordinea comună este cheia operației, membrul, setările unde se aplică, abonamentele vizate în ordinea ID și reverificarea permisiunilor. C-006 și C-011 țin un blocaj partajat pe rândul unic al politicii. C-012 îl blochează exclusiv înaintea scrierii. Activările membrilor diferiți pot rula simultan. C-006 verifică întâi dacă există deja confirmarea pentru acea cheie. C-008 continuă să blocheze doar abonamentul vizat după membru.
 
 C-011 primește tranzacția apelantului pentru ca rezervarea și utilizarea să aibă același rezultat la rollback. Identificatorul rezervării este momentan o referință internă. Legătura cu instanța, rezervarea reală și reconcilierea rezervărilor după o înghețare ulterioară aparțin etapei calendarului. Nu există rute de modificare manuală a soldului.
+
+### Acces și prezențe · D-072, D-073, C-022, C-023
+
+Cardul QR transportă tokenul HMAC de scurtă durată emis pentru rolul activ
+MEMBER. Biblioteca `qrcode` convertește tokenul în imagine PNG. Drepturile
+sunt verificate în Express la scanare, cu alocarea existentă și ferestrele
+cumpărate. `AttendanceEvent` păstrează scanarea, neprezentarea constatată la
+închidere sau corecția managerială, în ordine și cu referință la alocare.
+`ClassAttendanceClosure` păstrează confirmarea clasei ținute. Migrarea nu
+atribuie retroactiv prezențe claselor existente. Conversia și reconstrucția
+citesc dovada cunoscută la momentul operației.
+
+Verificarea restricției, compunerea listelor de așteptare și scrierile de
+prezență se serializează cu blocajul comun al orarului. Când operațiunea
+blochează și membrul, blocajul membrului precede orarul. `BookingScheduleNotice`
+leagă notificarea de revizia clasei și de rezervare, în tranzacția reviziei.

@@ -1,3 +1,4 @@
+import { advanceBookingBlocked } from './no-shows.js';
 import { lockOperator, permits } from './authorization.js';
 import { lockSettings } from './consumption-settings.js';
 import { lockSchedule } from './schedule-lock.js';
@@ -52,6 +53,10 @@ export async function eligibleForOffer(tx, occurrence, entry, policy, strict = f
   }
 }
 
+async function eligibleForNewOffer(tx, occurrence, entry, policy, now) {
+  return !await advanceBookingBlocked(tx, entry.memberId, now) && await eligibleForOffer(tx, occurrence, entry, policy);
+}
+
 async function changeEntry(tx, entry, occurrence, now, status, extra = {}) {
   const pending = active.includes(status);
   return tx.waitlistEntry.update({ where: { id: entry.id }, data: {
@@ -95,7 +100,7 @@ export async function verifyWaitlistPlace(tx, occurrence, memberId, offerId, now
   }
   if (booked + held.length >= occurrence.capacity) throw new Error('CLASS_FULL');
   for (const entry of waiting) {
-    if (await eligibleForOffer(tx, occurrence, entry, policy)) throw new Error('WAITLIST_PRIORITY');
+    if (await eligibleForNewOffer(tx, occurrence, entry, policy, now)) throw new Error('WAITLIST_PRIORITY');
   }
   return null;
 }
@@ -149,7 +154,7 @@ async function promoteOccurrence(db, occurrenceId, clock) {
     let count = 0;
     for (const entry of waiting) {
       if (remaining <= 0) break;
-      if (!await eligibleForOffer(tx, occurrence, entry, policy)) continue;
+      if (!await eligibleForNewOffer(tx, occurrence, entry, policy, now)) continue;
       const offeredAt = clock();
       const expiresAt = offerDeadline(settings, offeredAt, occurrence.startsAt);
       if (!expiresAt) break;
@@ -230,6 +235,7 @@ function signup(db, context, occurrenceId, body, signupKey) {
     if (!occurrence) throw new Error('NOT_FOUND');
     const now = new Date();
     if (occurrence.cancelledAt || occurrence.startsAt <= now) throw new Error('CLASS_UNAVAILABLE');
+    if (await advanceBookingBlocked(tx, memberId, now)) throw new Error('ADVANCE_BOOKING_RESTRICTED');
     const { held, waiting } = await currentEntries(tx, occurrence, now, policy, await activeEntries(tx, occurrenceId));
     if ([...held, ...waiting].some(entry => entry.memberId === memberId)) throw new Error('ALREADY_WAITLISTED');
     if (!await eligibleForOffer(tx, occurrence, { memberId, selectedId, singleSessionPlanId }, policy, true)) {
@@ -238,7 +244,7 @@ function signup(db, context, occurrenceId, body, signupKey) {
     if (await countBookings(tx, occurrenceId) + held.length < occurrence.capacity) {
       let priority = false;
       for (const row of waiting) {
-        if (await eligibleForOffer(tx, occurrence, row, policy)) { priority = true; break; }
+        if (await eligibleForNewOffer(tx, occurrence, row, policy, now)) { priority = true; break; }
       }
       if (!priority) throw new Error('CLASS_HAS_SPACE');
     }
@@ -310,7 +316,7 @@ export function waitlistRoutes(app, db, authenticated, csrf) {
     } catch (error) {
       const code = error.code === 'P2002' ? 'KEY_CONFLICT' : error.message;
       const statuses = { INVALID_REQUEST: 400, ACCESS_DENIED: 403, NOT_FOUND: 404, INELIGIBLE: 422,
-        ALREADY_WAITLISTED: 409, CLASS_HAS_SPACE: 409, CLASS_UNAVAILABLE: 409, KEY_CONFLICT: 409,
+        ALREADY_WAITLISTED: 409, ADVANCE_BOOKING_RESTRICTED: 409, CLASS_HAS_SPACE: 409, CLASS_UNAVAILABLE: 409, KEY_CONFLICT: 409,
         OFFER_UNAVAILABLE: 409 };
       if (!Object.hasOwn(statuses, code)) throw error;
       response.status(statuses[code]).json({ code });

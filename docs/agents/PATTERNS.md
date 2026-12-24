@@ -13,6 +13,7 @@
 - PATTERN-006 · Reverificarea permisiunilor în tranzacția de business · candidate
 - PATTERN-007 · Verificarea așteptării unei scrieri concurente · candidate
 - PATTERN-008 · Verificarea rollback-ului prin constrângeri PostgreSQL · candidate
+- PATTERN-009 · Dovezi operaționale versionate · candidate
 
 ---
 
@@ -50,3 +51,8 @@
 - **Status:** candidate
 - **How:** Într-o schemă de test izolată, adaugă temporar CHECK (false) NOT VALID pe tabela unde trebuie să eșueze scrierea. Compară starea înainte și după refuz, elimină constrângerea în finally și verifică reluarea cu aceeași cheie. Nu modifica fluxul de producție.
 - **Example:** [Confirmarea conversiilor](../../test/conversions.api.test.js)
+
+## PATTERN-009 · Dovezi operaționale versionate
+- **Status:** candidate
+- **How:** Păstrează evenimentul inițial și adaugă corecțiile cu operator, motiv, ordine și moment. Pentru o reconstituire la o dată anterioară, selectează numai versiunile cunoscute atunci. Validează asocierea cu înregistrarea economică aplicabilă la momentul operației.
+- **Example:** [Prezență și corecții](../../server/attendance.js), [citirea istorică](../../server/class-timing.js).

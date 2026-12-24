@@ -26,3 +26,18 @@ export function scheduledUseStart(use, asOf) {
   }
   return start;
 }
+
+// An attendance correction is evidence from the time it was recorded. Replay
+// retains the state that was known at the reference instant.
+export const attendanceHistory = {
+  orderBy: { sequence: 'desc' },
+  select: { status: true, source: true, recordedAt: true },
+};
+
+export function attendanceEvidence(use, asOf) {
+  const event = use.allocation?.attendanceEvents?.find(row => row.recordedAt <= asOf);
+  if (!event) return null;
+  return { accessedAt: event.status === 'PRESENT'
+    ? (event.source === 'SCAN' ? event.recordedAt : scheduledUseStart(use, asOf))
+    : null };
+}

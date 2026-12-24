@@ -146,8 +146,17 @@ function updateCandidate(row, input) {
 async function revise(tx, row, data, context) {
   const booked = await validateBookingChanges(tx, row, data);
   await reconcileWaitlistScheduleChange(tx, row, data, booked);
-  await tx.classRevision.create({ data: { occurrenceId: row.id, operatorId: context.accountId,
+  const revision = await tx.classRevision.create({ data: { occurrenceId: row.id, operatorId: context.accountId,
     recordedAt: new Date(), before: JSON.parse(JSON.stringify(row)) } });
+  if (booked && (['roomId', 'instructorId', 'durationMinutes', 'serviceId'].some(field => row[field] !== data[field]) ||
+      +row.startsAt !== +data.startsAt)) {
+    const reservations = await tx.reservation.findMany({ where: { occurrenceId: row.id, cancelledAt: null },
+      select: { id: true } });
+    const { startsAt, durationMinutes, roomId, instructorId } = data;
+    await tx.bookingScheduleNotice.createMany({ data: reservations.map(reservation => ({
+      reservationId: reservation.id, revisionId: revision.id, startsAt, durationMinutes, roomId, instructorId,
+    })) });
+  }
   return tx.classOccurrence.update({ where: { id: row.id }, data });
 }
 

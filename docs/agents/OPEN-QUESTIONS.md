@@ -27,6 +27,7 @@
 - Q-016 · Cum normalizăm datele și aplicăm limitele înghețărilor? · _answered_
 - Q-017 · Cum demonstrăm plata în funcție de prezenți dacă NOR plătește pe oră? · _investigating_
 - Q-018 · Cum se aplică cerințele academice când practica NOR diferă? · _answered_
+- Q-021 · Cum migrăm plata integrală și decontările parțiale ale regularizărilor? · _investigating_
 
 ### [Conversii](questions/conversii.md)
 - Q-019 · Ce convenție de durată și ce demonstrație a upgrade-ului lunar așteaptă evaluatorul? · _investigating_
@@ -109,6 +110,7 @@
 - **Partial answer:** Credit consumat la rezervare și păstrat ca debit la neprezentare, anulare fără pierdere cu 24 de ore înainte, acceptare manuală a listei la NOR (1, 4d, 5c, D-017, D-020). Vezi [interviul](../../INTERVIEW.md).
 - **Produs:** D-034 stabilește restituirea unică la minimum 24 de ore efective și păstrarea debitării sub prag.
 - **Etapa 4:** În etapa rezervărilor, numai rezervările sursei se reconciliază. Sub 24 ore păstrarea este obligatorie, iar incompatibilitatea blochează conversia. La exact 24 ore aplicăm D-034. Verificăm valabilitatea și întreaga clasă off-peak. Dacă locurile eligibile depășesc drepturile destinației, clienta alege ce păstrează, fără anulare cronologică automată. Neutralizăm doar debitarea transferabilă a sursei și alocăm o singură dată pe destinație, păstrând penalizările. Până la integrare blocăm cazurile ambigue.
+- **Etapa 1:** D-073 fixează politica AMA Pilates, inclusiv limita implicită și păstrarea ofertelor active. Întrebările despre practica NOR rămân deschise.
 - **Blocks:** Cum reconciliem rezervările viitoare după o înghețare nouă? Ce tratament confirmă NOR la limită și sub prag? Există excepții medicale? Care sunt ordinea promovării, termenul de confirmare și acțiunea la expirare?
 - **Who answers:** Titulara proiectului
 
@@ -149,6 +151,7 @@
 - **Status:** investigating
 - **Evidence:** [Interviu](../../INTERVIEW.md), răspunsurile 1, 4e și 5d. Catalog P35, pp. 100–101.
 - **Partial answer:** Profesorul permite configurarea ambelor metode, pe oră și în funcție de participanți. Calculul după participanți trebuie să funcționeze integral și să fie activ implicit (Q-018).
+- **Etapa 2:** D-074 fixează algoritmii, regulile AMA Pilates și accesul la raport. Validarea unei luni reale rămâne deschisă.
 - **Blocks:** Cum reflectăm prezențele efective în formula academică P35-TW11, validarea P35-F19 și demonstrarea raportului lunar, separat de practica din Q-014?
 - **Who answers:** Titulara proiectului, cu profesorul dacă este necesară interpretarea cerinței academice.
 
@@ -159,3 +162,9 @@
 - **Evidence:** Clarificările profesorului din 17.12.2026, comunicate în rezumat de titulara proiectului. Aceste reguli academice nu provin din interviul cu managera NOR.
 - **Who answers:** Profesorul, prin titulara proiectului
 - **Confirmed:** 2026-12-17
+
+## Q-021 · Cum migrăm plata integrală și decontările parțiale ale regularizărilor?
+- **Status:** investigating
+- **Partial answer:** Titulara a aprobat în F plata integrală a achizițiilor și diferențelor comerciale uzuale, cu decontări integrale sau parțiale permise pentru regularizările ulterioare în ambele sensuri. D-077 consemnează documentele și vizibilitatea. Nu modificăm încasările originale și nu deducem scadențe lipsă.
+- **Blocks:** C-006 și C-018 separă activarea de încasare. C-019 și D-068 permit încasarea punctuală ulterioară și păstrarea unei sume datorate. C-016, D-047 și D-053 au o singură stingere integrală, iar D-057 și C-018 sting integral ajustările pozitive. Este necesară aprobarea explicită a propunerii de supersedare și a modificărilor de contract înaintea schimbărilor financiare. Independența etapei de acces este păstrată.
+- **Who answers:** Titulara proiectului

@@ -1,4 +1,4 @@
-import { scheduledUseStart } from './class-timing.js';
+import { attendanceEvidence, attendanceHistory, scheduledUseStart } from './class-timing.js';
 import { lockSchedule } from './schedule-lock.js';
 import { isDeepStrictEqual } from 'node:util';
 import { activeBookingsForGrant, applyConversionBookings, conversionBookings, reservationSelection } from './reservations.js';
@@ -57,16 +57,23 @@ async function calculate(tx, sub, plan, instant, secret, options) {
     if (refunds.length > 1) throw new Error('AMBIGUOUS_ACCESS');
     return refunds.length === 0 || !verifiedReversal(use, refunds[0]);
   });
-  // C-011 debits are not check-ins. Do not recover possibly exercised access.
-  const bookings = await activeBookingsForGrant(tx, sub.id);
+  // Only reservations without proved access can be transferred.
+  const evidence = new Map(uses.map(use => [use.id, attendanceEvidence(use, instant)]));
+  const bookings = (await activeBookingsForGrant(tx, sub.id)).filter(booking => !evidence.get(booking.useId)?.accessedAt);
   const future = new Set(bookings.filter(b => b.reservation.occurrence.startsAt > instant).map(b => b.useId));
   const unallocatedUses = uses.filter(e => !future.has(e.id));
-  if (unallocatedUses.some(e => {
-    const startsAt = scheduledUseStart(e);
-    return startsAt > instant || (sub.planType === 'UNLIMITED' && studioDate(startsAt) === date);
-  })) throw new Error('AMBIGUOUS_ACCESS');
+  const accessToday = [];
+  for (const use of unallocatedUses) {
+    const startsAt = scheduledUseStart(use);
+    const proof = evidence.get(use.id);
+    if ((startsAt > instant && !proof?.accessedAt) ||
+        (sub.planType === 'UNLIMITED' && studioDate(startsAt) === date && !proof)) {
+      throw new Error('AMBIGUOUS_ACCESS');
+    }
+    if (proof?.accessedAt && studioDate(proof.accessedAt) === date) accessToday.push(proof.accessedAt);
+  }
   const calendar = conversionValidity({ ...sub, startDate: iso(sub.startDate),
-    originalExpiryDate: iso(sub.originalExpiryDate), freezes }, { ...plan, planType: plan.type }, instant, []);
+    originalExpiryDate: iso(sub.originalExpiryDate), freezes }, { ...plan, planType: plan.type }, instant, accessToday);
   const source = contract(sub);
   const unlimited = sub.planType === 'UNLIMITED';
   if (unlimited && source.units !== calendar.consumedActiveDays + calendar.remainingActiveDays) {
@@ -149,7 +156,7 @@ async function inputs(tx, subscriptionId, targetPlanId, accountId) {
       correctedGrants: terminalGrant,
       incoming: { select: { remainderNumerator: true, remainderDenominator: true } },
       freezes: { where: { processedAt: null }, orderBy: { id: 'asc' } },
-      creditEntries: { where: { kind: 'USE' }, include: { reversals: true, allocation: { include: { reservation: { include: { occurrence: true } } } } }, orderBy: { id: 'asc' } },
+      creditEntries: { where: { kind: 'USE' }, include: { reversals: true, allocation: { include: { attendanceEvents: attendanceHistory, reservation: { include: { occurrence: true } } } } }, orderBy: { id: 'asc' } },
     },
   });
   if (!sub) throw new Error('SUBSCRIPTION_NOT_FOUND');

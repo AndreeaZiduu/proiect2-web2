@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import ManagerSchedule from './manager/ManagerSchedule.jsx';
 import MemberBooking from './member/MemberBooking.jsx';
+import { Brand, StudioHeader } from './studio/Editorial.jsx';
 import './login.css';
 import './studio/studio.css';
 
@@ -233,6 +234,7 @@ function App() {
   }
 
   const selecting = session && (choosing || !session.activeRole);
+  const memberWorkspace = session?.activeRole === 'MEMBER' && !selecting;
   const screen = session === undefined ? 'Încărcare' : !session ? 'Conectare'
     : selecting ? 'Roluri' : roles[session.activeRole].label;
   useEffect(() => {
@@ -240,15 +242,23 @@ function App() {
     document.querySelector('#title')?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }, [screen]);
+  if (memberWorkspace) return <div className="editorial-studio">
+    <a className="skip-link" href="#main">Sari la conținut</a>
+    <StudioHeader role="Membru" theme={<ThemeToggle />} busy={busy} onLogout={() => submit('logout')}
+      onChangeRole={session.roles.length > 1 ? () => setChoosing(true) : undefined} />
+    <main id="main" className="frame">
+      <h1 className="sr-only" id="title" tabIndex={-1}>Membru</h1>
+      {busy && <p className="inline-message" role="status">Se verifică sesiunea…</p>}
+      {error && <p className="inline-message error" role="alert">{error}</p>}
+      <MemberBooking />
+    </main>
+  </div>;
   return <>
     <a className="skip-link" href="#main">Sari la conținut</a>
     <main id="main" className={`screen ${selecting ? 'screen--roles' : session && ['MANAGER', 'MEMBER'].includes(session.activeRole) ? 'screen--studio' : 'screen--login'}`}>
       <ThemeToggle />
       <div className="screen-inner">
-        <header className="brand" aria-label="ama Pilates">
-          <span className="brand-ama" aria-hidden="true">ama</span>
-          <span className="brand-pilates">PILATES</span>
-        </header>
+        <header className="brand" aria-label="ama Pilates"><Brand /></header>
         {session === undefined ? <section className="panel">
           {error ? <>
             <p className="feedback feedback--error" role="alert">{error}</p>

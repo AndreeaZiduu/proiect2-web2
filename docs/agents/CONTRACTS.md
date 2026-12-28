@@ -31,6 +31,11 @@
 - C-026 · Achiziții plătite și rezervarea punctuală · provided
 - C-027 · Regularizări, restanțe și reconciliere · provided
 - C-028 · Chitanțe demonstrative · provided
+- C-029 · Disponibilitate și acces pentru MEMBER · provided
+- C-030 · Istoricul propriu al claselor și prezenței · provided
+- C-031 · Lista documentelor financiare proprii · provided
+- C-032 · Căutare exactă a membrului · provided
+- C-033 · Citirea intervalelor blocate · provided
 
 ### [Conversii](contracts/conversii.md)
 - C-013 · Simularea conversiei · provided
@@ -183,6 +188,37 @@ C-001 și D-005 rămân doar pentru istoricul prototipului local.
 - **Interface:** `GET /api/financial-entries/:id/document.pdf` răspunde cu PDF pentru o încasare confirmată. Recepția și managerul pot consulta documentele, iar membrul le poate consulta numai pe cele proprii. Identificatorul documentului este stabil și derivă din identificatorul mișcării confirmate.
 - **Evidence:** D-077 și [teste HTTP](../../test/payment-completion.api.test.js).
 - **Confirmed:** 2026-12-24
+
+
+## C-029 · Disponibilitate și acces pentru MEMBER
+- **Status:** approved
+- **Interface:** GET /api/classes adaugă numai sub rol activ MEMBER `availableSeats` (număr sau null) și `bookingState` (direct, waitlist, closed ori unknown). GET /api/me/classes/:id/booking-options returnează `subscriptions` cu `id`, `planId` și `remaining`, `automaticSubscriptionId` și `singleSessions` cu `planId`, `price` și `currency`. Citirile nu dețin locuri, nu promovează oferte și nu expun alți participanți. Rezervarea revalidează la scriere.
+- **Evidence:** M1 aprobată, D-081.
+- **Confirmed:** 2026-12-28
+
+## C-030 · Istoricul propriu al claselor și prezenței
+- **Status:** approved
+- **Interface:** GET /api/me/reservations adaugă `serviceId` și `attendanceStatus` (PRESENT, NO_SHOW sau null) în proiecția proprie. Anularea rămâne distinctă. null indică lipsa dovezii. Proiecția listei operaționale rămâne separată.
+- **Evidence:** M2 aprobată, D-081.
+- **Confirmed:** 2026-12-28
+
+## C-031 · Lista documentelor financiare proprii
+- **Status:** approved
+- **Interface:** GET /api/me/financial-documents cere MEMBER activ. Parametrii opționali `page` și `limit` identifică o pagină de încasări proprii confirmate, inclusiv ședințe punctuale și regularizări. Întoarce `documents` cu id, dată, operațiune, sumă și monedă și `hasMore`. PDF-ul folosește ruta C-028 și verifică separat titularul.
+- **Evidence:** M3 aprobată, D-081.
+- **Confirmed:** 2026-12-28
+
+## C-032 · Căutare exactă a membrului
+- **Status:** approved
+- **Interface:** POST /api/members/lookup cu CSRF și corp `{ email }` caută cu e-mail exact normalizat. Exclusiv MANAGER activ. Returnează cel mult un membru activ cu id și e-mail. Fără căutare după nume sau director global. Implementarea este programată pentru etapa MANAGER.
+- **Evidence:** G1 aprobată, D-081.
+- **Confirmed:** 2026-12-28
+
+## C-033 · Citirea intervalelor blocate
+- **Status:** approved
+- **Interface:** GET /api/schedule-blocks?from&through returnează intervalele care se intersectează cu perioada locală validată a studioului. Exclusiv MANAGER activ. Date minime: id, roomId sau instructorId, startsAt și endsAt. Implementarea este programată pentru etapa MANAGER.
+- **Evidence:** G2 aprobată, D-081.
+- **Confirmed:** 2026-12-28
 
 ## Consumed
 

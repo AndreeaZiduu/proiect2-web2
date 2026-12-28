@@ -1,0 +1,52 @@
+/* Shared editorial finishes for the MEMBER and MANAGER approval drafts. */
+:root {
+  --studio-glass: color-mix(in srgb, var(--surface) 88%, transparent);
+  --schedule-glass: color-mix(in srgb, var(--surface) 94%, transparent);
+  --mast-tint: color-mix(in srgb, var(--canvas) 74%, transparent);
+  --studio-blur: calc(var(--backdrop-blur) + var(--space-1));
+  --card-edge: var(--studio-keyline);
+}
+:root[data-theme="dark"] {
+  --mast-tint: color-mix(in srgb, var(--canvas) 78%, transparent);
+  --schedule-glass: color-mix(in srgb, color-mix(in srgb, var(--surface) 78%, var(--surface-subtle)) 94%, transparent);
+  --card-edge: color-mix(in srgb, var(--outline) 44%, transparent);
+}
+body::before { filter: blur(var(--space-1)); }
+.studio-header { background: var(--studio-glass); }
+.studio-header::before {
+  content: ""; position: absolute; z-index: -1; inset: 0; backdrop-filter: blur(var(--studio-blur));
+}
+.studio-nav { backdrop-filter: none; }
+.class-card, .ticket, .wait-entry {
+  background: var(--schedule-glass); border-color: var(--card-edge); backdrop-filter: blur(var(--backdrop-blur));
+}
+.wait-entry.featured {
+  background: color-mix(in srgb, var(--success-surface) 94%, transparent); border-color: var(--sage-line);
+}
+.dialog-body :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+  display: block; width: 100%; min-width: 0; min-height: var(--target); padding: var(--space-2) var(--space-3);
+  border: var(--line) solid var(--outline); border-radius: var(--radius-control);
+  background: var(--surface); color: var(--ink); font: inherit;
+}
+.field-label { display: grid; align-content: start; gap: var(--space-1); min-width: 0; font-size: var(--type-small); font-weight: 600; }
+.editorial-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.editorial-form > :is(.field-wide, .form-error, .actions, .inline-message) { grid-column: 1 / -1; }
+.inline-message {
+  padding: var(--space-3); border-radius: var(--radius-control); color: var(--muted);
+  background: var(--surface-subtle); font-size: var(--type-small);
+}
+.inline-message.error { background: var(--error-surface); color: var(--error); }
+.inline-message.success { background: var(--success-surface); color: var(--success); }
+.nav-icon { display: none; }
+@media (max-width: 48rem) {
+  .intro-visual img { object-position: 48% 61%; }
+  .studio-nav { backdrop-filter: blur(var(--studio-blur)); background: var(--studio-glass); }
+  .studio-nav a { justify-items: center; gap: var(--space-1); line-height: var(--role-title-leading); }
+  .nav-icon {
+    display: block; width: var(--size-theme-icon); height: var(--size-theme-icon);
+    fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
+  }
+}
+@media (max-width: 24rem) {
+  .intro-visual img { object-position: 48% center; }
+}

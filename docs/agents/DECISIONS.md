@@ -45,6 +45,7 @@
 - D-038 · Serializarea utilizărilor
 - D-039 · Configurarea simultaneității
 - D-040 · Alegerea manuală
+- D-080 · Identitatea vizuală AMA Pilates pentru MEMBER și MANAGER
 
 ### [Conversii](decisions/conversii.md)
 - D-041 · Catalog și compatibilitate
@@ -354,3 +355,10 @@
 - **Why:** Q-013 și Q-018 cer posibilitatea schimbării la rezervare.
 - **Evidence:** Aprobarea titularei pentru 3A și 3B din 17.12.2026. [Contracte](CONTRACTS.md) și [teste](../../test/subscriptions.api.test.js).
 - **Confirmed:** 2026-12-17
+
+## D-080 · Identitatea vizuală AMA Pilates pentru MEMBER și MANAGER
+- **Status:** approved
+- **Rule:** Interfețele MEMBER și MANAGER folosesc identitatea comună Boutique Pilates, Editorial Luxury, Visual Booking și Soft Glassmorphism. Singurele referințe vizuale pentru acceptarea implementării acestor roluri sunt [MEMBER final](../design/mocks/DS-p35-member-editorial-final.html) și [MANAGER final](../design/mocks/DS-p35-manager-editorial-final.html), în temele light și dark la 320, 390 și 1440 px. Păstrăm compozițiile aprobate, fundalul fotografic discret pe întreaga pagină, tipografia, spațierea și componentele comune. Stările și permisiunile din aplicație urmează contractele API aprobate.
+- **Why:** Cele două roluri trebuie să fie recognoscibile drept părți ale aceleiași aplicații, cu densitate și acțiuni potrivite responsabilităților fiecărui rol.
+- **Evidence:** Aprobarea vizuală finală a titularei din 28 decembrie 2026, [sistemul editorial](../design/EDITORIAL.md) și [registrul designului](../design/registry.yaml).
+- **Confirmed:** 2026-12-28

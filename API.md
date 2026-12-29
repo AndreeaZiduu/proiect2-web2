@@ -339,7 +339,7 @@ POST /api/reservations/:id/cancel cu o cheie UUID anulează rezervarea și
 restituie creditul la minimum 24 de ore efective. Recepția și managerul
 pot anula în numele titularului. Anularea clasei de către studio restituie
 creditele active indiferent de prag. GET /api/me/reservations arată
-rezervările titularului, iar GET /api/classes/:id/reservations arată lista
+rezervările titularului, cu serviciul și prezența proprie conform [C-030](docs/agents/CONTRACTS.md#c-030--istoricul-propriu-al-claselor-și-prezenței), iar GET /api/classes/:id/reservations arată lista
 operațională managerului, recepției și instructorului clasei. Numai MANAGER
 activ primește `memberEmail`; RECEPȚIE și instructorul primesc numai `id` și
 `memberId`.

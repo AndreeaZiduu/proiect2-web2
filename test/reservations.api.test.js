@@ -437,3 +437,34 @@ it('refuses to backdate a freeze across the rescheduled class without altering c
     vi.useRealTimers();
   }
 });
+
+it('projects only own service and proved attendance, including unknown and cancelled history', async () => {
+  const actor = 'roster';
+  await activateSubscription(db, accounts[actor].id, plan.id, new Date());
+  const classes = [];
+  for (const [days, hour] of [[15, '13:00'], [16, '13:00'], [17, '13:00'], [18, '13:00']]) {
+    const cls = await makeClass(days, hour);
+    const booking = (await post('/api/classes/' + cls.id + '/reservations', {}, actor).expect(201)).body;
+    classes.push({ cls, booking });
+  }
+  for (const [position, status] of [[0, 'NO_SHOW'], [0, 'PRESENT'], [1, 'NO_SHOW']]) {
+    const row = classes[position];
+    await db.attendanceEvent.create({ data: {
+      reservationId: row.booking.id, operatorId: accounts.manager.id, status, source: 'CORRECTION',
+      operationKey: randomUUID(), reason: 'Probă de proiecție', recordedAt: new Date(row.cls.endsAt),
+    } });
+  }
+  await post('/api/reservations/' + classes[3].booking.id + '/cancel', {}, actor).expect(200);
+  const own = (await api.get('/api/me/reservations').set('Cookie', accounts[actor].cookie).expect(200)).body.reservations;
+  expect(classes.map(({ booking }) => own.find(row => row.id === booking.id)?.attendanceStatus))
+    .toEqual(['PRESENT', 'NO_SHOW', null, null]);
+  for (const { booking } of classes) {
+    const ours = own.find(row => row.id === booking.id);
+    expect(ours.serviceId).toBe(plan.serviceId);
+    expect(ours).not.toHaveProperty('attendanceEvents');
+  }
+  expect(own.find(row => row.id === classes[3].booking.id).cancelledAt).not.toBeNull();
+  const other = (await api.get('/api/me/reservations').set('Cookie', accounts.second.cookie).expect(200)).body.reservations;
+  expect(other.some(row => row.id === classes[0].booking.id)).toBe(false);
+  await api.get('/api/me/reservations').set('Cookie', accounts.manager.cookie).expect(403);
+});

@@ -381,10 +381,13 @@ export async function listOwnReservations(db, context) {
   return db.$transaction(async tx => {
     if (!await lockOperator(tx, context)) throw new Error('ACCESS_DENIED');
     const rows = await tx.reservation.findMany({ where: { memberId: context.accountId },
-      include: { occurrence: true, singleSession: true, allocations: { orderBy: { startedAt: 'desc' }, take: 1, include: { use: true } } },
+      include: { occurrence: true, singleSession: true,
+        allocations: { orderBy: { startedAt: 'desc' }, take: 1, include: { use: true } },
+        attendanceEvents: { orderBy: { sequence: 'desc' }, take: 1, select: { status: true } } },
       orderBy: [{ createdAt: 'desc' }, { id: 'asc' }] });
     return { reservations: rows.map(row => ({ ...view(row, row.allocations[0]?.use),
-      startsAt: row.occurrence.startsAt, durationMinutes: row.occurrence.durationMinutes })) };
+      serviceId: row.occurrence.serviceId, startsAt: row.occurrence.startsAt, durationMinutes: row.occurrence.durationMinutes,
+      attendanceStatus: row.cancelledAt || row.paymentPending ? null : row.attendanceEvents[0]?.status ?? null })) };
   }, { isolationLevel: 'RepeatableRead' });
 }
 

@@ -121,7 +121,7 @@ html:has(.editorial-studio dialog[open]) { overflow: hidden; }
   .classes {
     display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); margin-top: var(--space-3);
   }
-  .class-card {
+  .member-class-card {
     display: grid; grid-template-rows: auto 1fr; min-width: 0; overflow: clip; border-radius: var(--radius-card);
     background: var(--surface); border: var(--line) solid var(--studio-keyline);
   }
@@ -139,7 +139,7 @@ html:has(.editorial-studio dialog[open]) { overflow: hidden; }
   .class-info .button { justify-content: space-between; }
   .list-time { display: none; }
   .classes.compact { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
-  .compact .class-card { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto; }
+  .compact .member-class-card { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto; }
   .compact .class-media { display: none; }
   .compact .list-time { display: block; margin: auto var(--space-4); }
   .compact .class-info { grid-column: 2; grid-template-columns: minmax(0,1fr) auto; align-items: center; }
@@ -324,7 +324,7 @@ html:has(.editorial-studio dialog[open]) { overflow: hidden; }
     content: ""; position: absolute; z-index: -1; inset: 0; backdrop-filter: blur(var(--studio-blur));
   }
   .studio-nav { backdrop-filter: none; }
-  .class-card, .ticket, .wait-entry {
+  .member-class-card, .ticket, .wait-entry {
     background: var(--schedule-glass); border-color: var(--card-edge); backdrop-filter: blur(var(--backdrop-blur));
   }
   .wait-entry.featured {
@@ -392,5 +392,10 @@ html:has(.editorial-studio dialog[open]) { overflow: hidden; }
   .access-form { display: grid; gap: var(--space-3); }
   .access-form > .primary { justify-content: space-between; }
   .access:disabled { opacity: .8; }
+  .choice input[type="checkbox"] { appearance: auto; accent-color: var(--accent); }
+  .plan-windows { margin-block: var(--space-1); padding-inline-start: var(--space-5, 1.25rem); }
+  .plan-details summary { padding-block: var(--space-2); }
+  .member-plan h3, .history-row strong { overflow-wrap: anywhere; }
+  #notificari, #documente { scroll-margin-block: var(--space-4) var(--safe-nav-height); }
   #title:focus { outline: none; }
 }

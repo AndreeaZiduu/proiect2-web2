@@ -4,7 +4,8 @@ import { Availability, Badge, classImage, dayLabel, LoadState } from './MemberAg
 import { useMemberQuery } from './useMemberQuery.js';
 import { classClock, localDate } from '../studio/http.js';
 
-const money = (amount, currency) => amount + (currency === 'RON' ? ' lei' : ' ' + currency);
+const priceFormat = new Intl.NumberFormat('ro-RO', { maximumFractionDigits: 2 });
+const money = (amount, currency) => priceFormat.format(Number(amount)) + (currency === 'RON' ? ' lei' : ' ' + currency);
 
 function Choice({ name, value, checked, onChange, children, caption, disabled }) {
   return <label className="choice">

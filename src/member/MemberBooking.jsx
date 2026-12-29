@@ -2,7 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { addDays, api, errorMessage, localDate, weekStart } from '../studio/http.js';
 import { StudioDialog } from '../studio/Editorial.jsx';
 import AccessSelector from './AccessSelector.jsx';
-import MemberAgenda, { LoadState, MemberIntro } from './MemberAgenda.jsx';
+import MemberAgenda, { MemberIntro } from './MemberAgenda.jsx';
+import MemberPlans from './MemberPlans.jsx';
+import { DigitalCard, MemberUpdates } from './MemberAccount.jsx';
 import { entryTime, Reservations, waitStatus, Waitlist } from './MemberRecords.jsx';
 import { useMemberQuery } from './useMemberQuery.js';
 
@@ -96,13 +98,19 @@ export default function MemberBooking() {
         setQueueRevision(value => value + 1);
       }
     }
+    function refreshWorkspace() {
+      if (!document.hidden) {
+        setNow(Date.now());
+        setRevision(value => value + 1);
+      }
+    }
     const interval = window.setInterval(refresh, 15000);
-    window.addEventListener('focus', refresh);
-    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refreshWorkspace);
+    document.addEventListener('visibilitychange', refreshWorkspace);
     return () => {
       window.clearInterval(interval);
-      window.removeEventListener('focus', refresh);
-      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('focus', refreshWorkspace);
+      document.removeEventListener('visibilitychange', refreshWorkspace);
     };
   }, []);
   useEffect(() => {
@@ -187,14 +195,10 @@ export default function MemberBooking() {
     <Waitlist result={waitlist} classes={classes} services={services} pending={pending} now={now} retry={reload}
       onOffer={(offer, row) => open({ kind: 'offer', row: row ?? { id: offer.occurrenceId, startsAt: entryTime(offer) }, offer })}
       onWithdraw={(entry, offered) => open({ kind: offered ? 'decline' : 'withdraw', entry })} />
-    <section className="member-section" id="abonamente" aria-labelledby="plans-title">
-      <h2 id="plans-title">Abonamentele mele</h2>
-      <LoadState result={subscriptions} retry={reload} fallback="Nu am putut încărca abonamentele.">
-        <div className="plans">{subscriptionList.length ? subscriptionList.map(row => <article className="member-plan" key={row.id}>
-          <h3>{plans.get(row.planId)?.name ?? 'Abonament'}</h3><p className="small muted">Valabilitate până la {row.effectiveExpiry}</p>
-        </article>) : <p className="empty">Nu ai abonamente înregistrate.</p>}</div>
-      </LoadState>
-    </section>
+    <MemberPlans result={subscriptions} services={services} plans={plans} revision={revision} reload={reload} />
+    <DigitalCard />
+    <MemberUpdates services={services} subscriptions={subscriptionList} reservations={own.data?.reservations ?? []}
+      planLabel={planId => plans.get(planId)?.name ?? 'Abonament'} revision={revision} retry={reload} />
     {dialog && (['book', 'join', 'offer'].includes(dialog.kind)
       ? <AccessSelector key={dialog.kind + dialog.row.id} dialog={dialog} service={services.get(dialog.row.serviceId)}
         plans={plans} saving={busy} error={actionError} dismiss={dismiss} submit={submit} />

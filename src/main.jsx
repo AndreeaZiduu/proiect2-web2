@@ -245,6 +245,8 @@ function App() {
   if (memberWorkspace) return <div className="editorial-studio">
     <a className="skip-link" href="#main">Sari la conținut</a>
     <StudioHeader role="Membru" theme={<ThemeToggle iconOnly />} busy={busy} home="#program" navigation={<MemberNavigation />}
+      accountLinks={<><a className="button" href="#card">Cardul meu digital</a>
+        <a className="button" href="#notificari">Notificările mele</a><a className="button" href="#documente">Documentele mele</a></>}
       onLogout={() => submit('logout')}
       onChangeRole={session.roles.length > 1 ? () => setChoosing(true) : undefined} />
     <main id="main" className="frame">

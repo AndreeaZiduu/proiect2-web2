@@ -10,6 +10,7 @@ export const dayLabel = date => {
   return label[0].toLocaleUpperCase('ro-RO') + label.slice(1);
 };
 const range = new Intl.DateTimeFormat('ro-RO', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' });
+const wideDays = ['Luni', 'Marți', 'Miercuri', 'Joi', 'Vineri', 'Sâmbătă', 'Duminică'];
 const shortDays = ['Lu', 'Ma', 'Mi', 'Jo', 'Vi', 'Sâ', 'Du'];
 
 export function MemberIntro() {
@@ -54,7 +55,7 @@ function ClassCard({ row, service, reservation, entry, onOpen }) {
       aria-label={buttonLabel + ' · ' + label + ' · ' + classClock(row.startsAt)} aria-haspopup="dialog"
       onClick={() => onOpen(join ? 'join' : 'book', row)}>{buttonLabel}<span aria-hidden="true">→</span></button>;
   }
-  return <article className="class-card">
+  return <article className="member-class-card">
     <div className="class-media"><img className={'class-photo ' + (service?.type === 'GROUP' ? 'group' : 'solo')} src={classImage(service)} alt="" />{time}</div>
     <span className="list-time">{time}</span>
     <div className="class-info"><div><h3>{label}</h3>
@@ -96,7 +97,7 @@ export default function MemberAgenda({ week, day, onDay, onWeek, onToday, compac
       <div className="days" role="group" aria-label="Zile din săptămână">
         {days.map((date, index) => <button key={date} type="button" className="day" aria-label={dayLabel(date)}
           aria-pressed={day === date} aria-current={date === localDate() ? 'date' : undefined} onClick={() => onDay(date)}>
-          <span className="day-wide">{formatDay(date, { weekday: 'long' })}</span>
+          <span className="day-wide">{wideDays[index]}</span>
           <span className="day-narrow" aria-hidden="true">{shortDays[index]}</span>
           <b>{dateObject(date).getUTCDate()}</b>
         </button>)}

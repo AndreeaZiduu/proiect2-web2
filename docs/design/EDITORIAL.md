@@ -25,13 +25,20 @@ Referință după sincronizarea remote: `origin/main`, `29b6d2c`. [Contractele �
 - **Finanțe** — istoric, chitanță demonstrativă, obligații și decontări (C-018, C-027, C-028).
 - **Studio** — catalog și ferestre off-peak (C-017), consum și simultaneitate (C-012), lista de așteptare (C-020), neprezentări (C-022), instructori eligibili (C-021), tarife și rapoarte (C-024).
 
-Calendarul citește în aplicație aparițiile claselor. Ruta de scriere a blocajelor există, iar răspunsul de citire a orarului conține doar `occurrences`. Blocajele deja desenate sunt exemple locale. Pentru afișarea celor persistate după reîncărcare, este necesară o propunere separată de contract. Rutele de abonamente, sold și istoric financiar cer identificatorul membrului. În `origin/main` lipsește o rută MANAGER de căutare după nume sau e-mail. Macheta afișează direct o fișă de exemplu și explică această limitare.
+La data machetei, calendarul citea în aplicație aparițiile claselor. Ruta de scriere a blocajelor există, iar răspunsul de citire a orarului conține doar `occurrences`. Blocajele deja desenate sunt exemple locale. Pentru afișarea după reîncărcare a fost propus contractul C-033. Rutele de abonamente, sold și istoric financiar cer identificatorul membrului. În `origin/main` lipsește o rută MANAGER de căutare după nume sau e-mail. Macheta afișează direct o fișă de exemplu și explică această limitare.
 
 Catalogul distinge oferta NOR consemnată în interviu de produsele academice AMA Pilates. Prețurile ilustrate provin din [lista comunicată și catalogul academic](../../PLANS.md#22-lista-de-prețuri). În Finanțe, cifrele apar ca date demonstrative, cu fluxul de numerar, obligațiile, mișcările de decontare și deficitele contractuale prezentate separat conform C-027.
 
-## Secvența propusă după aprobarea finală
+## Secvența de implementare aprobată
 
 1. Extrage componentele comune de identitate, temă, stări, formulare și dialog din machetele aprobate și integrează-le în punctele de intrare React existente.
 2. Integrează grila MEMBER, dialogul său de rezervare și zonele de acces pe contractele existente. Păstrează verificările de acces și stările distincte pentru plată, ofertă și confirmare.
 3. Integrează calendarul MANAGER și agenda adaptivă, apoi adaugă gradual secțiunile pe contractele verificate. Propune separat datele lipsă pentru citirea blocajelor persistate.
 4. Verifică fluxurile pe roluri și compară capturile light/dark la 320, 390 și 1440 px cu machetele aprobate.
+
+## Implementare și acceptare
+
+- MEMBER React a fost acceptat vizual în ambele teme în versiunea `faf73e4`. Registrul separă această acceptare de aprobarea machetei D-080.
+- MANAGER React folosește cadrul editorial comun și afișează blocajele persistate prin C-033. Fișa consultă un membru activ după e-mail exact prin C-032. Permisiunile și validarea rămân pe server. [Contracte](../../API.md)
+- Calendarul MANAGER ordonează evenimentele pe minute locale, alocă coloane distincte la suprapuneri și prezintă detaliile complete în dialog. Pe telefon, aceeași săptămână este accesibilă ca agendă zilnică.
+- Capturile React din registru folosesc exclusiv date sintetice. Scenariul Chromium compară Orar, Membri, Finanțe, Studio și dialogul clasei cu macheta D-080. Acceptarea MANAGER revine titularei. [Scenariul de verificare](../../scripts/check-manager-ui.js)

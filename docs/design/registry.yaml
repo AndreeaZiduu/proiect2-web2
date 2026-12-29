@@ -110,6 +110,19 @@ designs:
       - screens/DS-p35-member-editorial-final.abonamente.dark.1440x900.png
       - screens/DS-p35-member-editorial-final.qr.dark.390x844.png
       - screens/DS-p35-member-editorial-final.dialog.light.320x720.png
+  - id: DS-p35-manager-editorial-react
+    kind: screen
+    status: implemented
+    visual_acceptance: pending
+    source: ../../src/manager/ManagerWorkspace.jsx
+    design_ref: DS-p35-manager-editorial-final, D-080
+    screenshots:
+      - screens/DS-p35-manager-editorial-react.light.320x720.png
+      - screens/DS-p35-manager-editorial-react.light.390x844.png
+      - screens/DS-p35-manager-editorial-react.light.1440x900.png
+      - screens/DS-p35-manager-editorial-react.dark.320x720.png
+      - screens/DS-p35-manager-editorial-react.dark.390x844.png
+      - screens/DS-p35-manager-editorial-react.dark.1440x900.png
   - id: DS-p35-manager-editorial-final
     kind: screen
     status: approved

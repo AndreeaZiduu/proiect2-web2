@@ -210,15 +210,13 @@ C-001 și D-005 rămân doar pentru istoricul prototipului local.
 
 ## C-032 · Căutare exactă a membrului
 - **Status:** approved
-- **Interface:** POST /api/members/lookup cu CSRF și corp `{ email }` caută cu e-mail exact normalizat. Exclusiv MANAGER activ. Returnează cel mult un membru activ cu id și e-mail. Fără căutare după nume sau director global. Implementarea este programată pentru etapa MANAGER.
-- **Evidence:** G1 aprobată, D-081.
-- **Confirmed:** 2026-12-28
+- **Interface:** POST /api/members/lookup cu CSRF și corp `{ email }` caută cu e-mail exact normalizat. Exclusiv MANAGER activ. Returnează cel mult un membru activ cu id și e-mail. Fără căutare după nume sau director global.
+- **Evidence:** G1 aprobată, D-081. [Exemple HTTP](../../API.md#c-032--căutare-exactă-a-membrului).
 
 ## C-033 · Citirea intervalelor blocate
 - **Status:** approved
-- **Interface:** GET /api/schedule-blocks?from&through returnează intervalele care se intersectează cu perioada locală validată a studioului. Exclusiv MANAGER activ. Date minime: id, roomId sau instructorId, startsAt și endsAt. Implementarea este programată pentru etapa MANAGER.
-- **Evidence:** G2 aprobată, D-081.
-- **Confirmed:** 2026-12-28
+- **Interface:** GET /api/schedule-blocks?from&through returnează intervalele care se intersectează cu perioada locală validată a studioului. Exclusiv MANAGER activ. Date minime: id, roomId sau instructorId, startsAt și endsAt.
+- **Evidence:** G2 aprobată, D-081. [Exemple HTTP](../../API.md#c-033--intervalele-blocate-din-orar).
 
 ## Consumed
 

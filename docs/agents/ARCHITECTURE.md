@@ -9,7 +9,7 @@
 
 The repository contains the agent workflow, design documentation and a local Python 3 ledger checker.
 P35 is a web application with a visual interface. The application stack is recorded
-in D-002. React contains the authenticated role shell, the manager schedule UI and
+in D-002. React contains the authenticated role shell, the editorial manager workspace and
 the member booking UI. Express and PostgreSQL own authorization and commercial rules.
 
 ## Parts
@@ -21,7 +21,7 @@ the member booking UI. Express and PostgreSQL own authorization and commercial r
 | Design | `docs/design/` | Store design rules, tokens, registry, mocks and screenshots | Plan and build workflows |
 | Checker | `docs/agents/tools/ledger-lint.py` | Validate ledger entries and rebuild indexes | Local Markdown files |
 | Shared React shell | `src/main.jsx`, `src/studio/` | Render login, active role, theme, same-origin API requests, CSRF and idempotency headers | Express API |
-| Manager schedule UI | `src/manager/` | Weekly class calendar, class and series operations, resource blocks, roster and confirmed occupancy | Schedule and reservation APIs; manager-only schedule options |
+| Manager workspace | `src/manager/` | Calendar and daily agenda, class operations and attendance, exact member lookup, subscriptions, finance, commerce and reports | C-021–C-028, C-032, C-033 and the shared subscription APIs |
 | Member booking UI | `src/member/` | Class calendar, access selection, reservations, cancellations, waitlist and offers | Schedule, commercial catalog, subscription, reservation and waitlist APIs |
 | HTTP server | `server/` | Serve the production build, authenticate requests and report database health | PostgreSQL through Prisma |
 | Database | `prisma/` | Define and migrate accounts, commercial rights, schedules, reservations, attendance, financial records and reminders | PostgreSQL |

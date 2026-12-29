@@ -539,3 +539,10 @@ ID-ul din listă la descărcarea PDF prin C-028. Vezi [contractul C-031](docs/ag
 Corpul conține exact `{ email }`. Căutarea elimină spațiile exterioare și
 transformă literele în minuscule. Răspunsul 200 conține `{ member: { id, email } }`
 pentru un membru activ, respectiv `{ member: null }` când nu există o potrivire.
+
+## C-033 · Intervalele blocate din orar
+
+`GET /api/schedule-blocks?from=YYYY-MM-DD&through=YYYY-MM-DD` cere rol activ
+MANAGER. Răspunsul conține `{ blocks: [{ id, roomId, instructorId, startsAt, endsAt }] }`
+pentru orice blocaj care se intersectează cu perioada, inclusiv blocajele
+începute înaintea primei zile. Datele sunt civile, în Europe/Bucharest.

@@ -212,20 +212,39 @@ export function createBlock(db, context, input) {
   });
 }
 
-export async function listClasses(db, context, input) {
-  if (!permits(context, ['MEMBER', 'INSTRUCTOR', 'RECEPTIONIST', 'MANAGER'])) throw new Error('ACCESS_DENIED');
+function civilBounds(input) {
   const { from, through } = fields(input, ['from', 'through']);
   const start = dateValue(from), end = dateValue(through);
   if (end < start || (+end - +start) / dayMs > 366) invalid();
   const next = new Date(+end + dayMs).toISOString().slice(0, 10);
+  return [instant(from, '00:00'), instant(next, '00:00')];
+}
+
+export async function listClasses(db, context, input) {
+  if (!permits(context, ['MEMBER', 'INSTRUCTOR', 'RECEPTIONIST', 'MANAGER'])) throw new Error('ACCESS_DENIED');
+  const [start, end] = civilBounds(input);
   return db.$transaction(async tx => {
     if (!await lockOperator(tx, context)) throw new Error('ACCESS_DENIED');
-    const where = { startsAt: { gte: instant(from, '00:00'), lt: instant(next, '00:00') } };
+    const where = { startsAt: { gte: start, lt: end } };
     if (context.activeRole === 'INSTRUCTOR') where.instructorId = context.accountId;
     if (context.activeRole === 'MEMBER') where.cancelledAt = null;
     const occurrences = await tx.classOccurrence.findMany({ where, orderBy: [{ startsAt: 'asc' }, { id: 'asc' }] });
     return { occurrences: context.activeRole === 'MEMBER' ? await memberAvailability(tx, occurrences, new Date()) : occurrences };
   }, context.activeRole === 'MEMBER' ? { isolationLevel: 'RepeatableRead' } : undefined);
+}
+
+export async function listScheduleBlocks(db, context, input) {
+  if (!permits(context, ['MANAGER'])) throw new Error('ACCESS_DENIED');
+  const [start, end] = civilBounds(input);
+  return db.$transaction(async tx => {
+    if (!await lockOperator(tx, context)) throw new Error('ACCESS_DENIED');
+    const blocks = await tx.scheduleBlock.findMany({
+      where: { startsAt: { lt: end }, endsAt: { gt: start } },
+      select: { id: true, roomId: true, instructorId: true, startsAt: true, endsAt: true },
+      orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+    });
+    return { blocks };
+  }, { isolationLevel: 'RepeatableRead' });
 }
 
 export async function listScheduleOptions(db, context) {
@@ -267,5 +286,6 @@ export function scheduleRoutes(app, db, authenticated, csrf) {
   app.patch('/api/classes/:id', authenticated, csrf, handler(200, (ctx, req) => editClass(db, ctx, req.params.id, req.body)));
   app.patch('/api/class-series/:id', authenticated, csrf, handler(200, (ctx, req) => editSeries(db, ctx, req.params.id, req.body)));
   app.post('/api/classes/:id/cancel', authenticated, csrf, handler(200, (ctx, req) => cancelClass(db, ctx, req.params.id, req.body)));
+  app.get('/api/schedule-blocks', authenticated, handler(200, (ctx, req) => listScheduleBlocks(db, ctx, req.query)));
   app.post('/api/schedule-blocks', authenticated, csrf, handler(201, (ctx, req) => createBlock(db, ctx, req.body)));
 }

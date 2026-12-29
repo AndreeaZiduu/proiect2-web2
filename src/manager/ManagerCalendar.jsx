@@ -26,7 +26,7 @@ function Event({ row, axisStart, mobile, labels, occupancy, onSelect }) {
   const title = blocked ? 'Interval blocat' : labels.service(item.serviceId);
   const room = item.roomId ? labels.room(item.roomId) : '';
   const instructor = item.instructorId ? labels.instructor(item.instructorId) : '';
-  const compactTitle = labels.shortService(item.serviceId);
+  const compactTitle = labels.shortService(item.serviceId, lanes > 1);
   const compactDetails = [instructor?.split('@')[0], room].filter(Boolean).join(' · ');
   const count = occupancy[item.id];
   const availability = count?.count === undefined ? 'Ocupare indisponibilă' : count.count + '/' + item.capacity + ' rezervări confirmate';

@@ -132,7 +132,7 @@ try {
     const classCard = page.getByRole('button', { name: new RegExp(service.name) }).filter({ visible: true });
     await classCard.waitFor();
     await classCard.click();
-    await page.getByText('0/1 rezervări confirmate').first().waitFor();
+    await page.getByRole('dialog').getByText('0/1 rezervări confirmate', { exact: true }).waitFor();
     await click('Editează clasa');
     await page.getByLabel('Instructor').selectOption(instructor2.id);
     await page.getByLabel('Ora de început').fill('18:15');

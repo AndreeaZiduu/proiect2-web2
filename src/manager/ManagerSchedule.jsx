@@ -64,10 +64,10 @@ export default function ManagerSchedule() {
 
   const services = catalog?.services ?? [];
   const serviceName = id => services.find(service => service.id === id)?.name || 'Serviciu';
-  const shortService = id => {
+  const shortService = (id, dense) => {
     const service = services.find(item => item.id === id);
-    if (service?.name === 'Pilates Reformer de grup') return 'Reformer grup';
-    if (service?.name === 'Pilates Reformer individual') return 'Reformer 1:1';
+    if (service?.name === 'Pilates Reformer de grup') return dense ? 'Grup' : 'Reformer grup';
+    if (service?.name === 'Pilates Reformer individual') return dense ? '1:1' : 'Reformer 1:1';
     return service?.name ?? 'Serviciu';
   };
   const roomNameFor = id => options?.rooms.find(room => room.id === id)?.name || 'Sală indisponibilă';

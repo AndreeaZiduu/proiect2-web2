@@ -127,3 +127,53 @@ it('rejects classes in a blocked interval and limits instructor reads to own cla
   expect(listed.body.occurrences).toHaveLength(1);
   expect(listed.body.occurrences[0].instructorId).toBe(instructorId);
 });
+
+it('looks up an active member by exact normalized email only for an active manager', async () => {
+  const email = 'lookup-' + randomUUID() + '@example.test';
+  const account = await db.account.create({ data: { email, passwordHash: 'disabled', roles: { create: [{ role: 'MEMBER' }] } } });
+  const disabled = 'inactive-' + email;
+  await db.account.create({ data: { email: disabled, enabled: false, passwordHash: 'disabled', roles: { create: [{ role: 'MEMBER' }] } } });
+  const unrelated = await db.account.findUniqueOrThrow({ where: { id: instructorId } });
+  const path = '/api/members/lookup';
+  await api.post(path).send({ email }).expect(401);
+  await api.post(path).set('Cookie', cookies.MANAGER).send({ email }).expect(403);
+  for (const role of ['MEMBER', 'INSTRUCTOR', 'RECEPTIONIST', 'MULTI']) {
+    await write(api.post(path), { email }, role).expect(403);
+  }
+  const found = await write(api.post(path), { email: '  ' + email.toUpperCase() + '  ' }).expect(200);
+  expect(found.body).toEqual({ member: { id: account.id, email } });
+  for (const value of [disabled, unrelated.email, email.replace('lookup-', '')]) {
+    expect((await write(api.post(path), { email: value }).expect(200)).body).toEqual({ member: null });
+  }
+  await write(api.post(path), { email, name: 'Membru' }).expect(400);
+  await write(api.post(path), { email: 'lookup' }).expect(400);
+  await write(api.post(path + '?email=' + email), { email }).expect(400);
+});
+
+it('lists persisted room and instructor blocks intersecting the requested civil days for a manager only', async () => {
+  const { body: room } = await write(api.post('/api/rooms'), { name: 'Sala de probă pentru blocaje' }).expect(201);
+  const { body: roomBlock } = await write(api.post('/api/schedule-blocks'), {
+    roomId: room.id, date: '2034-03-25', time: '23:45', durationMinutes: 45,
+  }).expect(201);
+  const { body: instructorBlock } = await write(api.post('/api/schedule-blocks'), {
+    instructorId, date: '2034-03-26', time: '13:00', durationMinutes: 90,
+  }).expect(201);
+  await write(api.post('/api/schedule-blocks'), {
+    roomId: room.id, date: '2034-03-27', time: '00:00', durationMinutes: 60,
+  }).expect(201);
+  const path = '/api/schedule-blocks';
+  const query = { from: '2034-03-26', through: '2034-03-26' };
+  const expected = { blocks: [roomBlock, instructorBlock].map(({ id, roomId, instructorId, startsAt, endsAt }) =>
+    ({ id, roomId, instructorId, startsAt, endsAt })) };
+  for (let reload = 0; reload < 2; reload++) {
+    expect((await api.get(path).query(query).set('Cookie', cookies.MANAGER).expect(200)).body).toEqual(expected);
+  }
+  await api.get(path).query(query).expect(401);
+  for (const role of ['MEMBER', 'INSTRUCTOR', 'RECEPTIONIST', 'MULTI']) {
+    await api.get(path).query(query).set('Cookie', cookies[role]).expect(403);
+  }
+  for (const bad of [{ from: query.from }, { ...query, roomId: room.id }, { ...query, through: '2034-02-01' },
+    { from: '2034-02-30', through: query.through }, { ...query, through: '2036-03-26' }]) {
+    await api.get(path).query(bad).set('Cookie', cookies.MANAGER).expect(400);
+  }
+});

@@ -532,3 +532,10 @@ operațiune. Membrul poate accesa exclusiv documentele proprii.
 returnează `{ documents: [{ id, occurredAt, operation, amount, currency }], hasMore }`.
 Include încasările proprii cu document C-028, inclusiv ședințele punctuale plătite. Folosește
 ID-ul din listă la descărcarea PDF prin C-028. Vezi [contractul C-031](docs/agents/CONTRACTS.md#c-031--lista-documentelor-financiare-proprii).
+
+## C-032 · Căutare exactă a membrului
+
+`POST /api/members/lookup` cere rol activ MANAGER, origine autorizată și CSRF.
+Corpul conține exact `{ email }`. Căutarea elimină spațiile exterioare și
+transformă literele în minuscule. Răspunsul 200 conține `{ member: { id, email } }`
+pentru un membru activ, respectiv `{ member: null }` când nu există o potrivire.

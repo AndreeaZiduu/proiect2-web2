@@ -16,13 +16,13 @@ import { managerSettings } from './consumption-settings.js';
 import { creditHistory } from './session-credits.js';
 import { freezeHistory, recordFreeze } from './freezes.js';
 import { commercialCatalog, isUuid, listSubscriptions, publicCatalog, studioDate, subscriptionView } from './subscriptions.js';
-import { canManageSubscriptions, permits, hashToken, selectRole, sessionContext, startSession } from './authorization.js';
+import { canManageSubscriptions, permits, lockOperator, hashToken, selectRole, sessionContext, startSession } from './authorization.js';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
-import { validCredentials } from './credentials.js';
+import { validCredentials, validEmail } from './credentials.js';
 
 const webRoot = fileURLToPath(new URL('../dist/', import.meta.url));
 const csrfCookie = '__Host-p35-csrf';
@@ -202,6 +202,26 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
     if (!permits(context, ['MEMBER'])) return response.status(403).json({ error: 'Acces refuzat.' });
     if (Object.keys(request.query).length) return response.status(400).json({ error: 'Cerere invalidă.' });
     return history(context.accountId, response);
+  });
+
+  app.post('/api/members/lookup', authenticated, csrf, async (request, response) => {
+    const context = response.locals.context;
+    if (!permits(context, ['MANAGER'])) return response.status(403).json({ code: 'ACCESS_DENIED' });
+    const body = request.body;
+    const email = body && typeof body.email === 'string' ? body.email.trim().toLowerCase() : null;
+    if (!validEmail(email) || Object.keys(body).length !== 1 || Object.keys(request.query).length) {
+      return response.status(400).json({ code: 'INVALID_REQUEST' });
+    }
+    const result = await db.$transaction(async tx => {
+      if (!await lockOperator(tx, context)) return null;
+      const member = await tx.account.findFirst({
+        where: { email, enabled: true, roles: { some: { role: 'MEMBER' } } },
+        select: { id: true, email: true },
+      });
+      return { member };
+    }, { isolationLevel: 'RepeatableRead' });
+    if (!result) return response.status(403).json({ code: 'ACCESS_DENIED' });
+    response.set('Cache-Control', 'no-store').json(result);
   });
 
   const memberPath = '/api/members/:memberId/subscriptions';

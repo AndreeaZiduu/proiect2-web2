@@ -7,10 +7,12 @@ const profile = { N: 16384, r: 8, p: 5 };
 const prefix = 'scrypt-v2$';
 const dummyHash = await hashPassword(randomBytes(32));
 
+export function validEmail(email) {
+  return typeof email === 'string' && email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
 export function validCredentials(email, password) {
-  return typeof email === 'string' && email.length <= 254
-    && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-    && typeof password === 'string' && password.length > 0
+  return validEmail(email) && typeof password === 'string' && password.length > 0
     && Buffer.byteLength(password) <= 1024;
 }
 

@@ -113,7 +113,11 @@ designs:
   - id: DS-p35-manager-editorial-react
     kind: screen
     status: implemented
-    visual_acceptance: pending
+    visual_acceptance: approved
+    functional_acceptance: approved
+    approved_by: project owner
+    approved_at: 2026-12-29
+    visual_acceptance_evidence: "Titulara a acceptat implementarea React MANAGER din 9e48b87, vizual și funcțional."
     source: ../../src/manager/ManagerWorkspace.jsx
     design_ref: DS-p35-manager-editorial-final, D-080
     screenshots:

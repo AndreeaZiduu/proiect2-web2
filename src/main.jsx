@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import ManagerSchedule from './manager/ManagerSchedule.jsx';
+import ManagerWorkspace from './manager/ManagerWorkspace.jsx';
 import MemberBooking from './member/MemberBooking.jsx';
 import MemberNavigation from './member/MemberNavigation.jsx';
 import { Brand, StudioHeader } from './studio/Editorial.jsx';
@@ -130,7 +130,6 @@ function RolePanel({ session, submit, error, busy, choosing, setChoosing }) {
             {isStudio ? <button className="studio-button studio-button--quiet" disabled={busy} onClick={() => submit('logout')}>Deconectare</button> : logout}
           </div>
         </header>
-        {activeRole === 'MANAGER' && <ManagerSchedule />}
       </> : <>
         <h1 tabIndex={-1} className="screen-title" id="title">{assigned.length ? 'Alege rolul de acces' : 'Acces la cont'}</h1>
         {assigned.length ? <>
@@ -242,6 +241,9 @@ function App() {
     document.querySelector('#title')?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }, [screen]);
+  if (session?.activeRole === 'MANAGER' && !selecting) return <ManagerWorkspace theme={<ThemeToggle iconOnly />}
+    busy={busy} error={error} onLogout={() => submit('logout')}
+    onChangeRole={session.roles.length > 1 ? () => setChoosing(true) : undefined} />;
   if (memberWorkspace) return <div className="editorial-studio">
     <a className="skip-link" href="#main">Sari la conținut</a>
     <StudioHeader role="Membru" theme={<ThemeToggle iconOnly />} busy={busy} home="#program" navigation={<MemberNavigation />}

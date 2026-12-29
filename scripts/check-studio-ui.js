@@ -87,7 +87,7 @@ try {
     if (!response.ok()) throw new Error(`Login API ${response.status()}: ${await response.text()}`);
     const expected = user === users.manager ? 'Manager' : 'Membru';
     try {
-      await page.waitForFunction(role => [role, 'Un moment pentru tine.', 'Alege rolul de acces']
+      await page.waitForFunction(role => [role, 'Un moment pentru tine.', 'Orarul studioului', 'Alege rolul de acces']
         .includes(document.querySelector('#title')?.textContent), expected, { timeout: 4000 });
     } catch {
       const text = await page.locator('body').innerText();
@@ -96,18 +96,19 @@ try {
     }
     const chooser = page.getByRole('heading', { name: 'Alege rolul de acces', exact: true });
     if (await chooser.isVisible().catch(() => false)) await click(expected);
-    const title = await page.locator(expected === 'Membru' ? '.account-menu summary' : '#title').innerText();
+    const title = await page.locator('.account-menu summary').innerText();
     if (title.replace(/\s*⌄$/, '') !== expected) {
       const cookies = await context.cookies(origin);
       throw new Error(`Expected ${expected}, found ${title}; cookies: ${cookies.map(cookie => cookie.name).join(', ')}`);
     }
-    await heading(expected === 'Membru' ? 'Un moment pentru tine.' : expected);
+    await heading(expected === 'Membru' ? 'Un moment pentru tine.' : 'Orarul studioului');
     if (user === users.member) {
       await page.locator('.member-class-card').first().waitFor();
       await heading('Abonamentele mele');
     }
   };
   const logout = async () => {
+    if (await page.getByRole('dialog').isVisible()) await page.keyboard.press('Escape');
     const account = page.locator('.account-menu summary');
     if (await account.isVisible()) await account.click();
     await click('Deconectare');
@@ -117,8 +118,8 @@ try {
   const date = studioDate(new Date(Date.now() + 86400000));
   if (!process.env.P35_MEMBER_ONLY) {
     await login(users.manager);
-    await heading('Manager');
-    await heading('Orarul claselor');
+    await heading('Orarul studioului');
+    await heading('Calendarul claselor');
     await click('Adaugă clasă');
     await page.getByLabel('Sală').selectOption(room.id);
     await page.getByLabel('Instructor').selectOption(instructor.id);
@@ -128,7 +129,7 @@ try {
     await page.locator('input[type="number"]').nth(0).fill('50');
     await page.locator('input[type="number"]').nth(1).fill('1');
     await click('Creează clasa');
-    const classCard = page.getByRole('button', { name: new RegExp(service.name) });
+    const classCard = page.getByRole('button', { name: new RegExp(service.name) }).filter({ visible: true });
     await classCard.waitFor();
     await classCard.click();
     await page.getByText('0/1 rezervări confirmate').first().waitFor();
@@ -163,6 +164,8 @@ try {
     await page.getByLabel('Durata în minute').fill('60');
     await click('Blochează intervalul');
     await page.getByText('Intervalul indisponibil a fost înregistrat.').waitFor();
+    await page.reload();
+    await page.locator('.weekly .schedule-event.blocked').getByText('Interval blocat').waitFor();
     await page.getByRole('button', { name: new RegExp(`${service.name}, 19:15`) }).first().click();
     await click('Anulează clasa');
     await page.getByRole('dialog').waitFor();
@@ -187,7 +190,7 @@ try {
     await logout();
 
     await login(users.manager);
-    await heading('Manager');
+    await heading('Orarul studioului');
     await page.getByRole('button', { name: new RegExp(service.name) }).first().click();
     await page.getByText(users.member.email, { exact: true }).waitFor();
     await logout();
@@ -225,7 +228,7 @@ try {
     await logout();
 
     await login(users.manager);
-    await heading('Manager');
+    await heading('Orarul studioului');
     await page.getByRole('button', { name: new RegExp(service.name) }).first().click();
     await page.getByText(users.second.email, { exact: true }).waitFor();
 
@@ -236,8 +239,13 @@ try {
         await page.emulateMedia({ colorScheme: theme });
         await page.evaluate(value => { localStorage.setItem('ama-pilates-theme', value); }, theme);
         await page.reload();
-        await heading('Manager');
-        await page.getByRole('button', { name: new RegExp(service.name) }).first().waitFor();
+        await heading('Orarul studioului');
+        if (width <= 768) {
+          const label = new Intl.DateTimeFormat('ro-RO', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' })
+            .format(new Date(date + 'T12:00:00Z'));
+          await page.getByRole('button', { name: label, exact: true }).click();
+        }
+        await page.getByRole('button', { name: new RegExp(service.name) }).filter({ visible: true }).first().waitFor();
         const screenWidth = await page.evaluate(() => document.documentElement.scrollWidth);
         assert.equal(screenWidth, width, `manager horizontal overflow at ${width}x${height} ${theme}`);
         assert.equal(await page.locator('html').getAttribute('data-theme'), theme);
@@ -257,7 +265,7 @@ try {
           path: `.local-test/screens/DS-p35-member-booking.${theme}.${width}x${height}.png` });
         await logout();
         await login(users.manager);
-        await heading('Orarul claselor');
+        await heading('Calendarul claselor');
       }
     }
   } else {
@@ -339,7 +347,9 @@ try {
   releaseCalendar();
   await page.locator('#program').getByRole('alert').waitFor();
   await page.locator('#program').getByRole('button', { name: 'Încearcă din nou' }).click();
+  await page.getByRole('button', { name: 'Săptămâna următoare' }).click();
   await page.getByText('Nu sunt clase programate în această zi.', { exact: false }).waitFor();
+  await page.getByRole('button', { name: 'Săptămâna anterioară' }).click();
   await page.getByRole('button', { name: 'Săptămâna anterioară' }).click();
   await page.locator('.member-class-card').first().waitFor();
 
@@ -348,7 +358,7 @@ try {
   await once(mockServer, 'listening');
   const mock = await context.newPage();
   const reference = 'http://localhost:34137/mocks/DS-p35-member-editorial-final.html';
-  const root = '.local-test/screens/comparative';
+  const root = process.env.P35_MEMBER_SCREEN_DIR || '.local-test/screens/comparative';
   mkdirSync(root, { recursive: true });
 
   for (const [width, height] of [[320, 720], [390, 844], [1440, 900]]) {

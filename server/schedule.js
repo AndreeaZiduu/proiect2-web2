@@ -1,4 +1,4 @@
-import { reconcileWaitlistScheduleChange } from './waitlist.js';
+import { memberAvailability, reconcileWaitlistScheduleChange } from './waitlist.js';
 import { lockSchedule } from './schedule-lock.js';
 import { cancelStudioClass, validateBookingChanges } from './reservations.js';
 import { lockOperator, permits } from './authorization.js';
@@ -224,8 +224,8 @@ export async function listClasses(db, context, input) {
     if (context.activeRole === 'INSTRUCTOR') where.instructorId = context.accountId;
     if (context.activeRole === 'MEMBER') where.cancelledAt = null;
     const occurrences = await tx.classOccurrence.findMany({ where, orderBy: [{ startsAt: 'asc' }, { id: 'asc' }] });
-    return { occurrences };
-  });
+    return { occurrences: context.activeRole === 'MEMBER' ? await memberAvailability(tx, occurrences, new Date()) : occurrences };
+  }, context.activeRole === 'MEMBER' ? { isolationLevel: 'RepeatableRead' } : undefined);
 }
 
 export async function listScheduleOptions(db, context) {

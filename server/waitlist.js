@@ -85,6 +85,47 @@ async function currentEntries(tx, occurrence, now, policy, entries) {
   return { held, waiting };
 }
 
+export async function memberAvailability(tx, occurrences, now) {
+  const ids = occurrences.filter(row => row.startsAt > now).map(row => row.id);
+  if (!ids.length) return occurrences.map(row => ({ ...row, availableSeats: 0, bookingState: 'closed' }));
+  const counts = await tx.reservation.groupBy({
+    by: ['occurrenceId'], where: { occurrenceId: { in: ids }, cancelledAt: null, paymentPending: false },
+    _count: true,
+  });
+  const entries = await tx.waitlistEntry.findMany({
+    where: { occurrenceId: { in: ids }, status: { in: active } }, orderBy: { position: 'asc' },
+  });
+  const booked = new Map(counts.map(row => [row.occurrenceId, row._count]));
+  const queues = Map.groupBy(entries, entry => entry.occurrenceId);
+  const { policy } = await tx.consumptionSettings.findUniqueOrThrow({ where: { id: 1 } });
+  const results = [];
+  for (const row of occurrences) {
+    if (row.startsAt <= now) {
+      results.push({ ...row, availableSeats: 0, bookingState: 'closed' });
+      continue;
+    }
+    const queue = queues.get(row.id) ?? [];
+    let availableSeats = row.capacity - (booked.get(row.id) ?? 0);
+    for (const offer of queue) {
+      if (availableSeats <= 0) break;
+      if (offer.status === 'OFFERED' && offer.expiresAt > now && await eligibleForOffer(tx, row, offer, policy)) {
+        availableSeats -= 1;
+      }
+    }
+    let bookingState = availableSeats <= 0 ? 'waitlist' : 'direct';
+    if (bookingState === 'direct') {
+      for (const entry of queue) {
+        if (entry.status === 'WAITING' && await eligibleForNewOffer(tx, row, entry, policy, now)) {
+          bookingState = 'waitlist';
+          break;
+        }
+      }
+    }
+    results.push({ ...row, availableSeats: Math.max(0, availableSeats), bookingState });
+  }
+  return results;
+}
+
 async function countBookings(tx, occurrenceId) {
   return tx.reservation.count({ where: { occurrenceId, cancelledAt: null, paymentPending: false } });
 }

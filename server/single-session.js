@@ -7,8 +7,7 @@ import { checkReferences, lockReferences, refundDue } from './collections.js';
 import { selectEligibleSubscription } from './subscription-selection.js';
 import { lockMember, requireMember } from './subscriptions.js';
 
-export async function singleSessionTerms(tx, planId, occurrence) {
-  const plan = await tx.subscriptionPlan.findUnique({ where: { id: planId }, include: { windows: true } });
+export function singleSessionQuote(plan, occurrence) {
   if (!plan?.source || plan.sessionLimit !== 1 || !['PACKAGE', 'OFF_PEAK'].includes(plan.type) ||
       !plan.price?.isFinite() || !plan.price.gt(0) || plan.price.decimalPlaces() > 2 ||
       !/^[A-Z]{3}$/.test(plan.currency)) throw new Error('INELIGIBLE');
@@ -16,7 +15,12 @@ export async function singleSessionTerms(tx, planId, occurrence) {
   selectEligibleSubscription([{ id: plan.id, serviceId: plan.serviceId, planType: plan.type,
     state: 'ACTIVE', remaining: 1, offPeakWindows: windows }], occurrence.serviceId,
   'PACKAGE_FIRST', plan.id, occurrence.startsAt, occurrence.durationMinutes);
-  return { planId, price: plan.price, currency: plan.currency, windows };
+  return { planId: plan.id, price: plan.price, currency: plan.currency, windows };
+}
+
+export async function singleSessionTerms(tx, planId, occurrence) {
+  const plan = await tx.subscriptionPlan.findUnique({ where: { id: planId }, include: { windows: true } });
+  return singleSessionQuote(plan, occurrence);
 }
 
 export async function cancelSingleSession(tx, purchase, cancelledAt) {

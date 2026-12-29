@@ -2,12 +2,12 @@ import { attendanceHistory } from './class-timing.js';
 import { advanceBookingBlocked } from './no-shows.js';
 import { completeOffer, verifyWaitlistPlace } from './waitlist.js';
 import { lockSchedule } from './schedule-lock.js';
-import { cancelSingleSession, collectSingleSession, singleSessionTerms } from './single-session.js';
+import { cancelSingleSession, collectSingleSession, singleSessionQuote, singleSessionTerms } from './single-session.js';
 import { randomUUID } from 'node:crypto';
 import { hashToken, lockOperator, permits } from './authorization.js';
 import { consumeSession, lockCreditPortfolio, refundSession } from './session-credits.js';
-import { refundable, selectEligibleSubscription } from './subscription-selection.js';
-import { isUuid, listSubscriptions, lockMember, studioDate } from './subscriptions.js';
+import { eligibleSubscriptions, refundable, selectEligibleSubscription } from './subscription-selection.js';
+import { isUuid, listSubscriptions, lockMember, portfolio, studioDate } from './subscriptions.js';
 
 const roles = ['MEMBER', 'RECEPTIONIST', 'MANAGER'];
 
@@ -146,6 +146,32 @@ function cancel(db, context, id, body, operationKey) {
   }, { isolationLevel: 'ReadCommitted' });
 }
 
+function bookingOptions(db, context, id) {
+  if (!permits(context, ['MEMBER'])) throw new Error('ACCESS_DENIED');
+  return db.$transaction(async tx => {
+    if (!await lockOperator(tx, context)) throw new Error('ACCESS_DENIED');
+    const row = await tx.classOccurrence.findFirst({ where: { id, cancelledAt: null } });
+    if (!row) throw new Error('NOT_FOUND');
+    if (row.startsAt <= new Date()) throw new Error('CLASS_UNAVAILABLE');
+    const { policy } = await tx.consumptionSettings.findUniqueOrThrow({ where: { id: 1 } });
+    const purchases = await portfolio(tx, context.accountId, studioDate(row.startsAt));
+    const subscriptions = eligibleSubscriptions(purchases, row.serviceId, policy, row.startsAt, row.durationMinutes)
+      .map(({ id, planId, remaining }) => ({ id, planId, remaining }));
+    const plans = await tx.subscriptionPlan.findMany({ where: { serviceId: row.serviceId, sessionLimit: 1 },
+      include: { windows: true }, orderBy: [{ source: 'asc' }, { id: 'asc' }] });
+    const singleSessions = [];
+    for (const plan of plans) {
+      try {
+        const { planId, price, currency } = singleSessionQuote(plan, row);
+        singleSessions.push({ planId, price: price.toFixed(2), currency });
+      } catch (error) {
+        if (error.message !== 'INELIGIBLE') throw error;
+      }
+    }
+    return { subscriptions, automaticSubscriptionId: subscriptions[0]?.id ?? null, singleSessions };
+  }, { isolationLevel: 'RepeatableRead' });
+}
+
 export function reservationRoutes(app, db, authenticated, csrf) {
   function handler(status, run, read = false) {
     return async (req, res) => {
@@ -166,6 +192,7 @@ export function reservationRoutes(app, db, authenticated, csrf) {
     (_db, context, id) => listClassReservations(db, context, id), true));
   app.get('/api/classes/:id/payment-requests', authenticated, handler(200, listPaymentRequests, true));
   app.get('/api/me/reservation-notices', authenticated, handler(200, listOwnNotices, true));
+  app.get('/api/me/classes/:id/booking-options', authenticated, handler(200, bookingOptions, true));
   app.get('/api/me/reservations', authenticated, handler(200,
     (_db, context) => listOwnReservations(db, context), true));
   app.post('/api/classes/:id/reservations', authenticated, csrf, handler(201, book));

@@ -321,6 +321,10 @@ Orele sunt date în Europe/Bucharest. O oră inexistentă sau ambiguă la
 schimbarea orei este respinsă. Intervalele adiacente sunt permise.
 Suprapunerile pe sală sau instructor răspund cu 409 SCHEDULE_CONFLICT.
 
+### Disponibilitatea informativă și opțiunile de acces MEMBER
+
+Vezi [C-029](docs/agents/CONTRACTS.md#c-029--disponibilitate-și-acces-pentru-member).
+
 ## C-019 · Rezervări
 
 Contract istoric. Fluxul curent este descris în C-026.

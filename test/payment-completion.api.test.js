@@ -126,6 +126,8 @@ it('settles a conversion refund in parts without consuming the contractual oblig
     rootSubscriptionId: sub.id, netFinancialBalance: '270.00', totalRefunded: '230.00', outstandingRefunds: '0.00',
   }));
   await document(first.body.id, 'first').expect(404);
+  const { body: listed } = await read('/api/me/financial-documents', 'first').expect(200);
+  expect(listed.documents.map(row => row.id)).not.toContain(first.body.id);
 });
 
 it('displays a member regularization without an invented due date and unblocks conversion after the full amount arrives', async () => {
@@ -197,4 +199,33 @@ it('keeps a single-session request out of confirmed occupancy and confirms it on
     .toMatchObject([{ id: booking.id, memberId: accounts.first.id }]);
   expect(await db.financialEntry.count({ where: { singleSession: { reservationId: booking.id } } })).toBe(1);
   expect((await read(pending, 'desk').expect(200)).body.requests).toEqual([]);
+});
+
+it('discovers paginated own receipts, including a one-off only after its full collection', async () => {
+  clock('2028-09-10T09:00:00Z');
+  const path = '/api/me/financial-documents';
+  const { entry } = await legacyPaid(four, 'first');
+  const { entry: another } = await legacyPaid(four, 'second');
+  const room = (await post('/api/rooms', { name: 'Sala de teste pentru documente' }).expect(201)).body;
+  const { body: { occurrences: [cls] } } = await post('/api/classes', { roomId: room.id, instructorId: accounts.instructor.id,
+    serviceId: four.serviceId, date: '2028-09-12', time: '12:00', durationMinutes: 50, capacity: 1 }).expect(201);
+  const plan = await db.subscriptionPlan.findFirstOrThrow({ where: { serviceId: four.serviceId, type: 'PACKAGE', sessionLimit: 1 } });
+  const initial = (await read(path, 'first').expect(200)).body;
+  const { body: booking } = await post('/api/classes/' + cls.id + '/reservations', { singleSessionPlanId: plan.id }, 'first').expect(201);
+  await api.get(path).expect(401);
+  await read(path, 'manager').expect(403);
+  await read(path + '?memberId=' + accounts.second.id, 'first').expect(400);
+  const before = (await read(path, 'first').expect(200)).body;
+  expect(before.documents.map(row => row.id)).toContain(entry.id);
+  expect(JSON.stringify(before)).not.toContain(another.id);
+  expect(before).toEqual(initial);
+  clock('2028-09-11T09:00:00Z');
+  await post('/api/reservations/' + booking.id + '/single-session/collections', { amount: plan.price.toFixed(2) }, 'desk').expect(201);
+  const result = (await read(path + '?limit=1', 'first').expect(200)).body;
+  expect(result).toMatchObject({ documents: [{ id: expect.any(String), operation: 'Ședință punctuală',
+    amount: plan.price.toFixed(2), currency: 'RON' }], hasMore: true });
+  const id = result.documents[0].id;
+  expect((await read(path + '?limit=1&page=2', 'first').expect(200)).body.documents[0].id).toBe(entry.id);
+  await document(id, 'first').expect(200);
+  await document(id, 'second').expect(404);
 });

@@ -525,3 +525,10 @@ aprobată, starea unei sume neachitate este în așteptare.
 pentru încasările confirmate, inclusiv încasările dintr-o regularizare.
 Fișierul `receipt-<id>.pdf` are emitent, membru, dată, sumă, monedă și
 operațiune. Membrul poate accesa exclusiv documentele proprii.
+
+## C-031 · Lista documentelor financiare proprii
+
+`GET /api/me/financial-documents?page=1&limit=20` cere rol activ MEMBER și
+returnează `{ documents: [{ id, occurredAt, operation, amount, currency }], hasMore }`.
+Include încasările proprii cu document C-028, inclusiv ședințele punctuale plătite. Folosește
+ID-ul din listă la descărcarea PDF prin C-028. Vezi [contractul C-031](docs/agents/CONTRACTS.md#c-031--lista-documentelor-financiare-proprii).

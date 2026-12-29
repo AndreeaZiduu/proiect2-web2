@@ -1,4 +1,4 @@
-import { paymentPdf } from './payment-documents.js';
+import { listOwnFinancialDocuments, paymentPdf } from './payment-documents.js';
 import { settleRegularization } from './regularizations.js';
 import { studioReportRoutes } from './studio-reports.js';
 import { attendanceRoutes } from './attendance.js';
@@ -309,6 +309,17 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
 
   app.get('/api/members/:memberId/financial-history', authenticated, commercial, async (request, response) => {
     response.json(await financialHistory(db, response.locals.context, request.params.memberId.toLowerCase()));
+  });
+
+  app.get('/api/me/financial-documents', authenticated, async (request, response) => {
+    try {
+      response.set('Cache-Control', 'no-store');
+      response.json(await listOwnFinancialDocuments(db, response.locals.context, request.query));
+    } catch (error) {
+      if (error.message === 'INVALID_REQUEST') return response.status(400).json({ code: 'INVALID_REQUEST' });
+      if (error.message === 'ACCESS_DENIED') return response.status(403).json({ code: 'ACCESS_DENIED' });
+      throw error;
+    }
   });
 
   app.get('/api/financial-entries/:entryId/document.pdf', authenticated,

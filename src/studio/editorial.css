@@ -61,7 +61,7 @@ html:has(.editorial-studio dialog[open]) { overflow: hidden; }
   .studio-nav a[aria-current] { font-weight: 600; }
   .nav-narrow { display: none; }
   .account { display: flex; gap: var(--space-2); align-items: center; }
-  .account .theme-toggle { position: static; min-width: var(--target); box-shadow: none; background: var(--studio-glass); }
+  .account .theme-toggle { position: relative; inset: auto; min-width: var(--target); box-shadow: none; background: var(--studio-glass); }
   .account-menu { position: relative; }
   .account-menu summary { list-style: none; min-width: var(--target); }
   .account-menu summary::-webkit-details-marker { display: none; }
@@ -219,7 +219,7 @@ html:has(.editorial-studio dialog[open]) { overflow: hidden; }
   }
   .dialog-close .button { align-self: flex-start; pointer-events: auto; background: var(--surface); }
   .dialog-photo { height: calc(var(--photo-height) + var(--space-2)); object-fit: cover; object-position: center 59%; }
-  .dialog-:scope { display: grid; gap: var(--space-3); padding: var(--space-4) var(--space-6) var(--space-6); }
+  .dialog-body { display: grid; gap: var(--space-3); padding: var(--space-4) var(--space-6) var(--space-6); }
   .dialog-body.simple { padding-top: var(--space-10); }
   .dialog-body h2 { font-size: var(--space-6); }
   .dialog-body .class-meta { margin: 0; }
@@ -294,7 +294,7 @@ html:has(.editorial-studio dialog[open]) { overflow: hidden; }
     .member-section { margin-top: var(--space-8); }
     .member-plan, .digital-card { padding: var(--space-4); }
     dialog { width: 100%; max-width: none; max-height: min(94dvh, calc(100dvh - var(--space-4))); margin: auto 0 0; border-radius: var(--radius-panel) var(--radius-panel) 0 0; }
-    .dialog-:scope { padding-inline: var(--space-4); padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px)); }
+    .dialog-body { padding-inline: var(--space-4); padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px)); }
   }
   @media (max-width: 24rem) {
     .intro { grid-template-columns: minmax(0, 7fr) minmax(0, 3fr); }
@@ -386,4 +386,11 @@ html:has(.editorial-studio dialog[open]) { overflow: hidden; }
   .member-plan { background: var(--studio-warm-glass); }
   :is(.member-plan.unlimited, .wait-entry.featured) { background: var(--studio-sage-glass); }
   .digital-card, .manager .weekly { background: var(--studio-detail-glass); }
+}
+
+@scope (.editorial-studio) {
+  .access-form { display: grid; gap: var(--space-3); }
+  .access-form > .primary { justify-content: space-between; }
+  .access:disabled { opacity: .8; }
+  #title:focus { outline: none; }
 }

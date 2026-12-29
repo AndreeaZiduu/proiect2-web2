@@ -2,7 +2,6 @@
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { once } from 'node:events';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -17,8 +16,14 @@ import { seedCatalog } from './seed-catalog.js';
 import { migrateTestDatabase } from '../test/migrate.js';
 
 const npmBin = process.env.PATH.split(':').find(path => path.includes('/_npx/') && path.endsWith('/node_modules/.bin'));
-if (!npmBin) throw new Error('Run with npm exec --package=playwright@1.65.2.');
-const { chromium } = createRequire(resolve(npmBin, '_studio-check.cjs'))('playwright');
+const requireLocal = createRequire(import.meta.url);
+const { chromium } = (() => {
+  try { return requireLocal('playwright'); }
+  catch (error) {
+    if (!npmBin || error.code !== 'MODULE_NOT_FOUND') throw error;
+    return createRequire(npmBin + '/_studio-check.cjs')('playwright');
+  }
+})();
 const port = 34136;
 const origin = `http://localhost:${port}`;
 const schema = 'studio_ui_' + randomUUID().replaceAll('-', '');
@@ -81,7 +86,7 @@ try {
     if (!response.ok()) throw new Error(`Login API ${response.status()}: ${await response.text()}`);
     const expected = user === users.manager ? 'Manager' : 'Membru';
     try {
-      await page.waitForFunction(role => [role, 'Alege rolul de acces']
+      await page.waitForFunction(role => [role, 'Un moment pentru tine.', 'Alege rolul de acces']
         .includes(document.querySelector('#title')?.textContent), expected, { timeout: 4000 });
     } catch {
       const text = await page.locator('body').innerText();
@@ -90,18 +95,20 @@ try {
     }
     const chooser = page.getByRole('heading', { name: 'Alege rolul de acces', exact: true });
     if (await chooser.isVisible().catch(() => false)) await click(expected);
-    const title = await page.locator('#title').innerText();
-    if (title !== expected) {
+    const title = await page.locator(expected === 'Membru' ? '.account-menu summary' : '#title').innerText();
+    if (title.replace(/\s*⌄$/, '') !== expected) {
       const cookies = await context.cookies(origin);
       throw new Error(`Expected ${expected}, found ${title}; cookies: ${cookies.map(cookie => cookie.name).join(', ')}`);
     }
-    await heading(expected);
+    await heading(expected === 'Membru' ? 'Un moment pentru tine.' : expected);
     if (user === users.member) {
-      await page.getByRole('button', { name: new RegExp(service.name) }).first().waitFor();
+      await page.locator('.class-card').first().waitFor();
       await heading('Abonamentele mele');
     }
   };
   const logout = async () => {
+    const account = page.locator('.account-menu summary');
+    if (await account.isVisible()) await account.click();
     await click('Deconectare');
     await heading('Bine ai revenit!');
   };
@@ -113,7 +120,7 @@ try {
   await page.getByLabel('Sală').selectOption(room.id);
   await page.getByLabel('Instructor').selectOption(instructor.id);
   await page.getByLabel('Serviciu').selectOption(service.id);
-  const date = studioDate(new Date(Date.now() + 2 * 86400000));
+  const date = studioDate(new Date(Date.now() + 86400000));
   await page.locator('input[type="date"]').fill(date);
   await page.locator('input[type="time"]').fill('18:00');
   await page.locator('input[type="number"]').nth(0).fill('50');
@@ -164,17 +171,17 @@ try {
   const created = await db.classOccurrence.findFirstOrThrow({ where: { roomId: room.id }, orderBy: { startsAt: 'desc' } });
   await logout();
   await login(users.member);
-  await heading('Membru');
-  await heading('Clase și rezervări');
+  await heading('Un moment pentru tine.');
+  await heading('Programul claselor');
   await page.getByRole('button', { name: new RegExp(service.name) }).first().click();
   await click('Rezervă clasa');
   try {
-    await page.getByText(/Rezervarea a fost confirmată de server/).waitFor();
+    await page.getByText(/Rezervarea a fost confirmată/).waitFor();
   } catch {
     throw new Error(`Member reservation failed: ${await page.locator('body').innerText()}; page errors: ${errors.join(' | ')}`);
   }
-  await page.getByText('Rezervată de tine').waitFor();
-  await page.getByRole('button', { name: 'Anulează', exact: true }).waitFor();
+  await page.getByText('Rezervată').waitFor();
+  await page.getByRole('button', { name: 'Anulează rezervarea', exact: true }).waitFor();
   await logout();
 
   await login(users.manager);
@@ -184,35 +191,35 @@ try {
   await logout();
 
   await login(users.second);
-  await page.getByRole('button', { name: new RegExp(service.name) }).first().click();
-  await click('Rezervă clasa');
-  await page.getByText(/Clasa s-a ocupat/).waitFor();
-  await click('Înscrie-te pe lista de așteptare');
-  await page.getByText(/Înscrierea pe lista de așteptare a fost confirmată/).waitFor();
+  await page.getByText('Complet ocupată', { exact: true }).waitFor();
+  await page.getByRole('button', { name: /^Înscrie-te pe listă ·/ }).first().click();
+  await click('Înscrie-te pe listă');
+  await page.getByText('Te-ai înscris pe lista de așteptare.').waitFor();
   await page.getByText('În așteptare', { exact: true }).waitFor();
   await logout();
 
   await login(users.member);
-  await heading('Membru');
-  await page.getByRole('button', { name: 'Anulează', exact: true }).click();
+  await heading('Un moment pentru tine.');
+  await page.getByRole('button', { name: 'Anulează rezervarea', exact: true }).click();
   await page.getByRole('dialog').waitFor();
   await page.keyboard.press('Shift+Tab');
   assert.equal(await page.evaluate(() => document.activeElement?.textContent.trim()), 'Confirmă anularea');
   await page.keyboard.press('Tab');
-  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Închide confirmarea');
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Închide dialogul');
   await click('Confirmă anularea');
-  await page.getByText(/Anularea a fost confirmată de server/).waitFor();
+  await page.getByText(/Rezervarea a fost anulată/).waitFor();
   assert.equal(await db.classOccurrence.count({ where: { id: created.id } }), 1);
   await logout();
 
   assert.equal(await runWaitlistJob(db), 1);
   await login(users.second);
   await page.getByText('Loc oferit', { exact: true }).waitFor();
-  await page.locator('.member-record__actions .access-selector input[type="radio"]').nth(1).check();
-  await page.getByLabel('Abonamentul folosit').selectOption(secondGrant.id);
-  await click('Confirmă oferta');
-  await page.getByText(/Oferta a fost confirmată de server/).waitFor();
-  await page.getByText('Confirmată', { exact: true }).waitFor();
+  await page.locator('#asteptare').getByRole('button', { name: 'Confirmă oferta', exact: true }).click();
+  await page.getByRole('radio', { name: 'Alege manual abonamentul' }).check();
+  await page.locator('input[name="subscription"][value="' + secondGrant.id + '"]').check();
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirmă oferta', exact: true }).click();
+  await page.getByText(/Rezervarea a fost confirmată/).waitFor();
+  await page.locator('#rezervari').getByText('✓ Confirmată', { exact: true }).waitFor();
   await logout();
 
   await login(users.manager);
@@ -220,7 +227,7 @@ try {
   await page.getByRole('button', { name: new RegExp(service.name) }).first().click();
   await page.getByText(users.second.email, { exact: true }).waitFor();
 
-  mkdirSync('docs/design/screens', { recursive: true });
+  mkdirSync('.local-test/screens', { recursive: true });
   for (const [width, height] of [[320, 720], [1440, 900]]) {
     await page.setViewportSize({ width, height });
     for (const theme of ['light', 'dark']) {
@@ -233,14 +240,19 @@ try {
       assert.equal(screenWidth, width, `manager horizontal overflow at ${width}x${height} ${theme}`);
       assert.equal(await page.locator('html').getAttribute('data-theme'), theme);
       await page.screenshot({ animations: 'disabled',
-        path: `docs/design/screens/DS-p35-manager-schedule.${theme}.${width}x${height}.png` });
+        path: `.local-test/screens/DS-p35-manager-schedule.${theme}.${width}x${height}.png` });
       await logout();
       await login(users.member);
-      await heading('Clase și rezervări');
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width,
-        `member horizontal overflow at ${width}x${height} ${theme}`);
+      await heading('Programul claselor');
+      const memberWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+      if (memberWidth > width) {
+        const overflowing = await page.locator('.editorial-studio *').evaluateAll(elements => elements
+          .filter(element => element.getBoundingClientRect().right > document.documentElement.clientWidth + 1)
+          .slice(0, 12).map(element => element.tagName + '.' + element.getAttribute('class')));
+        assert.equal(memberWidth, width, `member horizontal overflow at ${width}x${height} ${theme}: ${overflowing.join(', ')}`);
+      }
       await page.screenshot({ animations: 'disabled',
-        path: `docs/design/screens/DS-p35-member-booking.${theme}.${width}x${height}.png` });
+        path: `.local-test/screens/DS-p35-member-booking.${theme}.${width}x${height}.png` });
       await logout();
       await login(users.manager);
       await heading('Orarul claselor');
@@ -250,7 +262,7 @@ try {
   console.log('PASS manager class/series edits, instructor change, block and cancellation; member reservation, waitlist, offer, manual subscription and cancellation; light/dark 320x720 and 1440x900');
 } finally {
   await browser?.close();
-  await new Promise(resolveServer => server?.close(resolveServer));
+  if (server) await new Promise(resolveServer => server.close(resolveServer));
   await db.$disconnect();
   const admin = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
   try { await admin.$executeRawUnsafe(`DROP SCHEMA "${schema}" CASCADE`); }

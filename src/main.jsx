@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import ManagerSchedule from './manager/ManagerSchedule.jsx';
 import MemberBooking from './member/MemberBooking.jsx';
+import MemberNavigation from './member/MemberNavigation.jsx';
 import { Brand, StudioHeader } from './studio/Editorial.jsx';
 import './login.css';
 import './studio/studio.css';
@@ -17,7 +18,7 @@ function preferredTheme() {
   return systemTheme.matches ? 'dark' : 'light';
 }
 
-function ThemeToggle() {
+function ThemeToggle({ iconOnly = false }) {
   const [theme, setTheme] = useState(preferredTheme);
   const dark = theme === 'dark';
   const label = dark ? 'Dark' : 'Light';
@@ -43,7 +44,7 @@ function ThemeToggle() {
         <svg className="theme-icon theme-icon--sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"></circle><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"></path></svg>
         <svg className="theme-icon theme-icon--moon" viewBox="0 0 24 24"><path d="M20.2 15.4A8.5 8.5 0 0 1 8.6 3.8 8.5 8.5 0 1 0 20.2 15.4Z"></path></svg>
       </span>
-      <span>{label}</span>
+      <span className={iconOnly ? 'sr-only' : undefined}>{label}</span>
     </button>
   );
 }
@@ -130,7 +131,6 @@ function RolePanel({ session, submit, error, busy, choosing, setChoosing }) {
           </div>
         </header>
         {activeRole === 'MANAGER' && <ManagerSchedule />}
-        {activeRole === 'MEMBER' && <MemberBooking />}
       </> : <>
         <h1 tabIndex={-1} className="screen-title" id="title">{assigned.length ? 'Alege rolul de acces' : 'Acces la cont'}</h1>
         {assigned.length ? <>
@@ -244,10 +244,10 @@ function App() {
   }, [screen]);
   if (memberWorkspace) return <div className="editorial-studio">
     <a className="skip-link" href="#main">Sari la conținut</a>
-    <StudioHeader role="Membru" theme={<ThemeToggle />} busy={busy} onLogout={() => submit('logout')}
+    <StudioHeader role="Membru" theme={<ThemeToggle iconOnly />} busy={busy} home="#program" navigation={<MemberNavigation />}
+      onLogout={() => submit('logout')}
       onChangeRole={session.roles.length > 1 ? () => setChoosing(true) : undefined} />
     <main id="main" className="frame">
-      <h1 className="sr-only" id="title" tabIndex={-1}>Membru</h1>
       {busy && <p className="inline-message" role="status">Se verifică sesiunea…</p>}
       {error && <p className="inline-message error" role="alert">{error}</p>}
       <MemberBooking />

@@ -41,7 +41,9 @@ try {
     }
     await button.click();
   };
-  const title = (name, tab = page) => tab.getByRole('heading', { name, exact: true }).waitFor();
+  const title = (name, tab = page) => name === 'Membru'
+    ? tab.locator('.account-menu summary', { hasText: 'Membru' }).waitFor()
+    : tab.getByRole('heading', { name, exact: true }).waitFor();
   const login = async ({ email, password }) => {
     await page.locator('#email').fill(email);
     await page.locator('#password').fill(password);

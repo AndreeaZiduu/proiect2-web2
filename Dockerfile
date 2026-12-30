@@ -10,6 +10,7 @@ COPY prisma/ ./prisma/
 RUN npm ci
 COPY index.html ./
 COPY docs/design/assets/ama-pilates-studio.png ./docs/design/assets/
+COPY docs/design/assets/member-editorial-reformer-group.png ./docs/design/assets/
 COPY src/ ./src/
 RUN npm run build && npm prune --omit=dev
 

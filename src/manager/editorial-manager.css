@@ -1,5 +1,6 @@
 @scope (.manager-editorial) {
   :scope { --accent-line: 0.2rem; }
+  .skip-link:focus { z-index: 6; }
   .manager-hero {
     display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 3fr);
     margin-block: var(--space-6) var(--space-6);

@@ -51,11 +51,13 @@ try {
       const heading = main.getByRole('heading', { name: title, exact: true });
       await heading.waitFor();
       const skip = page.getByRole('link', { name: 'Sari la conținut' });
-      // A deep link can set the browser's sequential focus starting point inside the page.
-      if (hash) await skip.focus();
-      else await page.keyboard.press('Tab');
+      await page.waitForFunction(() => globalThis.document.activeElement?.id === 'title');
+      await skip.focus();
       assert.equal(await skip.evaluate(link => link === link.ownerDocument.activeElement), true);
-      assert.ok((await skip.boundingBox()).y >= 0, 'Linkul trebuie să fie vizibil la focus.');
+      assert.equal(await skip.evaluate(link => {
+        const { x, y, width, height } = link.getBoundingClientRect();
+        return link.contains(link.ownerDocument.elementFromPoint(x + width / 2, y + height / 2));
+      }), true, 'Linkul focalizat trebuie să fie vizibil deasupra antetului.');
       const historyLength = await page.evaluate(() => globalThis.history.length);
       await page.keyboard.press('Enter');
 
@@ -68,6 +70,20 @@ try {
       await page.keyboard.press('Tab');
       assert.equal(await main.evaluate(el => el.contains(el.ownerDocument.activeElement)), true);
     }
+    await page.goto(origin + '?history-check=1#membri');
+    const navigation = page.getByRole('navigation', { name: 'Navigare principală' });
+    await navigation.getByRole('link', { name: 'Studio', exact: true }).click();
+    await page.getByRole('navigation', { name: 'Zonele studioului' }).getByRole('link', { name: 'Rapoarte' }).click();
+    await page.waitForURL(url => url.hash === '#rapoarte');
+    const skip = page.getByRole('link', { name: 'Sari la conținut' });
+    await skip.press('Enter');
+    assert.equal(new URL(page.url()).hash, '#rapoarte');
+    await page.goBack();
+    assert.equal(new URL(page.url()).hash, '#studio');
+    await page.getByRole('heading', { name: 'Administrarea studioului', exact: true }).waitFor();
+    await page.goBack();
+    assert.equal(new URL(page.url()).hash, '#membri');
+    await page.getByRole('heading', { name: 'Membrii studioului', exact: true }).waitFor();
     await page.close();
   }
 } finally {

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { StudioHeader } from '../studio/Editorial.jsx';
 import photo from '../../docs/design/assets/ama-pilates-studio.png';
 import ManagerMembers from './ManagerMembers.jsx';
@@ -23,6 +23,7 @@ function currentPage() {
 export default function ManagerWorkspace({ theme, busy, error, onLogout, onChangeRole }) {
   const [page, setPage] = useState(currentPage);
   const [member, setMember] = useState(null);
+  const main = useRef(null);
   const [, title, description] = pages[page];
   useEffect(() => {
     const navigate = () => {
@@ -40,10 +41,14 @@ export default function ManagerWorkspace({ theme, busy, error, onLogout, onChang
     </a>)}
   </nav>;
   return <div className="editorial-studio manager manager-editorial">
-    <a className="skip-link" href="#main">Sari la conținut</a>
+    <a className="skip-link" href="#main" onClick={event => {
+      event.preventDefault();
+      main.current.focus({ preventScroll: true });
+      main.current.scrollIntoView({ block: 'start' });
+    }}>Sari la conținut</a>
     <StudioHeader role="Manager" theme={theme} busy={busy} home="#orar" navigation={navigation}
       onLogout={onLogout} onChangeRole={onChangeRole} />
-    <main id="main" className="frame manager-main">
+    <main id="main" ref={main} tabIndex={-1} className="frame manager-main">
       {error && <p className="inline-message error" role="alert">{error}</p>}
       <section className="manager-hero" aria-labelledby="title">
         <div className="manager-intro"><p className="studio-label">AMA Pilates Studio</p>

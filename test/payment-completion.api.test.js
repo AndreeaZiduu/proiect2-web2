@@ -126,6 +126,8 @@ it('settles a conversion refund in parts without consuming the contractual oblig
     rootSubscriptionId: sub.id, netFinancialBalance: '270.00', totalRefunded: '230.00', outstandingRefunds: '0.00',
   }));
   await document(first.body.id, 'first').expect(404);
+  const { body: listed } = await read('/api/me/financial-documents', 'first').expect(200);
+  expect(listed.documents.map(row => row.id)).not.toContain(first.body.id);
 });
 
 it('displays a member regularization without an invented due date and unblocks conversion after the full amount arrives', async () => {
@@ -198,3 +200,95 @@ it('keeps a single-session request out of confirmed occupancy and confirms it on
   expect(await db.financialEntry.count({ where: { singleSession: { reservationId: booking.id } } })).toBe(1);
   expect((await read(pending, 'desk').expect(200)).body.requests).toEqual([]);
 });
+
+it('discovers paginated own receipts, including a one-off only after its full collection', async () => {
+  clock('2028-09-10T09:00:00Z');
+  const path = '/api/me/financial-documents';
+  const { entry } = await legacyPaid(four, 'first');
+  const { entry: another } = await legacyPaid(four, 'second');
+  const room = (await post('/api/rooms', { name: 'Sala de teste pentru documente' }).expect(201)).body;
+  const { body: { occurrences: [cls] } } = await post('/api/classes', { roomId: room.id, instructorId: accounts.instructor.id,
+    serviceId: four.serviceId, date: '2028-09-12', time: '12:00', durationMinutes: 50, capacity: 1 }).expect(201);
+  const plan = await db.subscriptionPlan.findFirstOrThrow({ where: { serviceId: four.serviceId, type: 'PACKAGE', sessionLimit: 1 } });
+  const initial = (await read(path, 'first').expect(200)).body;
+  const { body: booking } = await post('/api/classes/' + cls.id + '/reservations', { singleSessionPlanId: plan.id }, 'first').expect(201);
+  await api.get(path).expect(401);
+  await read(path, 'manager').expect(403);
+  await read(path + '?memberId=' + accounts.second.id, 'first').expect(400);
+  const before = (await read(path, 'first').expect(200)).body;
+  expect(before.documents.map(row => row.id)).toContain(entry.id);
+  expect(JSON.stringify(before)).not.toContain(another.id);
+  expect(before).toEqual(initial);
+  clock('2028-09-11T09:00:00Z');
+  await post('/api/reservations/' + booking.id + '/single-session/collections', { amount: plan.price.toFixed(2) }, 'desk').expect(201);
+  const result = (await read(path + '?limit=1', 'first').expect(200)).body;
+  expect(result).toMatchObject({ documents: [{ id: expect.any(String), operation: 'Ședință punctuală',
+    amount: plan.price.toFixed(2), currency: 'RON' }], hasMore: true });
+  const id = result.documents[0].id;
+  expect((await read(path + '?limit=1&page=2', 'first').expect(200)).body.documents[0].id).toBe(entry.id);
+  await document(id, 'first').expect(200);
+  await document(id, 'second').expect(404);
+});
+
+it('requires the current manager payment version and binds it to the request holder and persisted amount', async () => {
+  clock('2028-10-01T09:00:00Z');
+  const { cls, book, pending } = await managerPaymentFixture('2028-10-03');
+  const original = (await read(pending, 'manager').expect(200)).body.requests;
+  const versions = Object.fromEntries(original.map(row => [row.id, row.requestVersion]));
+  expect(versions[book.id]).toMatch(/^[\w-]{43}$/);
+  expect((await read(pending, 'desk').expect(200)).body.requests).toEqual(
+    original.map(row => Object.fromEntries(Object.entries(row).filter(([key]) => key !== 'requestVersion'))));
+  const path = '/api/reservations/' + book.id + '/single-session/collections';
+  await post(path, {}).expect(400);
+  const payload = { memberId: book.memberId, requestVersion: versions[book.id] };
+  await post(path, { ...payload, memberId: accounts.second.id }).expect(409);
+  await post(path, { ...payload, amount: '0.01' }).expect(422);
+
+  const changedTime = '2028-10-03T10:15:00Z';
+  await db.classOccurrence.update({ where: { id: cls.id }, data: {
+    startsAt: new Date(changedTime), endsAt: new Date('2028-10-03T11:05:00Z'),
+  } });
+  const changed = (await read(pending, 'manager').expect(200)).body.requests.find(row => row.id === book.id);
+  expect(changed.requestVersion).not.toBe(payload.requestVersion);
+  expect((await post(path, payload).expect(409)).body.code).toBe('PAYMENT_REQUEST_STALE');
+  await db.singleSessionPurchase.update({ where: { reservationId: book.id }, data: { price: '80.00' } });
+  expect((await post(path, { ...payload, requestVersion: changed.requestVersion }).expect(409)).body.code)
+    .toBe('PAYMENT_REQUEST_STALE');
+  const current = (await read(pending, 'manager').expect(200)).body.requests.find(row => row.id === book.id);
+  clock('2028-10-03T10:15:00Z');
+  expect((await post(path, { ...payload, requestVersion: current.requestVersion }).expect(409)).body.code)
+    .toBe('PAYMENT_REQUEST_STALE');
+  expect(await db.financialEntry.count({ where: { singleSession: { reservationId: book.id } } })).toBe(0);
+});
+
+it('collects a manager request once, rejects a competing operation and replays the original receipt', async () => {
+  clock('2028-10-01T09:00:00Z');
+  const { book, other, pending } = await managerPaymentFixture('2028-10-04');
+  const before = (await read(pending, 'manager').expect(200)).body.requests;
+  const { requestVersion, singleSession } = before.find(row => row.id === book.id);
+  const path = '/api/reservations/' + book.id + '/single-session/collections';
+  const payload = { memberId: book.memberId, requestVersion };
+  const keys = [randomUUID(), randomUUID()];
+  const results = await Promise.all(keys.map(key => post(path, payload, 'manager', key)));
+  expect(results.map(response => response.status).sort()).toEqual([201, 409]);
+  expect(results.find(response => response.status === 409).body.code).toBe('PAYMENT_REQUEST_STALE');
+  const winner = results.findIndex(response => response.status === 201);
+  expect(results[winner].body).toMatchObject({ reservationId: book.id, amount: singleSession.price, currency: singleSession.currency });
+  expect((await post(path, payload, 'manager', keys[winner]).expect(201)).body).toEqual(results[winner].body);
+  await post(path, { ...payload, requestVersion: 'A'.repeat(43) }, 'manager', keys[winner]).expect(409);
+  await post(path, { ...payload, memberId: accounts.second.id }, 'manager', keys[winner]).expect(409);
+  const collections = await db.financialEntry.findMany({ where: { singleSession: { reservationId: { in: [book.id, other.id] } } } });
+  expect(collections.map(entry => entry.id)).toEqual([results[winner].body.entryId]);
+  expect((await read(pending, 'manager').expect(200)).body.requests.map(row => row.id)).toEqual([other.id]);
+});
+
+async function managerPaymentFixture(date) {
+  const room = (await post('/api/rooms', { name: 'Sala de teste pentru identificare ' + date }).expect(201)).body;
+  const { body: { occurrences: [cls] } } = await post('/api/classes', { roomId: room.id, instructorId: accounts.instructor.id,
+    serviceId: four.serviceId, date, time: '12:00', durationMinutes: 50, capacity: 4 }).expect(201);
+  const plan = await db.subscriptionPlan.findFirstOrThrow({ where: { serviceId: four.serviceId, type: 'PACKAGE', sessionLimit: 1 } });
+  const reservations = '/api/classes/' + cls.id + '/reservations';
+  const book = (await post(reservations, { singleSessionPlanId: plan.id }, 'first').expect(201)).body;
+  const other = (await post(reservations, { singleSessionPlanId: plan.id }, 'second').expect(201)).body;
+  return { cls, book, other, pending: '/api/classes/' + cls.id + '/payment-requests' };
+}

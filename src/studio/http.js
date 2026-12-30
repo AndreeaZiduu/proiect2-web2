@@ -1,10 +1,11 @@
 /* global document */
 export class ApiError extends Error {
-  constructor(status, code) {
+  constructor(status, code, details) {
     super(code || 'REQUEST_FAILED');
     this.name = 'ApiError';
     this.status = status;
     this.code = code || 'REQUEST_FAILED';
+    this.details = details;
   }
 }
 
@@ -22,7 +23,7 @@ export async function api(path, { method = 'GET', body, idempotencyKey, signal }
     ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal,
   });
   const result = response.status === 204 ? null : await response.json().catch(() => null);
-  if (!response.ok) throw new ApiError(response.status, result?.code || result?.error);
+  if (!response.ok) throw new ApiError(response.status, result?.code || result?.error, result);
   return result;
 }
 

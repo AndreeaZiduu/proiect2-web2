@@ -1,7 +1,9 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import ManagerSchedule from './manager/ManagerSchedule.jsx';
+import ManagerWorkspace from './manager/ManagerWorkspace.jsx';
 import MemberBooking from './member/MemberBooking.jsx';
+import MemberNavigation from './member/MemberNavigation.jsx';
+import { Brand, StudioHeader } from './studio/Editorial.jsx';
 import './login.css';
 import './studio/studio.css';
 
@@ -16,7 +18,7 @@ function preferredTheme() {
   return systemTheme.matches ? 'dark' : 'light';
 }
 
-function ThemeToggle() {
+function ThemeToggle({ iconOnly = false }) {
   const [theme, setTheme] = useState(preferredTheme);
   const dark = theme === 'dark';
   const label = dark ? 'Dark' : 'Light';
@@ -42,7 +44,7 @@ function ThemeToggle() {
         <svg className="theme-icon theme-icon--sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"></circle><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"></path></svg>
         <svg className="theme-icon theme-icon--moon" viewBox="0 0 24 24"><path d="M20.2 15.4A8.5 8.5 0 0 1 8.6 3.8 8.5 8.5 0 1 0 20.2 15.4Z"></path></svg>
       </span>
-      <span>{label}</span>
+      <span className={iconOnly ? 'sr-only' : undefined}>{label}</span>
     </button>
   );
 }
@@ -128,8 +130,6 @@ function RolePanel({ session, submit, error, busy, choosing, setChoosing }) {
             {isStudio ? <button className="studio-button studio-button--quiet" disabled={busy} onClick={() => submit('logout')}>Deconectare</button> : logout}
           </div>
         </header>
-        {activeRole === 'MANAGER' && <ManagerSchedule />}
-        {activeRole === 'MEMBER' && <MemberBooking />}
       </> : <>
         <h1 tabIndex={-1} className="screen-title" id="title">{assigned.length ? 'Alege rolul de acces' : 'Acces la cont'}</h1>
         {assigned.length ? <>
@@ -233,6 +233,7 @@ function App() {
   }
 
   const selecting = session && (choosing || !session.activeRole);
+  const memberWorkspace = session?.activeRole === 'MEMBER' && !selecting;
   const screen = session === undefined ? 'Încărcare' : !session ? 'Conectare'
     : selecting ? 'Roluri' : roles[session.activeRole].label;
   useEffect(() => {
@@ -240,15 +241,28 @@ function App() {
     document.querySelector('#title')?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }, [screen]);
+  if (session?.activeRole === 'MANAGER' && !selecting) return <ManagerWorkspace theme={<ThemeToggle iconOnly />}
+    busy={busy} error={error} onLogout={() => submit('logout')}
+    onChangeRole={session.roles.length > 1 ? () => setChoosing(true) : undefined} />;
+  if (memberWorkspace) return <div className="editorial-studio">
+    <a className="skip-link" href="#main">Sari la conținut</a>
+    <StudioHeader role="Membru" theme={<ThemeToggle iconOnly />} busy={busy} home="#program" navigation={<MemberNavigation />}
+      accountLinks={<><a className="button" href="#card">Cardul meu digital</a>
+        <a className="button" href="#notificari">Notificările mele</a><a className="button" href="#documente">Documentele mele</a></>}
+      onLogout={() => submit('logout')}
+      onChangeRole={session.roles.length > 1 ? () => setChoosing(true) : undefined} />
+    <main id="main" className="frame">
+      {busy && <p className="inline-message" role="status">Se verifică sesiunea…</p>}
+      {error && <p className="inline-message error" role="alert">{error}</p>}
+      <MemberBooking />
+    </main>
+  </div>;
   return <>
     <a className="skip-link" href="#main">Sari la conținut</a>
     <main id="main" className={`screen ${selecting ? 'screen--roles' : session && ['MANAGER', 'MEMBER'].includes(session.activeRole) ? 'screen--studio' : 'screen--login'}`}>
       <ThemeToggle />
       <div className="screen-inner">
-        <header className="brand" aria-label="ama Pilates">
-          <span className="brand-ama" aria-hidden="true">ama</span>
-          <span className="brand-pilates">PILATES</span>
-        </header>
+        <header className="brand" aria-label="ama Pilates"><Brand /></header>
         {session === undefined ? <section className="panel">
           {error ? <>
             <p className="feedback feedback--error" role="alert">{error}</p>

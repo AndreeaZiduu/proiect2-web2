@@ -229,3 +229,61 @@ it('automatically advances the queue after an expired offer and preserves its hi
     vi.useRealTimers();
   }
 });
+
+it('projects member availability without revealing the queue or changing expired offers', async () => {
+  const cls = await makeClass(8, '08:00');
+  const date = studioDate(new Date(cls.startsAt));
+  const path = '/api/classes?from=' + date + '&through=' + date;
+  const readClass = async actor => (await api.get(path).set('Cookie', accounts[actor].cookie)
+    .expect(200)).body.occurrences.find(row => row.id === cls.id);
+  await activateSubscription(db, accounts.first.id, plan.id, new Date());
+  await activateSubscription(db, accounts.second.id, plan.id, new Date());
+  const confirmed = (await post(booking(cls), {}, 'first').expect(201)).body;
+  const queued = (await post(queue(cls), {}, 'second').expect(201)).body;
+  expect(await readClass('third')).toMatchObject({ availableSeats: 0, bookingState: 'waitlist' });
+  await post('/api/reservations/' + confirmed.id + '/cancel', {}, 'first').expect(200);
+  expect(await readClass('third')).toMatchObject({ availableSeats: 1, bookingState: 'waitlist' });
+  await tick();
+  const held = await readClass('third');
+  expect(held).toMatchObject({ availableSeats: 0, bookingState: 'waitlist' });
+  expect(JSON.stringify(held)).not.toContain(accounts.second.id);
+  expect(await readClass('manager')).not.toHaveProperty('bookingState');
+  const saved = await db.waitlistEntry.findUniqueOrThrow({ where: { id: queued.id } });
+  try {
+    vi.setSystemTime(new Date(+saved.expiresAt + 1));
+    expect(await readClass('third')).toMatchObject({ availableSeats: 1, bookingState: 'direct' });
+    expect((await db.waitlistEntry.findUniqueOrThrow({ where: { id: queued.id } })).status).toBe('OFFERED');
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('lists only eligible own access at the class time with both automatic priorities', async () => {
+  const cls = await makeClass(9, '08:00');
+  const id = accounts.third.id;
+  const packageGrant = await activateSubscription(db, id, plan.id, new Date());
+  const unlimitedPlan = await db.subscriptionPlan.findFirstOrThrow({ where: { serviceId: plan.serviceId, type: 'UNLIMITED' } });
+  const unlimited = await activateSubscription(db, id, unlimitedPlan.id, new Date());
+  const offPeak = await db.subscriptionPlan.findFirstOrThrow({ where: {
+    serviceId: plan.serviceId, type: 'OFF_PEAK', sessionLimit: { gt: 1 },
+  } });
+  const weekday = new Date(studioDate(new Date(cls.startsAt))).getUTCDay() || 7;
+  await write(api.put('/api/settings/off-peak'), { planId: offPeak.id,
+    windows: [{ weekday, startMinute: 480, endMinute: 529 }] }, 'manager').expect(200);
+  const windowed = await activateSubscription(db, id, offPeak.id, new Date());
+  const path = '/api/me/classes/' + cls.id + '/booking-options';
+  const options = async () => (await api.get(path).set('Cookie', accounts.third.cookie).expect(200)).body;
+  await api.get(path).expect(401);
+  await api.get(path).set('Cookie', accounts.manager.cookie).expect(403);
+  const base = await options();
+  expect(base.automaticSubscriptionId).toBe(unlimited.id);
+  expect(base.subscriptions).toEqual(expect.arrayContaining([
+    expect.objectContaining({ id: packageGrant.id, planId: plan.id, remaining: 4 }),
+    expect.objectContaining({ id: unlimited.id, remaining: null }),
+  ]));
+  expect(base.subscriptions.map(row => row.id)).not.toContain(windowed.id);
+  expect(base.singleSessions).toEqual(expect.arrayContaining([expect.objectContaining({ price: '75.00', currency: 'RON' })]));
+  await write(api.put('/api/settings/consumption'), { simultaneous: true, policy: 'PACKAGE_FIRST' }, 'manager').expect(200);
+  expect((await options()).automaticSubscriptionId).not.toBe(unlimited.id);
+  await write(api.put('/api/settings/consumption'), { simultaneous: true, policy: 'UNLIMITED_FIRST' }, 'manager').expect(200);
+});

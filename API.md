@@ -321,6 +321,10 @@ Orele sunt date în Europe/Bucharest. O oră inexistentă sau ambiguă la
 schimbarea orei este respinsă. Intervalele adiacente sunt permise.
 Suprapunerile pe sală sau instructor răspund cu 409 SCHEDULE_CONFLICT.
 
+### Disponibilitatea informativă și opțiunile de acces MEMBER
+
+Vezi [C-029](docs/agents/CONTRACTS.md#c-029--disponibilitate-și-acces-pentru-member).
+
 ## C-019 · Rezervări
 
 Contract istoric. Fluxul curent este descris în C-026.
@@ -335,7 +339,7 @@ POST /api/reservations/:id/cancel cu o cheie UUID anulează rezervarea și
 restituie creditul la minimum 24 de ore efective. Recepția și managerul
 pot anula în numele titularului. Anularea clasei de către studio restituie
 creditele active indiferent de prag. GET /api/me/reservations arată
-rezervările titularului, iar GET /api/classes/:id/reservations arată lista
+rezervările titularului, cu serviciul și prezența proprie conform [C-030](docs/agents/CONTRACTS.md#c-030--istoricul-propriu-al-claselor-și-prezenței), iar GET /api/classes/:id/reservations arată lista
 operațională managerului, recepției și instructorului clasei. Numai MANAGER
 activ primește `memberEmail`; RECEPȚIE și instructorul primesc numai `id` și
 `memberId`.
@@ -491,9 +495,17 @@ Pentru oferta punctuală, rezervarea nouă sau cererea bazată pe o ofertă
 activă răspunde cu `paymentPending: true`, fără participare confirmată.
 Recepția și managerul consultă `GET /api/classes/:id/payment-requests`.
 Încasarea integrală se confirmă pe ruta existentă
-`POST /api/reservations/:id/single-session/collections`. Cu corpul gol
-operatorul confirmă integral suma fixată. Dacă trimite `amount`, aceasta
-trebuie să coincidă exact. Capacitatea și, unde se aplică, termenul ofertei
+`POST /api/reservations/:id/single-session/collections`. Recepția își
+păstrează corpul existent, cu `amount` și `evidence` opționale. Pentru
+rolul activ MANAGER, lista include `requestVersion`, o valoare opacă,
+iar cererea de încasare cere `memberId` și `requestVersion` din rândul
+ales. Serverul verifică titularul, versiunea și starea în tranzacție
+și preia suma și moneda persistente. Dacă operatorul trimite `amount`,
+aceasta trebuie să coincidă exact. O cerere modificată, expirată sau
+procesată prin altă operațiune întoarce 409 `PAYMENT_REQUEST_STALE`.
+Repetarea aceleiași operațiuni cu cheia inițială întoarce aceeași
+chitanță (201). Refolosirea cheii pentru o altă operațiune întoarce
+409 `KEY_CONFLICT`. Capacitatea și, unde se aplică, termenul ofertei
 se verifică la confirmare. Cererea rămâne în lista membrului în starea
 „În așteptarea plății” până la încasarea confirmată sau anulare.
 
@@ -521,3 +533,24 @@ aprobată, starea unei sume neachitate este în așteptare.
 pentru încasările confirmate, inclusiv încasările dintr-o regularizare.
 Fișierul `receipt-<id>.pdf` are emitent, membru, dată, sumă, monedă și
 operațiune. Membrul poate accesa exclusiv documentele proprii.
+
+## C-031 · Lista documentelor financiare proprii
+
+`GET /api/me/financial-documents?page=1&limit=20` cere rol activ MEMBER și
+returnează `{ documents: [{ id, occurredAt, operation, amount, currency }], hasMore }`.
+Include încasările proprii cu document C-028, inclusiv ședințele punctuale plătite. Folosește
+ID-ul din listă la descărcarea PDF prin C-028. Vezi [contractul C-031](docs/agents/CONTRACTS.md#c-031--lista-documentelor-financiare-proprii).
+
+## C-032 · Căutare exactă a membrului
+
+`POST /api/members/lookup` cere rol activ MANAGER, origine autorizată și CSRF.
+Corpul conține exact `{ email }`. Căutarea elimină spațiile exterioare și
+transformă literele în minuscule. Răspunsul 200 conține `{ member: { id, email } }`
+pentru un membru activ, respectiv `{ member: null }` când nu există o potrivire.
+
+## C-033 · Intervalele blocate din orar
+
+`GET /api/schedule-blocks?from=YYYY-MM-DD&through=YYYY-MM-DD` cere rol activ
+MANAGER. Răspunsul conține `{ blocks: [{ id, roomId, instructorId, startsAt, endsAt }] }`
+pentru orice blocaj care se intersectează cu perioada, inclusiv blocajele
+începute înaintea primei zile. Datele sunt civile, în Europe/Bucharest.

@@ -2,12 +2,13 @@ import { attendanceHistory } from './class-timing.js';
 import { advanceBookingBlocked } from './no-shows.js';
 import { completeOffer, verifyWaitlistPlace } from './waitlist.js';
 import { lockSchedule } from './schedule-lock.js';
-import { cancelSingleSession, collectSingleSession, singleSessionTerms } from './single-session.js';
+import { cancelSingleSession, collectSingleSession, paymentOccurrenceVersion, paymentOfferVersion,
+  paymentRequestVersion, singleSessionQuote, singleSessionTerms } from './single-session.js';
 import { randomUUID } from 'node:crypto';
 import { hashToken, lockOperator, permits } from './authorization.js';
 import { consumeSession, lockCreditPortfolio, refundSession } from './session-credits.js';
-import { refundable, selectEligibleSubscription } from './subscription-selection.js';
-import { isUuid, listSubscriptions, lockMember, studioDate } from './subscriptions.js';
+import { eligibleSubscriptions, refundable, selectEligibleSubscription } from './subscription-selection.js';
+import { isUuid, listSubscriptions, lockMember, portfolio, studioDate } from './subscriptions.js';
 
 const roles = ['MEMBER', 'RECEPTIONIST', 'MANAGER'];
 
@@ -146,6 +147,32 @@ function cancel(db, context, id, body, operationKey) {
   }, { isolationLevel: 'ReadCommitted' });
 }
 
+function bookingOptions(db, context, id) {
+  if (!permits(context, ['MEMBER'])) throw new Error('ACCESS_DENIED');
+  return db.$transaction(async tx => {
+    if (!await lockOperator(tx, context)) throw new Error('ACCESS_DENIED');
+    const row = await tx.classOccurrence.findFirst({ where: { id, cancelledAt: null } });
+    if (!row) throw new Error('NOT_FOUND');
+    if (row.startsAt <= new Date()) throw new Error('CLASS_UNAVAILABLE');
+    const { policy } = await tx.consumptionSettings.findUniqueOrThrow({ where: { id: 1 } });
+    const purchases = await portfolio(tx, context.accountId, studioDate(row.startsAt));
+    const subscriptions = eligibleSubscriptions(purchases, row.serviceId, policy, row.startsAt, row.durationMinutes)
+      .map(({ id, planId, remaining }) => ({ id, planId, remaining }));
+    const plans = await tx.subscriptionPlan.findMany({ where: { serviceId: row.serviceId, sessionLimit: 1 },
+      include: { windows: true }, orderBy: [{ source: 'asc' }, { id: 'asc' }] });
+    const singleSessions = [];
+    for (const plan of plans) {
+      try {
+        const { planId, price, currency } = singleSessionQuote(plan, row);
+        singleSessions.push({ planId, price: price.toFixed(2), currency });
+      } catch (error) {
+        if (error.message !== 'INELIGIBLE') throw error;
+      }
+    }
+    return { subscriptions, automaticSubscriptionId: subscriptions[0]?.id ?? null, singleSessions };
+  }, { isolationLevel: 'RepeatableRead' });
+}
+
 export function reservationRoutes(app, db, authenticated, csrf) {
   function handler(status, run, read = false) {
     return async (req, res) => {
@@ -155,7 +182,7 @@ export function reservationRoutes(app, db, authenticated, csrf) {
       } catch (error) {
         const code = error.code === 'P2002' ? 'KEY_CONFLICT' : error.message;
         const statuses = { INVALID_REQUEST: 400, ACCESS_DENIED: 403, NOT_FOUND: 404,
-          CLASS_UNAVAILABLE: 409, CLASS_FULL: 409, RESERVATION_CONFLICT: 409, KEY_CONFLICT: 409,
+          CLASS_UNAVAILABLE: 409, CLASS_FULL: 409, RESERVATION_CONFLICT: 409, KEY_CONFLICT: 409, PAYMENT_REQUEST_STALE: 409,
           ALREADY_CANCELLED: 409, ADVANCE_BOOKING_RESTRICTED: 409, WAITLIST_PRIORITY: 409, OFFER_UNAVAILABLE: 409, INELIGIBLE: 422, PAYMENT_CONFIRMATION_REQUIRED: 422, MEMBER_REQUIRED: 422, SUBSCRIPTION_REPLACED: 422 };
         if (!Object.hasOwn(statuses, code)) throw error;
         res.status(statuses[code]).json({ code });
@@ -166,12 +193,13 @@ export function reservationRoutes(app, db, authenticated, csrf) {
     (_db, context, id) => listClassReservations(db, context, id), true));
   app.get('/api/classes/:id/payment-requests', authenticated, handler(200, listPaymentRequests, true));
   app.get('/api/me/reservation-notices', authenticated, handler(200, listOwnNotices, true));
+  app.get('/api/me/classes/:id/booking-options', authenticated, handler(200, bookingOptions, true));
   app.get('/api/me/reservations', authenticated, handler(200,
     (_db, context) => listOwnReservations(db, context), true));
   app.post('/api/classes/:id/reservations', authenticated, csrf, handler(201, book));
   app.post('/api/reservations/:id/single-session/collections', authenticated, csrf,
     handler(201, (database, context, id, body, key) =>
-      collectSingleSession(database, context, id, key, fields(body, ['evidence', 'amount']))));
+      collectSingleSession(database, context, id, key, fields(body, ['evidence', 'amount', 'memberId', 'requestVersion']))));
   app.post('/api/reservations/:id/cancel', authenticated, csrf, handler(200, cancel));
   app.post('/api/waitlist/:id/confirm', authenticated, csrf, handler(201, confirmWaitlist));
 }
@@ -327,14 +355,18 @@ function listPaymentRequests(db, context, occurrenceId) {
   if (!permits(context, ['RECEPTIONIST', 'MANAGER'])) throw new Error('ACCESS_DENIED');
   return db.$transaction(async tx => {
     if (!await lockOperator(tx, context)) throw new Error('ACCESS_DENIED');
-    const occurrence = await tx.classOccurrence.findUnique({ where: { id: occurrenceId } });
+    const manager = context.activeRole === 'MANAGER';
+    const occurrence = await tx.classOccurrence.findUnique({ where: { id: occurrenceId },
+      ...(manager ? { include: paymentOccurrenceVersion } : {}) });
     if (!occurrence) throw new Error('NOT_FOUND');
     const now = new Date();
     if (occurrence.cancelledAt || occurrence.startsAt <= now) return { requests: [] };
     const rows = await tx.reservation.findMany({ where: { occurrenceId, paymentPending: true, cancelledAt: null,
       OR: [{ pendingOfferId: null }, { pendingOffer: { status: 'OFFERED', expiresAt: { gt: now } } }] },
-      include: { singleSession: true }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
-    return { requests: rows.map(row => view(row, null)) };
+      include: { singleSession: true, ...(manager ? { pendingOffer: paymentOfferVersion } : {}) },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
+    return { requests: rows.map(row => ({ ...view(row, null), ...(manager && row.singleSession
+      ? { requestVersion: paymentRequestVersion(row, row.singleSession, occurrence) } : {}) })) };
   }, { isolationLevel: 'RepeatableRead' });
 }
 
@@ -354,10 +386,13 @@ export async function listOwnReservations(db, context) {
   return db.$transaction(async tx => {
     if (!await lockOperator(tx, context)) throw new Error('ACCESS_DENIED');
     const rows = await tx.reservation.findMany({ where: { memberId: context.accountId },
-      include: { occurrence: true, singleSession: true, allocations: { orderBy: { startedAt: 'desc' }, take: 1, include: { use: true } } },
+      include: { occurrence: true, singleSession: true,
+        allocations: { orderBy: { startedAt: 'desc' }, take: 1, include: { use: true } },
+        attendanceEvents: { orderBy: { sequence: 'desc' }, take: 1, select: { status: true } } },
       orderBy: [{ createdAt: 'desc' }, { id: 'asc' }] });
     return { reservations: rows.map(row => ({ ...view(row, row.allocations[0]?.use),
-      startsAt: row.occurrence.startsAt, durationMinutes: row.occurrence.durationMinutes })) };
+      serviceId: row.occurrence.serviceId, startsAt: row.occurrence.startsAt, durationMinutes: row.occurrence.durationMinutes,
+      attendanceStatus: row.cancelledAt || row.paymentPending ? null : row.attendanceEvents[0]?.status ?? null })) };
   }, { isolationLevel: 'RepeatableRead' });
 }
 

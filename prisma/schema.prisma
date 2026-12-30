@@ -248,6 +248,7 @@ model FinancialEntry {
   adjustments        FinancialAdjustment[]   @relation("OriginalEntry")
   resolvedAdjustment FinancialAdjustment?    @relation("AdjustmentSettlement")
 
+  paymentRequestVersion String?              @db.VarChar(43)
   singleSessionId    String?                 @db.Uuid
   singleSession      SingleSessionPurchase?  @relation(fields: [singleSessionId], references: [id], onDelete: Restrict)
 

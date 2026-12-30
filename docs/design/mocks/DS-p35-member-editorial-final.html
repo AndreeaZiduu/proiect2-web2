@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Program · AMA Pilates Studio</title>
+  <link rel="stylesheet" href="ama-mock.css">
+  <link rel="stylesheet" href="member-editorial.css">
+  <link rel="stylesheet" href="ama-editorial.css">
+  <link rel="stylesheet" href="ama-editorial-final.css">
+  <script src="ama-mock.js" defer></script>
+  <script src="member-editorial.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#program">Sari la program</a>
+  <header class="studio-header">
+    <div class="frame header-inner">
+      <a class="brand" href="#program" aria-label="AMA Pilates, programul claselor">
+        <span class="brand-ama" aria-hidden="true">ama</span><span class="brand-pilates" aria-hidden="true">PILATES</span>
+      </a>
+      <nav class="studio-nav" aria-label="Navigare principală">
+        <a href="#program" aria-current="location"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h2m4 0h2"/></svg>Program</a>
+        <a href="#rezervari"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v4a3 3 0 0 0 0 6v4H4v-4a3 3 0 0 0 0-6V5Zm10 3v2m0 4v2"/></svg><span class="nav-wide">Rezervările mele</span><span class="nav-narrow">Rezervări</span></a>
+        <a href="#asteptare"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg><span class="nav-wide">Lista de așteptare</span><span class="nav-narrow">Așteptare</span></a>
+        <a href="#abonamente"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/></svg><span class="nav-wide">Abonamentele mele</span><span class="nav-narrow">Abonamente</span></a>
+      </nav>
+      <div class="account">
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Schimbă tema" aria-pressed="false">
+          <span class="theme-icons" aria-hidden="true">
+            <svg class="theme-icon theme-icon--sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg>
+            <svg class="theme-icon theme-icon--moon" viewBox="0 0 24 24"><path d="M20.2 15.4A8.5 8.5 0 0 1 8.6 3.8 8.5 8.5 0 1 0 20.2 15.4Z"/></svg>
+          </span>
+          <span class="sr-only" data-theme-label>Light</span>
+        </button>
+        <details class="account-menu">
+          <summary class="button secondary">Membru <span aria-hidden="true">⌄</span></summary>
+          <div class="account-panel">
+            <a class="button" href="#card">Cardul meu digital</a>
+            <a class="button" href="DS-p35-role-selection.html">Schimbă rolul</a>
+            <a class="button" href="DS-p35-login.html">Deconectare</a>
+          </div>
+        </details>
+      </div>
+    </div>
+  </header>
+
+  <main class="frame">
+    <section class="intro" aria-labelledby="main-title">
+      <div class="intro-copy">
+        <p class="studio-label">AMA Pilates Studio</p>
+        <h1 id="main-title">Un moment <em>pentru tine.</em></h1>
+        <p class="intro-description">Alege o clasă de Pilates în ritmul tău.</p>
+        <a class="button primary" href="#program">Descoperă programul <span aria-hidden="true">↓</span></a>
+      </div>
+      <figure class="intro-visual"><img src="../assets/ama-pilates-studio.png" alt="Imagine demonstrativă cu un aparat Reformer într-un interior luminos"></figure>
+    </section>
+
+    <section class="program" id="program" aria-labelledby="program-title">
+      <div class="section-head">
+        <h2 id="program-title" tabindex="-1">Programul claselor</h2>
+        <div class="week-controls" role="group" aria-label="Navigare în calendar">
+          <button type="button" data-today class="button secondary">Astăzi</button>
+          <button type="button" data-week="-7" class="button secondary icon" aria-label="Săptămâna anterioară">‹</button>
+          <button type="button" data-week="7" class="button secondary icon" aria-label="Săptămâna următoare">›</button>
+        </div>
+      </div>
+      <div class="calendar">
+        <p id="week-range" class="week-range"></p>
+        <div id="days" class="days" role="group" aria-label="Zile din săptămână"></div>
+      </div>
+      <div class="agenda-head">
+        <div><h3 id="date-label"></h3><p class="muted small" id="class-count" aria-live="polite"></p></div>
+        <div class="view-controls" role="group" aria-label="Afișarea programului">
+          <button type="button" class="button" data-view="grid" aria-pressed="true">Carduri</button>
+          <button type="button" class="button" data-view="list" aria-pressed="false">Compact</button>
+        </div>
+      </div>
+      <div id="classes" class="classes" aria-labelledby="date-label"></div>
+    </section>
+
+    <section class="member-section" id="rezervari" aria-labelledby="reservations-title">
+      <h2 id="reservations-title" tabindex="-1">Rezervările mele</h2>
+      <div id="reservation-groups"></div>
+    </section>
+
+    <section class="member-section" id="asteptare" aria-labelledby="waitlist-title">
+      <h2 id="waitlist-title" tabindex="-1">Lista de așteptare</h2>
+      <div id="waitlist" class="waitlist"></div>
+    </section>
+
+    <section class="member-section" id="abonamente" aria-labelledby="plans-title">
+      <div class="section-head"><h2 id="plans-title" tabindex="-1">Abonamentele mele</h2><p id="active-plan-count" class="muted small"></p></div>
+      <div id="plans" class="plans"></div>
+      <details class="history" open><summary>Istoricul abonamentelor</summary><div id="plan-history"></div></details>
+    </section>
+
+    <section class="digital-card member-section" id="card" aria-labelledby="qr-title">
+      <div class="digital-copy">
+        <p class="studio-label">AMA Pilates Studio</p>
+        <h2 id="qr-title" tabindex="-1">Cardul meu digital</h2>
+        <p>Arată codul la recepție când ajungi la clasă. Codul este valabil 60 de secunde și îl poți genera din nou.</p>
+        <button class="button primary" id="generate-qr" type="button">Generează codul QR</button>
+      </div>
+      <div class="qr-display">
+        <div class="brand" id="qr-placeholder" aria-hidden="true">
+          <span class="brand-ama">ama</span><span class="brand-pilates">PILATES</span>
+        </div>
+        <img id="qr-image" src="../assets/member-editorial-qr.svg" alt="Cod QR demonstrativ" hidden>
+        <p id="qr-countdown" class="small muted" role="timer" hidden></p>
+        <p class="small muted">Card demonstrativ</p>
+      </div>
+    </section>
+  </main>
+
+  <p id="notice" class="sr-only" role="status" aria-atomic="true"></p>
+  <dialog id="booking-dialog" aria-labelledby="dialog-title">
+    <div class="dialog-shell">
+      <form class="dialog-close" method="dialog"><button class="button icon secondary" aria-label="Închide dialogul" autofocus>×</button></form>
+      <div id="dialog-content"></div>
+    </div>
+  </dialog>
+  <footer class="frame site-footer"><p>Previzualizare cu date și fotografii demonstrative.</p></footer>
+</body>
+</html>

@@ -41,7 +41,7 @@ export function offPeakEligible(row, instant, durationMinutes, atScan = false) {
   });
 }
 
-export function selectEligibleSubscription(rows, serviceId, policy, selectedId = null, classStart, durationMinutes) {
+export function eligibleSubscriptions(rows, serviceId, policy, classStart, durationMinutes) {
   const preferred = row => (row.planType === 'UNLIMITED') === (policy === 'UNLIMITED_FIRST');
   const eligible = rows.filter(row => row.serviceId === serviceId && row.state === 'ACTIVE' && !row.replacedAt &&
     (row.planType === 'UNLIMITED' || (row.remaining > 0 && (row.planType === 'PACKAGE' ||
@@ -49,6 +49,11 @@ export function selectEligibleSubscription(rows, serviceId, policy, selectedId =
   eligible.sort((a, b) => Number(preferred(b)) - Number(preferred(a)) ||
     a.effectiveExpiry.localeCompare(b.effectiveExpiry) ||
     (a.activatedAt ?? a.startDate) - (b.activatedAt ?? b.startDate) || a.id.localeCompare(b.id));
+  return eligible;
+}
+
+export function selectEligibleSubscription(rows, serviceId, policy, selectedId = null, classStart, durationMinutes) {
+  const eligible = eligibleSubscriptions(rows, serviceId, policy, classStart, durationMinutes);
   const result = selectedId === null ? eligible[0] : eligible.find(row => row.id === selectedId);
   if (!result) throw new Error('INELIGIBLE');
   return result;

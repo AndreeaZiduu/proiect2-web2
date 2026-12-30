@@ -212,3 +212,22 @@ it('reports full-time employment distinctly without calculating a salary', async
     expect.objectContaining({ occurrenceId: occurrence.id, kind: 'FULL_TIME', amount: null }),
   ] })]);
 });
+
+it('separates zero confirmed attendance from unclosed attendance in occupancy reports', async () => {
+  clock('2028-08-01T07:00:00Z');
+  const closed = await makeClass('2028-08-04');
+  const unclosed = await makeClass('2028-08-05');
+  const cancelled = await makeClass('2028-08-06');
+  await write('post', '/api/classes/' + cancelled.id + '/cancel', {}, 'manager').expect(200);
+  await hold(closed, []);
+  clock('2028-08-07T07:00:00Z');
+
+  const { body } = await read('/api/reports/occupancy?month=2028-08', 'manager').expect(200);
+  expect(body.classes).toEqual([
+    expect.objectContaining({ occurrenceId: closed.id, capacity: 4, reserved: 0, present: 0, actualOccupancy: '0.0000' }),
+    expect.objectContaining({ occurrenceId: unclosed.id, capacity: 4, reserved: 0, present: null, actualOccupancy: null }),
+  ]);
+  expect(body.hours).toEqual([expect.objectContaining({
+    localHour: '12:00', reservedCapacity: 8, actualCapacity: 4, present: 0, actualOccupancy: '0.0000',
+  })]);
+});

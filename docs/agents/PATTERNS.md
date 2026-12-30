@@ -14,6 +14,7 @@
 - PATTERN-007 · Verificarea așteptării unei scrieri concurente · candidate
 - PATTERN-008 · Verificarea rollback-ului prin constrângeri PostgreSQL · candidate
 - PATTERN-009 · Dovezi operaționale versionate · candidate
+- PATTERN-010 · Finisaje comune pentru machetele editoriale · candidate
 
 ---
 
@@ -56,3 +57,8 @@
 - **Status:** candidate
 - **How:** Păstrează evenimentul inițial și adaugă corecțiile cu operator, motiv, ordine și moment. Pentru o reconstituire la o dată anterioară, selectează numai versiunile cunoscute atunci. Validează asocierea cu înregistrarea economică aplicabilă la momentul operației.
 - **Example:** [Prezență și corecții](../../server/attendance.js), [citirea istorică](../../server/class-timing.js).
+
+## PATTERN-010 · Finisaje comune pentru machetele editoriale
+- **Status:** candidate
+- **How:** Păstrează macheta confirmată ca referință. Încarcă aceleași tokenuri și controale pentru variantele de rol, cu stiluri dedicate doar compoziției și densității operaționale.
+- **Example:** [Sistemul editorial AMA Pilates](../design/EDITORIAL.md).

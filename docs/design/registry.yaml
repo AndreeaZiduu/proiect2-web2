@@ -82,3 +82,68 @@ designs:
       - screens/DS-p35-member-booking.light.1440x900.png
       - screens/DS-p35-member-booking.dark.1440x900.png
     design_ref: Capturi din implementarea PR #28. Fișierele originale ale machetei nu sunt în origin/main. Tokenuri în DESIGN.md.
+  - id: DS-p35-member-editorial-react
+    kind: screen
+    status: implemented
+    visual_acceptance: approved
+    approved_by: project owner
+    approved_at: 2026-12-29
+    source: ../../src/member/MemberBooking.jsx
+    design_ref: DS-p35-member-editorial-final, D-080
+    visual_acceptance_evidence: "Titulara a acceptat implementarea React faf73e4 în light și dark. CI: https://github.com/AndreeaZiduu/proiect2-web2/actions/runs/52524999637"
+  - id: DS-p35-member-editorial-final
+    kind: screen
+    status: approved
+    approved_by: project owner
+    approved_at: 2026-12-28
+    acceptance_reference: official
+    source: mocks/DS-p35-member-editorial-final.html
+    design_ref: Rafinare finală a direcției editoriale aprobate.
+    screenshots:
+      - screens/DS-p35-member-editorial-final.light.320x720.png
+      - screens/DS-p35-member-editorial-final.light.390x844.png
+      - screens/DS-p35-member-editorial-final.light.1440x900.png
+      - screens/DS-p35-member-editorial-final.dark.320x720.png
+      - screens/DS-p35-member-editorial-final.dark.390x844.png
+      - screens/DS-p35-member-editorial-final.dark.1440x900.png
+      - screens/DS-p35-member-editorial-final.rezervari.light.1440x900.png
+      - screens/DS-p35-member-editorial-final.abonamente.dark.1440x900.png
+      - screens/DS-p35-member-editorial-final.qr.dark.390x844.png
+      - screens/DS-p35-member-editorial-final.dialog.light.320x720.png
+  - id: DS-p35-manager-editorial-react
+    kind: screen
+    status: implemented
+    visual_acceptance: approved
+    functional_acceptance: approved
+    approved_by: project owner
+    approved_at: 2026-12-29
+    visual_acceptance_evidence: "Titulara a acceptat implementarea React MANAGER din 9e48b87, vizual și funcțional."
+    source: ../../src/manager/ManagerWorkspace.jsx
+    design_ref: DS-p35-manager-editorial-final, D-080
+    screenshots:
+      - screens/DS-p35-manager-editorial-react.light.320x720.png
+      - screens/DS-p35-manager-editorial-react.light.390x844.png
+      - screens/DS-p35-manager-editorial-react.light.1440x900.png
+      - screens/DS-p35-manager-editorial-react.dark.320x720.png
+      - screens/DS-p35-manager-editorial-react.dark.390x844.png
+      - screens/DS-p35-manager-editorial-react.dark.1440x900.png
+  - id: DS-p35-manager-editorial-final
+    kind: screen
+    status: approved
+    approved_by: project owner
+    approved_at: 2026-12-28
+    acceptance_reference: official
+    source: mocks/DS-p35-manager-editorial-final.html
+    design_ref: Rafinare finală a direcției editoriale aprobate.
+    screenshots:
+      - screens/DS-p35-manager-editorial-final.light.320x720.png
+      - screens/DS-p35-manager-editorial-final.light.390x844.png
+      - screens/DS-p35-manager-editorial-final.light.1440x900.png
+      - screens/DS-p35-manager-editorial-final.dark.320x720.png
+      - screens/DS-p35-manager-editorial-final.dark.390x844.png
+      - screens/DS-p35-manager-editorial-final.dark.1440x900.png
+      - screens/DS-p35-manager-editorial-final.membri.light.1440x900.png
+      - screens/DS-p35-manager-editorial-final.abonamente.dark.390x844.png
+      - screens/DS-p35-manager-editorial-final.finante.dark.1440x900.png
+      - screens/DS-p35-manager-editorial-final.catalog.light.390x844.png
+      - screens/DS-p35-manager-editorial-final.dialog.dark.320x720.png

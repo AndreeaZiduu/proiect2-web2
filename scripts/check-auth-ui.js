@@ -33,8 +33,17 @@ try {
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', error => errors.push(error.name));
-  const click = (name, tab = page) => tab.getByRole('button', { name, exact: true }).click();
-  const title = (name, tab = page) => tab.getByRole('heading', { name, exact: true }).waitFor();
+  const click = async (name, tab = page) => {
+    const button = tab.getByRole('button', { name, exact: true });
+    if (['Deconectare', 'Schimbă rolul'].includes(name) && !await button.isVisible() &&
+        await tab.locator('.account-menu summary').isVisible()) {
+      await tab.locator('.account-menu summary').click();
+    }
+    await button.click();
+  };
+  const title = (name, tab = page) => ['Membru', 'Manager'].includes(name)
+    ? tab.locator('.account-menu summary', { hasText: name }).waitFor()
+    : tab.getByRole('heading', { name, exact: true }).waitFor();
   const login = async ({ email, password }) => {
     await page.locator('#email').fill(email);
     await page.locator('#password').fill(password);

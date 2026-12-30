@@ -1,6 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { addDays, api, classClock, errorMessage, formatDay, formatDateTime, localDate, trapDialogTab, weekStart } from '../studio/http.js';
-import './schedule.css';
+import { addDays, api, classClock, errorMessage, formatDay, formatDateTime, localDate, weekStart } from '../studio/http.js';
+import { StudioDialog } from '../studio/Editorial.jsx';
+import ManagerCalendar, { classKind, scheduleKinds } from './ManagerCalendar.jsx';
+import ManagerAttendance from './ManagerAttendance.jsx';
+import ManagerPaymentDialog from './ManagerPaymentDialog.jsx';
+import { Field, Feedback } from './ManagerData.jsx';
 
 const emptyDraft = { roomId: '', instructorId: '', serviceId: '', date: '', time: '', durationMinutes: '', capacity: '', repeatThrough: '' };
 
@@ -11,13 +15,6 @@ function classState(row) {
   if (Date.now() >= end) return ['Trecută', 'past'];
   if (Date.now() >= start) return ['Începută', 'started'];
   return null;
-}
-
-function occurrenceKind(row) {
-  if (!row.seriesId) return 'Unică';
-  const actualDate = localDate(new Date(row.startsAt));
-  const originalDate = row.seriesDate ? String(row.seriesDate).slice(0, 10) : actualDate;
-  return actualDate === originalDate ? 'Recurentă' : 'Excepție';
 }
 
 function limitedMap(items, limit, run) {
@@ -31,15 +28,17 @@ function limitedMap(items, limit, run) {
   })).then(() => result);
 }
 
-function Field({ label, children }) {
-  return <label className="studio-field"><span>{label}</span>{children}</label>;
-}
-
 export default function ManagerSchedule() {
-  const [week, setWeek] = useState(() => weekStart());
+  const [day, setDay] = useState(() => {
+    const today = localDate();
+    const tomorrow = addDays(today, 1);
+    return weekStart(today) === weekStart(tomorrow) ? tomorrow : today;
+  });
+  const week = weekStart(day);
   const [reloadKey, setReloadKey] = useState(0);
   const days = useMemo(() => Array.from({ length: 7 }, (_, index) => addDays(week, index)), [week]);
   const [occurrences, setOccurrences] = useState([]);
+  const [blocks, setBlocks] = useState([]);
   const [occupancy, setOccupancy] = useState({});
   const [options, setOptions] = useState(null);
   const [catalog, setCatalog] = useState(null);
@@ -49,6 +48,10 @@ export default function ManagerSchedule() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [selected, setSelected] = useState(null);
+  const [paymentOpen, setPaymentOpen] = useState(false);
+  const [paymentNotice, setPaymentNotice] = useState('');
+  const returnFromPayment = useRef(false);
+  const classTitle = useRef(null);
   const [roster, setRoster] = useState([]);
   const [rosterLoading, setRosterLoading] = useState(false);
   const [rosterError, setRosterError] = useState('');
@@ -62,11 +65,16 @@ export default function ManagerSchedule() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [actionError, setActionError] = useState('');
-  const closeRef = useRef(null);
-  const dialogRef = useRef(null);
+  const rosterRequest = useRef(null);
 
   const services = catalog?.services ?? [];
   const serviceName = id => services.find(service => service.id === id)?.name || 'Serviciu';
+  const shortService = (id, dense) => {
+    const service = services.find(item => item.id === id);
+    if (service?.name === 'Pilates Reformer de grup') return dense ? 'Grup' : 'Reformer grup';
+    if (service?.name === 'Pilates Reformer individual') return dense ? '1:1' : 'Reformer 1:1';
+    return service?.name ?? 'Serviciu';
+  };
   const roomNameFor = id => options?.rooms.find(room => room.id === id)?.name || 'Sală indisponibilă';
   const instructorFor = id => options?.instructors.find(person => person.id === id)?.email || null;
 
@@ -90,10 +98,13 @@ export default function ManagerSchedule() {
     const controller = new AbortController();
     setLoading(true);
     setLoadError('');
-    api(`/classes?from=${week}&through=${addDays(week, 6)}`, { signal: controller.signal })
-      .then(async result => {
-        const rows = result.occurrences;
+    const query = `?from=${week}&through=${addDays(week, 6)}`;
+    Promise.all([api('/classes' + query, { signal: controller.signal }),
+      api('/schedule-blocks' + query, { signal: controller.signal })])
+      .then(async ([schedule, availability]) => {
+        const rows = schedule.occurrences;
         setOccurrences(rows);
+        setBlocks(availability.blocks);
         const nextOccupancy = await limitedMap(rows, 4, async row => {
           if (row.cancelledAt) return [row.id, { count: 0 }];
           try {
@@ -111,57 +122,49 @@ export default function ManagerSchedule() {
     return () => controller.abort();
   }, [week, reloadKey]);
 
+  useEffect(() => () => rosterRequest.current?.abort(), []);
+
   useEffect(() => {
-    if (!formMode && !cancelTarget) return undefined;
-    closeRef.current?.focus();
-    const closeOnEscape = event => {
-      if (event.key === 'Escape') {
-        setFormMode('');
-        setCancelTarget(null);
-      }
-      trapDialogTab(event, dialogRef.current);
-    };
-    document.addEventListener('keydown', closeOnEscape);
-    return () => document.removeEventListener('keydown', closeOnEscape);
-  }, [formMode, cancelTarget]);
+    if (!paymentOpen && returnFromPayment.current) {
+      classTitle.current?.focus();
+      returnFromPayment.current = false;
+    }
+  }, [paymentOpen]);
+
+  function closePayment() {
+    returnFromPayment.current = true;
+    setPaymentOpen(false);
+  }
 
   async function loadRoster(row) {
+    rosterRequest.current?.abort();
+    const controller = new AbortController();
+    rosterRequest.current = controller;
     setSelected(row);
     setRoster([]);
     setRosterError('');
     setRosterLoading(true);
     try {
-      const result = await api(`/classes/${row.id}/reservations`);
-      setRoster(result.reservations);
+      const result = await api(`/classes/${row.id}/reservations`, { signal: controller.signal });
+      if (!controller.signal.aborted) {
+        setRoster(result.reservations);
+        setOccupancy(previous => ({ ...previous, [row.id]: { count: result.reservations.length } }));
+      }
     } catch (error) {
-      setRosterError(errorMessage(error, 'Nu am putut încărca participanții.'));
+      if (!controller.signal.aborted) setRosterError(errorMessage(error, 'Nu am putut încărca participanții.'));
     } finally {
-      setRosterLoading(false);
+      if (!controller.signal.aborted) setRosterLoading(false);
     }
   }
 
-  async function reload() {
-    const result = await api(`/classes?from=${week}&through=${addDays(week, 6)}`);
-    setOccurrences(result.occurrences);
-    const nextOccupancy = await limitedMap(result.occurrences, 4, async row => {
-      if (row.cancelledAt) return [row.id, { count: 0 }];
-      try {
-        const rosterResult = await api(`/classes/${row.id}/reservations`);
-        return [row.id, { count: rosterResult.reservations.length }];
-      } catch (error) { return [row.id, { error: errorMessage(error) }]; }
-    });
-    setOccupancy(Object.fromEntries(nextOccupancy));
-    if (selected) {
-      const updated = result.occurrences.find(row => row.id === selected.id);
-      if (updated) await loadRoster(updated);
-      else setSelected(null);
-    }
+  function reload() {
+    setReloadKey(value => value + 1);
   }
 
   function startCreate() {
     setSelected(null);
     setRoster([]);
-    setDraft({ ...emptyDraft, date: selected ? localDate(new Date(selected.startsAt)) : localDate() });
+    setDraft({ ...emptyDraft, date: day });
     setRepeat(false);
     setEditingSeries(false);
     setFormMode('class');
@@ -197,7 +200,8 @@ export default function ManagerSchedule() {
         setNotice(repeat ? 'Seria săptămânală a fost creată.' : 'Clasa a fost creată.');
       }
       setFormMode('');
-      await reload();
+      setSelected(null);
+      reload();
     } catch (error) { setActionError(errorMessage(error, 'Nu am putut salva clasa. Verifică datele și conflictele.')); }
     finally { setBusy(false); }
   }
@@ -228,7 +232,8 @@ export default function ManagerSchedule() {
       await api('/schedule-blocks', { method: 'POST', body });
       setNotice('Intervalul indisponibil a fost înregistrat.');
       setFormMode('');
-      await reload();
+      setSelected(null);
+      reload();
     } catch (error) { setActionError(errorMessage(error, 'Nu am putut bloca intervalul. Verifică suprapunerile.')); }
     finally { setBusy(false); }
   }
@@ -241,103 +246,118 @@ export default function ManagerSchedule() {
       await api(`/classes/${cancelTarget.id}/cancel`, { method: 'POST', body: {} });
       setNotice('Serverul a confirmat anularea clasei.');
       setCancelTarget(null);
-      await reload();
+      setSelected(null);
+      reload();
     } catch (error) { setActionError(errorMessage(error, 'Nu am putut anula clasa.')); }
     finally { setBusy(false); }
   }
 
-  const ordered = [...occurrences].sort((a, b) => a.startsAt.localeCompare(b.startsAt));
-  const selectedStatus = selected ? classState(selected) : null;
-  const canEdit = selected && !selectedStatus;
+  const canEdit = selected && !classState(selected);
+  function openForm(mode) {
+    setActionError('');
+    setDraft({ ...emptyDraft, date: day });
+    setBlockResource('');
+    setRoomName('');
+    setFormMode(mode);
+  }
+  function dismiss() {
+    if (busy) return;
+    if (formMode) setFormMode('');
+    else if (cancelTarget) setCancelTarget(null);
+    else {
+      rosterRequest.current?.abort();
+      setSelected(null);
+      setPaymentNotice('');
+    }
+    setActionError('');
+  }
 
-  return <section className="studio-workspace manager-workspace" aria-labelledby="studio-title">
-    <header className="workspace-heading">
-      <div><p className="eyebrow">Studio · administrare</p><h2 id="studio-title">Orarul claselor</h2>
-        <p>Gestionează clasele, seriile și disponibilitatea resurselor.</p></div>
-      <div className="workspace-actions">
-        <button className="studio-button studio-button--primary" type="button" onClick={startCreate} disabled={optionsLoading || Boolean(optionsError)}>Adaugă clasă</button>
-        <button className="studio-button" type="button" onClick={() => { setDraft({ ...emptyDraft, date: localDate() }); setFormMode('block'); }}>Blochează interval</button>
-        <button className="studio-button studio-button--quiet" type="button" onClick={() => { setRoomName(''); setFormMode('room'); }}>Adaugă sală</button>
+  const roomButton = <button className="button" type="button" onClick={() => openForm('room')}>Adaugă sală</button>;
+  const blockButton = <button className="button secondary" type="button" onClick={() => openForm('block')}
+    disabled={optionsLoading || Boolean(optionsError)}>Blochează interval</button>;
+  return <section className="manager-page" id="orar" aria-labelledby="schedule-title">
+    <div className="section-head schedule-head">
+      <div><h2 id="schedule-title">Calendarul claselor</h2>
+        <p className="small muted">{formatDay(week, { day: 'numeric', month: 'long' })} – {formatDay(days[6], { day: 'numeric', month: 'long', year: 'numeric' })}</p></div>
+      <div className="week-controls" role="group" aria-label="Navigare în calendar">
+        <button className="button secondary" type="button" onClick={() => setDay(localDate())}>Astăzi</button>
+        <button className="button secondary icon" type="button" aria-label="Săptămâna anterioară" onClick={() => setDay(addDays(day, -7))}>‹</button>
+        <button className="button secondary icon" type="button" aria-label="Săptămâna următoare" onClick={() => setDay(addDays(day, 7))}>›</button>
       </div>
-    </header>
-
-    {notice && <p className="studio-feedback studio-feedback--success" role="status">{notice}</p>}
-    {optionsLoading && <p className="studio-feedback" role="status">Se încarcă sălile și instructorii…</p>}
-    {optionsError && <p className="studio-feedback studio-feedback--error" role="alert">{optionsError}
-      <button className="studio-button" type="button" onClick={() => setOptionsRetry(value => value + 1)}>Reîncearcă</button></p>}
-
-    <div className="week-toolbar">
-      <button className="studio-button" type="button" aria-label="Săptămâna anterioară" onClick={() => setWeek(addDays(week, -7))}>‹ <span>Săptămâna anterioară</span></button>
-      <h3>{formatDay(week, { day: 'numeric', month: 'long' })} – {formatDay(addDays(week, 6), { day: 'numeric', month: 'long', year: 'numeric' })}</h3>
-      <button className="studio-button" type="button" aria-label="Săptămâna următoare" onClick={() => setWeek(addDays(week, 7))}><span>Săptămâna următoare</span> ›</button>
     </div>
-    <ul className="schedule-legend" aria-label="Legendă clase">
-      <li><span className="legend-mark legend-mark--unique" aria-hidden="true"></span>Clasă unică</li>
-      <li><span className="legend-mark legend-mark--series" aria-hidden="true"></span>Recurentă</li>
-      <li><span className="legend-mark legend-mark--exception" aria-hidden="true"></span>Excepție</li>
-      <li><span className="legend-mark legend-mark--cancelled" aria-hidden="true"></span>Anulată</li>
-    </ul>
-
-    {loading ? <div className="schedule-loading" role="status" aria-busy="true">Se încarcă orarul…</div>
-      : loadError ? <div className="studio-feedback studio-feedback--error" role="alert">{loadError}
-        <button className="studio-button" type="button" onClick={() => setReloadKey(value => value + 1)}>Reîncearcă</button></div>
-        : <div className="schedule-layout">
-          <div className="week-grid" aria-label="Calendar săptămânal">
-            {days.map(day => <section key={day} className={`week-day${day === localDate() ? ' week-day--today' : ''}`} aria-current={day === localDate() ? 'date' : undefined}>
-              <h4><span>{formatDay(day, { weekday: 'long' })}</span><time dateTime={day}>{formatDay(day, { day: 'numeric', month: 'short' })}</time></h4>
-              <div className="day-classes">
-                {ordered.filter(row => localDate(new Date(row.startsAt)) === day).map(row => {
-                  const status = classState(row);
-                  const kind = occurrenceKind(row);
-                  const count = occupancy[row.id];
-                  return <button key={row.id} type="button" className={`class-card class-card--${row.cancelledAt ? 'cancelled' : kind === 'Unică' ? 'unique' : kind === 'Excepție' ? 'exception' : 'series'}${selected?.id === row.id ? ' class-card--selected' : ''}`}
-                    onClick={() => loadRoster(row)} aria-label={`${serviceName(row.serviceId)}, ${classClock(row.startsAt)}, ${kind}, detalii și participanți`} aria-pressed={selected?.id === row.id}>
-                    <span className="class-card__time">{classClock(row.startsAt)}</span>
-                    <strong>{serviceName(row.serviceId)}</strong>
-                    <span>{roomNameFor(row.roomId)}</span>
-                    <span>{instructorFor(row.instructorId) || 'Instructor indisponibil'}</span>
-                    <span className="class-card__occupancy">{count?.error ? count.error : count ? `${count.count}/${row.capacity} rezervări confirmate` : row.cancelledAt ? `0/${row.capacity} rezervări confirmate` : 'Se încarcă rezervările…'}</span>
-                    {status && <span className={`status-pill status-pill--${status[1]}`}>{status[0]}</span>}
-                    <span className="class-card__details">Deschide detaliile <span aria-hidden="true">→</span></span>
-                  </button>;
-                })}
-                {!ordered.some(row => localDate(new Date(row.startsAt)) === day) && <p className="day-empty">Fără clase programate</p>}
-              </div>
-            </section>)}
+    <div className="schedule-tools">
+      <div className="actions">
+        <button className="button primary" type="button" onClick={startCreate} disabled={optionsLoading || Boolean(optionsError)}>
+          <span aria-hidden="true">+</span> Adaugă clasă
+        </button>
+        <span className="schedule-desktop-action">{blockButton}</span>
+        <span className="schedule-desktop-action">{roomButton}</span>
+        <details className="manager-options"><summary className="button secondary">Mai multe <span aria-hidden="true">⌄</span></summary>
+          <div className="account-panel" onClick={event => { if (event.target.closest('button')) event.currentTarget.parentElement.open = false; }}>
+            {blockButton}{roomButton}
           </div>
+        </details>
+      </div>
+      <ul className="schedule-legend" aria-label="Legenda calendarului">
+        {scheduleKinds.map(([kind, label]) => <li key={kind}><i className={kind} aria-hidden="true" />{label}</li>)}
+      </ul>
+    </div>
+    <Feedback success={notice} />
+    {optionsError && <div className="inline-message error" role="alert">{optionsError}
+      <button className="button secondary" type="button" onClick={() => setOptionsRetry(value => value + 1)}>Încearcă din nou</button>
+    </div>}
+    {loading ? <p className="empty" role="status">Se încarcă orarul…</p>
+      : loadError ? <div className="inline-message error" role="alert">{loadError}
+        <button className="button secondary" type="button" onClick={reload}>Încearcă din nou</button>
+      </div> : <ManagerCalendar days={days} day={day} onDay={setDay} occurrences={occurrences} blocks={blocks}
+        occupancy={occupancy} labels={{ service: serviceName, shortService, room: roomNameFor, instructor: instructorFor }} onSelect={loadRoster} />}
+    {!loading && !loadError && !occurrences.length && !blocks.length && <p className="small muted schedule-foot">Nicio clasă sau blocaj în săptămâna selectată.</p>}
+    <p className="small muted schedule-foot">Ora locală a studioului · București.</p>
 
-          {selected && <aside className="class-detail" aria-labelledby="class-detail-title">
-            <div className="detail-heading"><div><p className="eyebrow">Detalii și participanți</p><h3 id="class-detail-title">{serviceName(selected.serviceId)}</h3></div>
-              <button className="icon-button" type="button" aria-label="Închide detaliile clasei" onClick={() => { setSelected(null); setRoster([]); }}>×</button></div>
-            <dl className="detail-list"><div><dt>Data și ora</dt><dd>{formatDateTime(selected.startsAt)}</dd></div>
-              <div><dt>Durata</dt><dd>{selected.durationMinutes} minute</dd></div>
-              <div><dt>Sală</dt><dd>{roomNameFor(selected.roomId)}</dd></div>
-              <div><dt>Instructor</dt><dd>{instructorFor(selected.instructorId) || 'Instructor indisponibil'}</dd></div>
-              <div><dt>Tip</dt><dd>{occurrenceKind(selected)}</dd></div>
-              <div><dt>Ocupare</dt><dd>{occupancy[selected.id]?.error || `${occupancy[selected.id]?.count ?? '—'}/${selected.capacity} rezervări confirmate`}</dd></div></dl>
-            <section className="participant-list" aria-labelledby="participants-title">
-              <h4 id="participants-title">Participanți confirmați ({roster.length})</h4>
-              {rosterLoading ? <p role="status">Se încarcă participanții…</p>
-                : rosterError ? <p className="studio-feedback--error" role="alert">{rosterError}</p>
-                  : roster.length ? <ul>{roster.map(person => <li key={person.id}><span>{person.memberEmail}</span></li>)}</ul>
-                    : <p>Nu sunt rezervări confirmate pentru această clasă.</p>}
-            </section>
-            {canEdit && <div className="detail-actions">
-              <button className="studio-button" type="button" onClick={() => startEdit(false)}>Editează clasa</button>
-              {selected.seriesId && <button className="studio-button" type="button" onClick={() => startEdit(true)}>Editează seria</button>}
-              <button className="studio-button studio-button--danger" type="button" onClick={() => setCancelTarget(selected)}>Anulează clasa</button>
-            </div>}
-          </aside>}
+    {selected && paymentOpen && <ManagerPaymentDialog row={selected} service={serviceName(selected.serviceId)}
+      room={roomNameFor(selected.roomId)} onClose={closePayment} onCollected={() => {
+        setPaymentNotice('Încasarea a fost înregistrată.');
+        closePayment();
+        void loadRoster(selected);
+        reload();
+      }} />}
+
+    {selected && !paymentOpen && !formMode && !cancelTarget && <StudioDialog onDismiss={dismiss}>
+      <div className="manager-dialog-summary"><p className="class-meta">
+        <span className={'badge ' + ({ recurring: 'sage', exception: 'warm', cancelled: 'rose' }[classKind(selected)[0]] ?? '')}>
+          {classKind(selected)[1]}
+        </span>
+      </p>
+        <h2 id="dialog-title" ref={classTitle} tabIndex={-1}>{serviceName(selected.serviceId)}</h2>
+        <p className="small muted">{formatDateTime(selected.startsAt)} · {selected.durationMinutes} min</p>
+      </div>
+      <div className="dialog-body">
+        <dl className="manager-detail-grid">
+          <div><dt>Sală</dt><dd>{roomNameFor(selected.roomId)}</dd></div>
+          <div><dt>Instructor</dt><dd>{instructorFor(selected.instructorId) ?? 'Instructor indisponibil'}</dd></div>
+          <div><dt>Capacitate</dt><dd>{selected.capacity} {selected.capacity === 1 ? 'loc' : 'locuri'}</dd></div>
+          <div><dt>Ocupare</dt><dd>{occupancy[selected.id]?.count ?? '—'}/{selected.capacity} rezervări confirmate</dd></div>
+        </dl>
+        <Feedback success={paymentNotice} />
+        <ManagerAttendance key={selected.id} row={selected} roster={roster} loading={rosterLoading} failure={rosterError}
+          onReload={() => { void loadRoster(selected); reload(); }}
+          onTakePayment={() => { setPaymentNotice(''); setPaymentOpen(true); }} />
+        {canEdit && <div className="actions">
+          <button className="button primary" type="button" onClick={() => startEdit(false)}>Editează clasa</button>
+          {selected.seriesId && <button className="button secondary" type="button" onClick={() => startEdit(true)}>Editează seria</button>}
+          <button className="button danger" type="button" onClick={() => setCancelTarget(selected)}>Anulează clasa</button>
         </div>}
+      </div>
+    </StudioDialog>}
 
-    {formMode && <div className="studio-overlay" role="presentation">
-      <section ref={dialogRef} className="studio-dialog" role="dialog" aria-modal="true" aria-labelledby="form-title">
-        <div className="detail-heading"><h3 id="form-title">{formMode === 'room' ? 'Adaugă sală' : formMode === 'block' ? 'Blochează un interval' : selected ? editingSeries ? 'Editează seria' : 'Editează clasa' : 'Adaugă clasă'}</h3>
-          <button ref={closeRef} className="icon-button" type="button" aria-label="Închide formularul" onClick={() => setFormMode('')}>×</button></div>
-        {formMode === 'room' ? <form onSubmit={createRoom} className="studio-form">
+    {formMode && <StudioDialog onDismiss={dismiss}>
+      <div className="dialog-body simple">
+        <h2 id="dialog-title">{formMode === 'room' ? 'Adaugă sală' : formMode === 'block' ? 'Blochează un interval'
+          : selected ? editingSeries ? 'Editează seria' : 'Editează clasa' : 'Adaugă clasă'}</h2>
+        {formMode === 'room' ? <form onSubmit={createRoom} className="editorial-form">
           <Field label="Numele sălii"><input autoFocus required maxLength="120" value={roomName} onChange={event => setRoomName(event.target.value)} /></Field>
-          <div className="dialog-actions"><button className="studio-button" type="button" onClick={() => setFormMode('')}>Renunță</button><button className="studio-button studio-button--primary" disabled={busy}>Adaugă sala</button></div>
-        </form> : formMode === 'block' ? <form onSubmit={createBlock} className="studio-form">
+          <div className="actions"><button className="button secondary" type="button" onClick={dismiss}>Renunță</button><button className="button primary" disabled={busy}>Adaugă sala</button></div>
+        </form> : formMode === 'block' ? <form onSubmit={createBlock} className="editorial-form">
           <Field label="Resursă"><select required value={blockResource} onChange={event => setBlockResource(event.target.value)}><option value="">Alege sala sau instructorul</option>
             {(options?.rooms ?? []).map(room => <option key={room.id} value={`room:${room.id}`}>Sală · {room.name}</option>)}
             {(options?.instructors ?? []).map(person => <option key={person.id} value={`instructor:${person.id}`}>Instructor · {person.email}</option>)}
@@ -345,8 +365,8 @@ export default function ManagerSchedule() {
           <Field label="Data"><input required type="date" value={draft.date} onChange={event => setDraft({ ...draft, date: event.target.value })} /></Field>
           <Field label="Ora de început"><input required type="time" value={draft.time} onChange={event => setDraft({ ...draft, time: event.target.value })} /></Field>
           <Field label="Durata în minute"><input required type="number" min="1" max="1500" value={draft.durationMinutes} onChange={event => setDraft({ ...draft, durationMinutes: event.target.value })} /></Field>
-          <div className="dialog-actions"><button className="studio-button" type="button" onClick={() => setFormMode('')}>Renunță</button><button className="studio-button studio-button--primary" disabled={busy}>Blochează intervalul</button></div>
-        </form> : <form onSubmit={saveClass} className="studio-form">
+          <div className="actions"><button className="button secondary" type="button" onClick={dismiss}>Renunță</button><button className="button primary" disabled={busy}>Blochează intervalul</button></div>
+        </form> : <form onSubmit={saveClass} className="editorial-form">
           <Field label="Sală"><select required value={draft.roomId} onChange={event => setDraft({ ...draft, roomId: event.target.value })}><option value="">Alege sala</option>{(options?.rooms ?? []).map(room => <option key={room.id} value={room.id}>{room.name}</option>)}</select></Field>
           <Field label="Instructor"><select required value={draft.instructorId} onChange={event => setDraft({ ...draft, instructorId: event.target.value })}><option value="">Alege instructorul</option>{(options?.instructors ?? []).map(person => <option key={person.id} value={person.id}>{person.email}</option>)}</select></Field>
           <Field label="Serviciu"><select required value={draft.serviceId} onChange={event => setDraft({ ...draft, serviceId: event.target.value })}><option value="">Alege serviciul</option>{services.map(service => <option key={service.id} value={service.id}>{service.name}</option>)}</select></Field>
@@ -354,21 +374,23 @@ export default function ManagerSchedule() {
           <Field label="Ora de început"><input required type="time" value={draft.time} onChange={event => setDraft({ ...draft, time: event.target.value })} /></Field>
           <Field label="Durata în minute"><input required type="number" min="1" max="1500" value={draft.durationMinutes} onChange={event => setDraft({ ...draft, durationMinutes: event.target.value })} /></Field>
           <Field label="Capacitate"><input required type="number" min="1" value={draft.capacity} onChange={event => setDraft({ ...draft, capacity: event.target.value })} /></Field>
-          {!selected && <><label className="studio-check"><input type="checkbox" checked={repeat} onChange={event => setRepeat(event.target.checked)} /> Repetă săptămânal</label>
+          {!selected && <><label className="choice field-wide"><input type="checkbox" checked={repeat} onChange={event => setRepeat(event.target.checked)} /> Repetă săptămânal</label>
             {repeat && <Field label="Repetă până la"><input required type="date" min={draft.date} value={draft.repeatThrough} onChange={event => setDraft({ ...draft, repeatThrough: event.target.value })} /></Field>}</>}
-          {editingSeries && <p className="form-note">Se actualizează aparițiile viitoare care nu sunt excepții. Instanțele modificate separat rămân neschimbate.</p>}
-          <div className="dialog-actions"><button className="studio-button" type="button" onClick={() => setFormMode('')}>Renunță</button><button className="studio-button studio-button--primary" disabled={busy}>{busy ? 'Se salvează…' : selected ? 'Salvează modificările' : repeat ? 'Creează seria' : 'Creează clasa'}</button></div>
+          {editingSeries && <p className="access-note field-wide">Se actualizează aparițiile viitoare care nu sunt excepții. Instanțele modificate separat rămân neschimbate.</p>}
+          <div className="actions"><button className="button secondary" type="button" onClick={dismiss}>Renunță</button><button className="button primary" disabled={busy}>{busy ? 'Se salvează…' : selected ? 'Salvează modificările' : repeat ? 'Creează seria' : 'Creează clasa'}</button></div>
         </form>}
-        {actionError && <p className="studio-feedback studio-feedback--error" role="alert">{actionError}</p>}
-      </section>
-    </div>}
+        <Feedback error={actionError} />
+      </div>
+    </StudioDialog>}
 
-    {cancelTarget && <div className="studio-overlay" role="presentation"><section ref={dialogRef} className="studio-dialog" role="dialog" aria-modal="true" aria-labelledby="cancel-title">
-      <div className="detail-heading"><h3 id="cancel-title">Anulezi această clasă?</h3><button ref={closeRef} className="icon-button" type="button" aria-label="Închide confirmarea" onClick={() => setCancelTarget(null)}>×</button></div>
-      <p>Anularea de către studio restituie creditele active indiferent de pragul de 24 de ore. Pentru o ședință punctuală deja încasată, serverul înregistrează obligația de restituire; confirmarea plății efective se face separat.</p>
-      <p>Rezervările și ofertele active vor fi tratate de server în aceeași operațiune.</p>
-      <div className="dialog-actions"><button className="studio-button" type="button" onClick={() => setCancelTarget(null)}>Păstrează clasa</button><button className="studio-button studio-button--danger" type="button" onClick={cancelClass} disabled={busy}>{busy ? 'Se anulează…' : 'Confirmă anularea'}</button></div>
-      {actionError && <p className="studio-feedback studio-feedback--error" role="alert">{actionError}</p>}
-    </section></div>}
+    {cancelTarget && <StudioDialog onDismiss={dismiss}><div className="dialog-body simple">
+      <h2 id="dialog-title">Anulezi această clasă?</h2>
+      <p>Anularea de către studio restituie creditele active indiferent de pragul de 24 de ore.</p>
+      <p>Pentru o ședință punctuală încasată, serverul înregistrează obligația de restituire. Plata efectivă se confirmă separat.</p>
+      <div className="actions"><button className="button secondary" type="button" onClick={dismiss}>Păstrează clasa</button>
+        <button className="button danger" type="button" onClick={cancelClass} disabled={busy}>{busy ? 'Se anulează…' : 'Confirmă anularea'}</button>
+      </div>
+      <Feedback error={actionError} />
+    </div></StudioDialog>}
   </section>;
 }

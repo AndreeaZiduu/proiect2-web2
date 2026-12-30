@@ -45,6 +45,8 @@
 - D-038 · Serializarea utilizărilor
 - D-039 · Configurarea simultaneității
 - D-040 · Alegerea manuală
+- D-080 · Identitatea vizuală AMA Pilates pentru MEMBER și MANAGER
+- D-081 · Extensiile de citire ale interfețelor editoriale
 
 ### [Conversii](decisions/conversii.md)
 - D-041 · Catalog și compatibilitate
@@ -354,3 +356,17 @@
 - **Why:** Q-013 și Q-018 cer posibilitatea schimbării la rezervare.
 - **Evidence:** Aprobarea titularei pentru 3A și 3B din 17.12.2026. [Contracte](CONTRACTS.md) și [teste](../../test/subscriptions.api.test.js).
 - **Confirmed:** 2026-12-17
+
+## D-080 · Identitatea vizuală AMA Pilates pentru MEMBER și MANAGER
+- **Status:** approved
+- **Rule:** Interfețele MEMBER și MANAGER folosesc identitatea comună Boutique Pilates, Editorial Luxury, Visual Booking și Soft Glassmorphism. Singurele referințe vizuale pentru acceptarea implementării acestor roluri sunt [MEMBER final](../design/mocks/DS-p35-member-editorial-final.html) și [MANAGER final](../design/mocks/DS-p35-manager-editorial-final.html), în temele light și dark la 320, 390 și 1440 px. Păstrăm compozițiile aprobate, fundalul fotografic discret pe întreaga pagină, tipografia, spațierea și componentele comune. Stările și permisiunile din aplicație urmează contractele API aprobate.
+- **Why:** Cele două roluri trebuie să fie recognoscibile drept părți ale aceleiași aplicații, cu densitate și acțiuni potrivite responsabilităților fiecărui rol.
+- **Evidence:** Aprobarea vizuală finală a titularei din 28 decembrie 2026, [sistemul editorial](../design/EDITORIAL.md) și [registrul designului](../design/registry.yaml).
+- **Confirmed:** 2026-12-28
+
+## D-081 · Extensiile de citire ale interfețelor editoriale
+- **Status:** approved
+- **Rule:** MEMBER poate citi disponibilitatea agregată și opțiunile eligibile pentru propria rezervare, istoricul propriu cu prezența dovedită și lista încasărilor proprii cu documente. MANAGER activ poate căuta un membru activ după e-mail exact și lista blocajele din interval. Scrierile rămân autoritare și urmează regulile existente. C-029–C-033 descriu limitele de vizibilitate.
+- **Why:** Machetele aprobate au nevoie de proiecții reale pentru disponibilitate, istoric, chitanțe, fișa membrului și blocaje persistate.
+- **Evidence:** Titulara a aprobat separat M1, M2, M3, G1 și G2 în planul Graffino. G1 și G2 sunt aprobate pentru etapa MANAGER.
+- **Confirmed:** 2026-12-28

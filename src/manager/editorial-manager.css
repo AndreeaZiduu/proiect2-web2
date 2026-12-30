@@ -87,6 +87,32 @@
   .report-figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); width: 100%; }
   .report-metric { padding: var(--space-3); border-radius: var(--radius-control); background: var(--success-surface); }
   .report-metric > strong { font: 400 var(--space-8) / 1.15 var(--font-display); }
+  .report-classes { width: 100%; display: grid; gap: var(--space-2); }
+  .report-classes h4 { margin: 0; font: 400 var(--role-title-size) / var(--role-title-leading) var(--font-display); }
+  .occupancy-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+  .occupancy-table th, .occupancy-table td {
+    padding: var(--space-2) var(--space-2) var(--space-2) 0;
+    text-align: left; vertical-align: top; overflow-wrap: anywhere;
+  }
+  .occupancy-table thead th { font-size: var(--type-small); color: var(--muted); }
+  .occupancy-table thead th:first-child { width: 50%; }
+  .occupancy-table tbody tr { border-top: var(--line) solid var(--studio-keyline); }
+  .occupancy-table tbody th { font-weight: 400; }
+  .occupancy-table tbody th > span, .occupancy-table small {
+    display: block; color: var(--muted); font-size: var(--type-small);
+  }
+  .occupancy-table td { font-variant-numeric: tabular-nums; }
+  .occupancy-table .mobile-label { display: none; }
+  @media (max-width: 48rem) {
+    .occupancy-table, .occupancy-table tbody { display: block; }
+    .occupancy-table thead {
+      position: absolute; width: var(--sr-only-size); height: var(--sr-only-size);
+      padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap;
+    }
+    .occupancy-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .occupancy-table tbody th { grid-column: 1 / -1; padding-bottom: 0; }
+    .occupancy-table .mobile-label { display: block; color: var(--muted); font-size: var(--type-small); }
+  }
   .setting-list { display: grid; gap: var(--space-2); margin: 0; width: 100%; }
   .setting-list div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: var(--space-1); padding-block-start: var(--space-2); border-top: var(--line) solid var(--studio-keyline); }
   .setting-list dt { font-weight: 600; }

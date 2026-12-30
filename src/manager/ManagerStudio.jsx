@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { StudioDialog } from '../studio/Editorial.jsx';
-import { formatDateTime, localDate } from '../studio/http.js';
+import { classClock, formatDateTime, formatDay, localDate } from '../studio/http.js';
 import { decimal, Feedback, Field, Result, price, useManagerAction, useManagerData } from './ManagerData.jsx';
 import { displayDate } from './ManagerMembers.jsx';
 
@@ -82,27 +82,77 @@ function EditOffPeak({ plan, close, saved }) {
   </StudioDialog>;
 }
 
-function Reports() {
+function monthSchedulePath(month) {
+  const first = month + '-01';
+  const last = new Date(first + 'T00:00:00Z');
+  last.setUTCMonth(last.getUTCMonth() + 1, 0);
+  return '/classes?from=' + first + '&through=' + last.toISOString().slice(0, 10);
+}
+
+function OccupancyTable({ classes, occurrences, services, rooms }) {
+  const schedule = new Map(occurrences.map(row => [row.id, row]));
+  const serviceNames = new Map(services.map(service => [service.id, service.name]));
+  const roomNames = new Map(rooms.map(room => [room.id, room.name]));
+  return <table className="occupancy-table" role="table" aria-labelledby="class-occupancy-title">
+    <thead role="rowgroup"><tr role="row">
+      <th scope="col" role="columnheader">Clasă</th>
+      <th scope="col" role="columnheader">Rezervări / capacitate</th>
+      <th scope="col" role="columnheader">Prezențe confirmate / capacitate</th>
+    </tr></thead>
+    <tbody role="rowgroup">{classes.map(row => {
+      const occurrence = schedule.get(row.occurrenceId);
+      const date = formatDay(localDate(new Date(row.startsAt)), { day: 'numeric', month: 'short' });
+      const room = roomNames.get(occurrence?.roomId);
+      return <tr key={row.occurrenceId} role="row">
+        <th scope="row" role="rowheader"><strong>{serviceNames.get(occurrence?.serviceId) ?? 'Clasă'}</strong>
+          <span>{date} · {classClock(row.startsAt)}{room && ' · ' + room}</span>
+        </th>
+        <td role="cell"><span className="mobile-label" aria-hidden="true">Rezervări</span>
+          <strong>{row.reserved} / {row.capacity}</strong><small>{pct(row.reservationOccupancy)} rezervată</small>
+        </td>
+        <td role="cell"><span className="mobile-label" aria-hidden="true">Prezențe</span>
+          {row.present === null ? <>
+            <span className="badge warm">Neconfirmate</span><small>Ocupare efectivă indisponibilă</small>
+          </> : <>
+            <strong>{row.present} / {row.capacity}</strong><small>{pct(row.actualOccupancy)} efectivă</small>
+          </>}
+        </td>
+      </tr>;
+    })}</tbody>
+  </table>;
+}
+
+function Reports({ catalog, options }) {
   const [month, setMonth] = useState(months);
   const [revision, setRevision] = useState(0);
   const occupancy = useManagerData(month ? '/reports/occupancy?month=' + month : null, revision);
   const retention = useManagerData(month ? '/reports/retention?month=' + month : null, revision);
+  const schedule = useManagerData(occupancy.data?.classes.length ? monthSchedulePath(month) : null, revision);
   const reload = () => setRevision(value => value + 1);
   return <section className="pane content-card" id="rapoarte">
     <div className="section-head"><h3>Rapoarte lunare</h3><Field label="Luna"><input type="month" value={month}
       onChange={event => setMonth(event.target.value)} /></Field></div>
     <div className="report-figures">
       <div className="report-metric"><p className="small muted">Ocupare pe ore</p>
-        <Result result={occupancy} retry={reload}>{occupancy.data?.hours.length ? occupancy.data.hours.map(hour =>
-          <p className="small" key={hour.localHour}><strong>{hour.localHour}</strong> · {pct(hour.actualOccupancy)} efectivă
-            {' · '}{pct(hour.reservationOccupancy)} rezervată</p>) : <p className="small">Nicio clasă în luna selectată.</p>}</Result>
+        {occupancy.data?.hours.map(hour => <p className="small" key={hour.localHour}>
+          <strong>{hour.localHour}</strong> · {pct(hour.actualOccupancy)} efectivă · {pct(hour.reservationOccupancy)} rezervată
+        </p>)}
       </div>
       <div className="report-metric"><p className="small muted">Retenție</p>
         <Result result={retention} retry={reload}>{retention.data &&
           <><strong>{pct(retention.data.retention)}</strong><p className="small">{retention.data.retainedMembers} reveniri / {retention.data.previousMembers} membri</p></>}</Result>
       </div>
     </div>
-    <p className="small muted">Ocuparea efectivă folosește clasele închise. Retenția folosește cohorta lunii precedente.</p>
+    <section className="report-classes" aria-labelledby="class-occupancy-title">
+      <h4 id="class-occupancy-title">Ocupare pe clasă</h4>
+      <p className="small muted">Ocuparea efectivă este disponibilă după închiderea prezențelor.</p>
+      {month ? <Result result={occupancy} retry={reload}>
+        {occupancy.data?.classes.length ? <OccupancyTable classes={occupancy.data.classes}
+          occurrences={schedule.data?.occurrences ?? []} services={catalog.data?.services ?? []}
+          rooms={options.data?.rooms ?? []} />
+          : <p className="empty" role="status">Nicio clasă în luna selectată.</p>}
+      </Result> : <p className="empty">Alege luna pentru a consulta raportul.</p>}
+    </section>
   </section>;
 }
 
@@ -281,7 +331,7 @@ export default function ManagerStudio() {
     <div className="area-grid">
       <Catalog catalog={catalog} retry={reload} onEdit={onEdit} />
       <InstructorPay options={options} retry={reload} />
-      <Reports /><Settings revision={revision} reload={reload} onEdit={onEdit} />
+      <Reports catalog={catalog} options={options} /><Settings revision={revision} reload={reload} onEdit={onEdit} />
     </div>
     {dialog && (dialog.kind === 'offpeak' ? <EditOffPeak plan={dialog.item} close={close} saved={saved} />
       : <PolicyDialog name={dialog.kind} close={close} saved={saved} />)}

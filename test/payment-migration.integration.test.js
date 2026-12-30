@@ -34,8 +34,9 @@ it('upgrades the stage 1 financial schema without rewriting booked access or exi
       VALUES ($1,$2,$3,$4,'COLLECTION',75,'RON','2027-01-07 12:30Z')`, [payment, randomUUID(), account, purchase]);
     const history = async () => (await db.query('SELECT * FROM "FinancialEntry"')).rows;
     const before = await history();
+    expect(before).toHaveLength(1);
     for (const name of migrations.slice(boundary)) await apply(name);
-    expect(await history()).toEqual(before);
+    expect(await history()).toEqual(before.map(entry => ({ ...entry, paymentRequestVersion: null })));
     expect((await db.query('SELECT id,"paymentPending","pendingOfferId" FROM "Reservation"')).rows)
       .toEqual([{ id: reservation, paymentPending: false, pendingOfferId: null }]);
     expect((await db.query('SELECT * FROM "RegularizationSettlement"')).rows).toEqual([]);

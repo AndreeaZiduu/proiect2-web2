@@ -27,7 +27,7 @@ function AttendanceEdit({ person, status, reload }) {
   </details>;
 }
 
-export default function ManagerAttendance({ row, roster, loading, failure, onReload }) {
+export default function ManagerAttendance({ row, roster, loading, failure, onReload, onTakePayment }) {
   const [revision, setRevision] = useState(0);
   const [notice, setNotice] = useState('');
   const [closing, setClosing] = useState(false);
@@ -45,12 +45,11 @@ export default function ManagerAttendance({ row, roster, loading, failure, onRel
     reload();
     onReload();
   }
-  function confirm(path, body, message, reloadRoster = false) {
+  function confirm(path, body, message) {
     void action.run(path, body, () => {
       setNotice(message);
       setClosing(false);
       reload();
-      if (reloadRoster) onReload();
     });
   }
   return <>
@@ -73,15 +72,9 @@ export default function ManagerAttendance({ row, roster, loading, failure, onRel
     {!row.cancelledAt && <>
       {pending.data?.requests.length > 0 && <section>
         <h3>Cereri în așteptarea plății</h3>
+        <button type="button" className="button secondary" onClick={onTakePayment}>Înregistrează încasarea</button>
         <ul className="roster">{pending.data.requests.map(item => <li key={item.id}>
           <p>{'Ședință punctuală'} · {price(item.singleSession?.price, item.singleSession?.currency)}</p>
-          <details><summary>Înregistrează încasarea</summary>
-            <p className="small muted">Confirmă după încasarea integrală a ședinței.</p>
-            <button type="button" className="button secondary" disabled={action.busy} onClick={() =>
-              confirm('/reservations/' + item.id + '/single-session/collections', {}, 'Încasarea a fost înregistrată.', true)}>
-              Confirmă încasarea integrală
-            </button>
-          </details>
           <CancelReservation label="cererii" id={item.id} onSaved={() => reloadBooking('Cererea a fost anulată.')} />
         </li>)}</ul>
       </section>}

@@ -3,6 +3,7 @@ import { addDays, api, classClock, errorMessage, formatDay, formatDateTime, loca
 import { StudioDialog } from '../studio/Editorial.jsx';
 import ManagerCalendar, { classKind, scheduleKinds } from './ManagerCalendar.jsx';
 import ManagerAttendance from './ManagerAttendance.jsx';
+import ManagerPaymentDialog from './ManagerPaymentDialog.jsx';
 import { Field, Feedback } from './ManagerData.jsx';
 
 const emptyDraft = { roomId: '', instructorId: '', serviceId: '', date: '', time: '', durationMinutes: '', capacity: '', repeatThrough: '' };
@@ -47,6 +48,10 @@ export default function ManagerSchedule() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [selected, setSelected] = useState(null);
+  const [paymentOpen, setPaymentOpen] = useState(false);
+  const [paymentNotice, setPaymentNotice] = useState('');
+  const returnFromPayment = useRef(false);
+  const classTitle = useRef(null);
   const [roster, setRoster] = useState([]);
   const [rosterLoading, setRosterLoading] = useState(false);
   const [rosterError, setRosterError] = useState('');
@@ -118,6 +123,18 @@ export default function ManagerSchedule() {
   }, [week, reloadKey]);
 
   useEffect(() => () => rosterRequest.current?.abort(), []);
+
+  useEffect(() => {
+    if (!paymentOpen && returnFromPayment.current) {
+      classTitle.current?.focus();
+      returnFromPayment.current = false;
+    }
+  }, [paymentOpen]);
+
+  function closePayment() {
+    returnFromPayment.current = true;
+    setPaymentOpen(false);
+  }
 
   async function loadRoster(row) {
     rosterRequest.current?.abort();
@@ -250,6 +267,7 @@ export default function ManagerSchedule() {
     else {
       rosterRequest.current?.abort();
       setSelected(null);
+      setPaymentNotice('');
     }
     setActionError('');
   }
@@ -296,13 +314,21 @@ export default function ManagerSchedule() {
     {!loading && !loadError && !occurrences.length && !blocks.length && <p className="small muted schedule-foot">Nicio clasă sau blocaj în săptămâna selectată.</p>}
     <p className="small muted schedule-foot">Ora locală a studioului · București.</p>
 
-    {selected && !formMode && !cancelTarget && <StudioDialog onDismiss={dismiss}>
+    {selected && paymentOpen && <ManagerPaymentDialog row={selected} service={serviceName(selected.serviceId)}
+      room={roomNameFor(selected.roomId)} onClose={closePayment} onCollected={() => {
+        setPaymentNotice('Încasarea a fost înregistrată.');
+        closePayment();
+        void loadRoster(selected);
+        reload();
+      }} />}
+
+    {selected && !paymentOpen && !formMode && !cancelTarget && <StudioDialog onDismiss={dismiss}>
       <div className="manager-dialog-summary"><p className="class-meta">
         <span className={'badge ' + ({ recurring: 'sage', exception: 'warm', cancelled: 'rose' }[classKind(selected)[0]] ?? '')}>
           {classKind(selected)[1]}
         </span>
       </p>
-        <h2 id="dialog-title">{serviceName(selected.serviceId)}</h2>
+        <h2 id="dialog-title" ref={classTitle} tabIndex={-1}>{serviceName(selected.serviceId)}</h2>
         <p className="small muted">{formatDateTime(selected.startsAt)} · {selected.durationMinutes} min</p>
       </div>
       <div className="dialog-body">
@@ -312,8 +338,10 @@ export default function ManagerSchedule() {
           <div><dt>Capacitate</dt><dd>{selected.capacity} {selected.capacity === 1 ? 'loc' : 'locuri'}</dd></div>
           <div><dt>Ocupare</dt><dd>{occupancy[selected.id]?.count ?? '—'}/{selected.capacity} rezervări confirmate</dd></div>
         </dl>
+        <Feedback success={paymentNotice} />
         <ManagerAttendance key={selected.id} row={selected} roster={roster} loading={rosterLoading} failure={rosterError}
-          onReload={() => { void loadRoster(selected); reload(); }} />
+          onReload={() => { void loadRoster(selected); reload(); }}
+          onTakePayment={() => { setPaymentNotice(''); setPaymentOpen(true); }} />
         {canEdit && <div className="actions">
           <button className="button primary" type="button" onClick={() => startEdit(false)}>Editează clasa</button>
           {selected.seriesId && <button className="button secondary" type="button" onClick={() => startEdit(true)}>Editează seria</button>}

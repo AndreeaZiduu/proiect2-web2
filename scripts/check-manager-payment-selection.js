@@ -22,8 +22,8 @@ const mara = { id: 'c729d3ef-400a-4f13-9194-dbe2383f53cf', email: 'mara@example.
 const bookings = [
   { id: 'a69d59c1-6a1e-4df0-b707-8d0f96c239b2', memberId: ana.id },
   { id: 'da12e4b7-e6c9-4525-ac35-2d9899dc1881', memberId: mara.id },
-].map(request => ({
-  ...request, occurrenceId: classId, paymentPending: true,
+].map((request, index) => ({
+  ...request, occurrenceId: classId, paymentPending: true, requestVersion: String(index).repeat(43),
   singleSession: { planId: 'test-plan', price: '75.00', currency: 'RON' },
 }));
 
@@ -36,6 +36,7 @@ try {
 
   let pending = bookings;
   let collected = null;
+  let stale = false;
   const submissions = [];
   const fixtures = new Map([
     ['/api/me/roles', { activeRole: 'MANAGER', roles: ['MANAGER'] }],
@@ -58,9 +59,16 @@ try {
       return route.fulfill({ json: { member: [ana, mara].find(person => person.email === email) ?? null } });
     }
     if (path.endsWith('/single-session/collections')) {
-      submissions.push(path);
+      const body = route.request().postDataJSON();
+      submissions.push({ path, body });
+      if (stale) {
+        pending = pending.map(request => request.id === bookings[0].id
+          ? { ...request, requestVersion: 'A'.repeat(43) } : request);
+        return route.fulfill({ status: 409, json: { code: 'PAYMENT_REQUEST_STALE' } });
+      }
       collected = pending.find(request => path === `/api/reservations/${request.id}/single-session/collections`);
-      if (!collected) return route.fulfill({ status: 409, json: { code: 'CLASS_UNAVAILABLE' } });
+      assert.ok(collected);
+      assert.deepEqual(body, { memberId: collected.memberId, requestVersion: collected.requestVersion });
       pending = pending.filter(request => request !== collected);
       return route.fulfill({ status: 201, json: { reservationId: collected.id, amount: '75.00', currency: 'RON' } });
     }
@@ -99,7 +107,10 @@ try {
   await paymentDialog.getByText(mara.email, { exact: true }).waitFor();
   await confirm.click();
   await dialog.getByRole('heading', { name: 'Participanți confirmați (1)' }).waitFor();
-  assert.deepEqual(submissions, [`/api/reservations/${bookings[1].id}/single-session/collections`]);
+  assert.deepEqual(submissions, [{ path: `/api/reservations/${bookings[1].id}/single-session/collections`,
+    body: { memberId: mara.id, requestVersion: bookings[1].requestVersion } }]);
+  assert.equal(await dialog.getByRole('heading', { name: 'Pilates Reformer de grup', exact: true })
+    .evaluate(element => element === element.ownerDocument.activeElement), true);
   assert.deepEqual(pending.map(request => request.id), [bookings[0].id]);
 
   pending = [bookings[0], { ...bookings[0], id: 'b3a5f997-1a55-4132-9b86-bf6eaafe3cd3' }];
@@ -110,6 +121,17 @@ try {
   await paymentDialog.getByText(/Există mai multe cereri/).waitFor();
   assert.equal(await confirm.isDisabled(), true);
   assert.equal(submissions.length, 1);
+
+  pending = [bookings[0]];
+  stale = true;
+  await page.keyboard.press('Escape');
+  await dialog.getByRole('button', { name: 'Înregistrează încasarea', exact: true }).click();
+  await lookup(ana.email);
+  await confirm.click();
+  await paymentDialog.getByRole('status').filter({ hasText: /Cererea a fost modificată sau procesată/ }).waitFor();
+  assert.equal(await confirm.isDisabled(), true);
+  assert.equal(submissions.length, 2);
+  assert.equal(pending.length, 1);
 } finally {
   await browser?.close();
   await new Promise(resolve => server.close(resolve));

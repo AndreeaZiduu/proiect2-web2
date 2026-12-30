@@ -495,9 +495,17 @@ Pentru oferta punctuală, rezervarea nouă sau cererea bazată pe o ofertă
 activă răspunde cu `paymentPending: true`, fără participare confirmată.
 Recepția și managerul consultă `GET /api/classes/:id/payment-requests`.
 Încasarea integrală se confirmă pe ruta existentă
-`POST /api/reservations/:id/single-session/collections`. Cu corpul gol
-operatorul confirmă integral suma fixată. Dacă trimite `amount`, aceasta
-trebuie să coincidă exact. Capacitatea și, unde se aplică, termenul ofertei
+`POST /api/reservations/:id/single-session/collections`. Recepția își
+păstrează corpul existent, cu `amount` și `evidence` opționale. Pentru
+rolul activ MANAGER, lista include `requestVersion`, o valoare opacă,
+iar cererea de încasare cere `memberId` și `requestVersion` din rândul
+ales. Serverul verifică titularul, versiunea și starea în tranzacție
+și preia suma și moneda persistente. Dacă operatorul trimite `amount`,
+aceasta trebuie să coincidă exact. O cerere modificată, expirată sau
+procesată prin altă operațiune întoarce 409 `PAYMENT_REQUEST_STALE`.
+Repetarea aceleiași operațiuni cu cheia inițială întoarce aceeași
+chitanță (201). Refolosirea cheii pentru o altă operațiune întoarce
+409 `KEY_CONFLICT`. Capacitatea și, unde se aplică, termenul ofertei
 se verifică la confirmare. Cererea rămâne în lista membrului în starea
 „În așteptarea plății” până la încasarea confirmată sau anulare.
 

@@ -173,9 +173,8 @@ C-001 și D-005 rămân doar pentru istoricul prototipului local.
 
 ## C-026 · Achiziții plătite și rezervarea punctuală
 - **Status:** approved
-- **Interface:** Activarea prin `POST /api/members/:memberId/subscriptions` păstrează câmpul `subscription` și adaugă `payment`. Cererea valabilă include plata integrală. `POST /api/classes/:id/reservations` și `POST /api/waitlist/:id/confirm` întorc `paymentPending` la cererea punctuală. Recepția și managerul consultă cererile prin `GET /api/classes/:id/payment-requests` și confirmă încasarea integrală prin ruta existentă `POST /api/reservations/:id/single-session/collections`. Restul operațiilor de rezervare și acces rămân supuse D-064–D-073. Vezi [API](../../API.md#c-026--achiziții-plătite-și-rezervarea-punctuală).
+- **Interface:** Activarea prin `POST /api/members/:memberId/subscriptions` păstrează câmpul `subscription` și adaugă `payment`. Cererea valabilă include plata integrală. `POST /api/classes/:id/reservations` și `POST /api/waitlist/:id/confirm` întorc `paymentPending` la cererea punctuală. Recepția și managerul consultă cererile prin `GET /api/classes/:id/payment-requests` și confirmă încasarea integrală prin ruta existentă `POST /api/reservations/:id/single-session/collections`. Pentru rolul activ MANAGER, lista include o versiune opacă `requestVersion`. Încasarea cere `memberId` și `requestVersion` din cererea selectată. Tranzacția verifică titularul, versiunea și starea, preia suma persistentă și întoarce 409 pentru o cerere modificată sau procesată prin altă operațiune. Aceeași operațiune cu aceeași cheie întoarce chitanța existentă. Corpul pentru RECEPTIONIST rămâne neschimbat. Restul operațiilor de rezervare și acces rămân supuse D-064–D-073. Vezi [API](../../API.md#c-026--achiziții-plătite-și-rezervarea-punctuală).
 - **Evidence:** D-078 și [teste HTTP](../../test/payment-completion.api.test.js). Înlocuiește C-006 și C-019.
-- **Confirmed:** 2026-12-24
 
 ## C-027 · Regularizări, restanțe și reconciliere
 - **Status:** approved

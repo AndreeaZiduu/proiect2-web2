@@ -146,6 +146,38 @@ it('checks authorization, signed token lifetime, inclusive class bounds, and one
   expect(credit.body).toMatchObject({ consumed: 4, remaining: 0 });
 });
 
+it('scopes participant name fields to the assigned active instructor and revokes that view on replacement', async () => {
+  clock('2028-04-10T07:00:00Z');
+  const occurrence = await makeClass('2028-04-11');
+  const memberId = randomUUID();
+  const token = randomBytes(32).toString('hex');
+  await db.account.create({ data: {
+    id: memberId, email: memberId + '@example.test', passwordHash: 'disabled', roles: { create: { role: 'MEMBER' } },
+    sessions: { create: { activeRole: 'MEMBER', tokenHash: hashToken(token), expiresAt: new Date('2031-01-01') } },
+  } });
+  accounts.rosterMember = { id: memberId, cookie: '__Host-p35-session=' + token };
+  const grant = await buy(pack, 'rosterMember');
+  const { id } = await reserve(occurrence, 'rosterMember', { selectedId: grant.id });
+  const path = '/api/classes/' + occurrence.id + '/attendance';
+  const base = { reservationId: id, memberId, status: null };
+  await api.get(path).expect(401);
+  await read(path, 'rosterMember').expect(403);
+  await read(path, 'replacement').expect(403);
+  await write('post', path + '/close', {}, 'replacement').expect(403);
+  expect((await read(path, 'instructor').expect(200)).body.reservations).toEqual([
+    { ...base, firstName: null, lastName: null },
+  ]);
+
+  for (const actor of ['desk', 'manager']) {
+    expect((await read(path, actor).expect(200)).body.reservations).toEqual([base]);
+  }
+  await write('patch', '/api/classes/' + occurrence.id, { instructorId: accounts.replacement.id }, 'manager').expect(200);
+  await read(path, 'instructor').expect(403);
+  expect((await read(path, 'replacement').expect(200)).body.reservations).toEqual([
+    { ...base, firstName: null, lastName: null },
+  ]);
+});
+
 it('checks purchased off-peak windows at scan time for existing reservations', async () => {
   clock('2028-05-01T07:00:00Z');
   const plan = await db.subscriptionPlan.findFirstOrThrow({ where: { catalogKey: 'ACADEMIC-GROUP-OFF_PEAK-4' } });

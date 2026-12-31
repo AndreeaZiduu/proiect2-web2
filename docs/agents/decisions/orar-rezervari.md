@@ -7,12 +7,16 @@ Deciziile de mai jos sunt ale titularei pentru AMA Pilates. Practicile observate
 - **Rule:** Capacitatea fiecărei clase este obligatorie și configurabilă, fără valoare implicită. Refuzăm suprapunerile pe sală sau instructor și rezervările simultane ale aceluiași membru. Păstrăm istoricul și refuzăm reducerea capacității sub numărul rezervărilor confirmate și ofertelor active. Înlocuim instructorul dacă este disponibil. La reprogramare, reverificăm rezervările și ofertele active, comunicăm schimbările și refuzăm incompatibilitățile nerezolvate fără anulări silențioase ori schimbarea abonamentului ales.
 - **Why:** Orarul trebuie să reflecte disponibilitatea resurselor și angajamentele față de membri.
 - **Evidence:** Decizia de proiectare a titularei pentru Etapa 5, în completarea D-019 și Q-011.
+- **Confirmed:** 2026-12-31
+
 
 ## D-065 · Acces operațional și anularea de către studio
 - **Status:** approved
 - **Rule:** Managerul administrează orarul. Instructorul consultă clasele proprii și participanții lor. Recepția consultă rezervările operaționale. Membrul gestionează propriile rezervări. Managerul și recepția pot crea și anula în numele membrului cu aceleași reguli, fără derogări implicite, înregistrând identitatea reală a operatorului. Anularea clasei de către studio restituie integral creditul rezervărilor active indiferent de pragul D-034. Anularea în numele membrului păstrează regula D-034.
 - **Why:** Acțiunile personalului trebuie să rămână trasabile, iar anularea de către studio are o origine distinctă.
 - **Evidence:** Decizia de proiectare a titularei pentru Etapa 5, în aplicarea D-006, D-019 și Q-014.
+- **Confirmed:** 2026-12-31
+
 
 ## D-066 · Înghețarea și rezervările incompatibile
 - **Status:** approved

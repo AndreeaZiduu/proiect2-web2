@@ -24,7 +24,7 @@
 - C-021 · Opțiuni eligibile pentru administrarea orarului · provided
 - C-019 · Rezervări și încasarea ședinței punctuale · provided · _superseded-by C-026_
 - C-020 · Lista de așteptare și ofertele de loc · provided
-- C-022 · Card QR, prezență și restricții de rezervare · provided
+- C-022 · Card QR, prezență și restricții de rezervare · provided · _superseded-by C-035_
 - C-023 · Notificările rezervărilor reprogramate · provided
 - C-024 · Tarife datate și rapoarte lunare · provided
 - C-025 · Raport de expirare și remindere interne · provided
@@ -36,6 +36,8 @@
 - C-031 · Lista documentelor financiare proprii · provided
 - C-032 · Căutare exactă a membrului · provided
 - C-033 · Citirea intervalelor blocate · provided
+- C-034 · Denumirile serviciului și sălii în agenda proprie · provided
+- C-035 · Card QR, prezență și lista participanților pentru instructor · provided
 
 ### [Conversii](contracts/conversii.md)
 - C-013 · Simularea conversiei · provided
@@ -66,6 +68,8 @@ C-001 și D-005 rămân doar pentru istoricul prototipului local.
 - **Status:** approved
 - **Interface:** [API HTTP](../../API.md) documentează GET /health, GET /api/csrf, POST /api/login și GET /api/me, inclusiv cookie-urile și erorile.
 - **Evidence:** [Rute](../../server/app.js), [login](../../src/main.jsx), [teste](../../test/app.test.js) și [smoke 5/5 pe 0c564e0](../DEPLOY.md#pr-29-și-30--integrare-și-deploy-final--24-decembrie-2026). D-004.
+- **Confirmed:** 2026-12-31
+
 
 ## C-004 · Înregistrarea publică a membrilor
 - **Status:** approved
@@ -132,6 +136,7 @@ C-001 și D-005 rămân doar pentru istoricul prototipului local.
 - **Status:** approved
 - **Interface:** GET /api/schedule-options cere rolul activ MANAGER și întoarce `{ rooms: [{ id, name }], instructors: [{ id, email }] }`. Sunt incluse sălile existente și conturile active cu rol INSTRUCTOR. Celelalte roluri primesc 403; sesiunea absentă primește 401.
 - **Evidence:** D-019 și D-064. [Teste API](../../test/schedule.api.test.js).
+- **Confirmed:** 2026-12-31
 
 
 ## C-019 · Rezervări și încasarea ședinței punctuale
@@ -148,10 +153,9 @@ C-001 și D-005 rămân doar pentru istoricul prototipului local.
 - **Evidence:** D-020 și D-069–D-070. [Teste API](../../test/waitlist.api.test.js) și [probe la praguri](../../test/waitlist.test.js).
 
 ## C-022 · Card QR, prezență și restricții de rezervare
-- **Status:** approved
+- **Status:** superseded-by C-035
 - **Interface:** `GET /api/me/qr-card` este accesibil titularului MEMBER și livrează tokenul, expirarea și PNG-ul QR. `POST /api/classes/:id/check-ins` este disponibil recepției și managerului. Instructorul desemnat sau managerul poate închide clasa prin `POST /api/classes/:id/attendance/close`. `GET /api/classes/:id/attendance` expune starea operațională recepției, managerului și instructorului clasei. Exclusiv managerul poate corecta ulterior prin `POST /api/reservations/:id/attendance` și poate consulta sau înlocui setările prin `GET/PUT /api/settings/no-show`. Scrierile cer CSRF și Idempotency-Key UUID. Vezi [exemple și erori](../../API.md#c-022--card-qr-prezență-și-restricții-de-rezervare).
 - **Evidence:** D-072, D-073, [implementare](../../server/attendance.js) și [probe HTTP](../../test/attendance.api.test.js). Dovada accesului sprijină C-013, C-014 și reconstrucția C-018, cu aceeași formă a contractelor existente.
-- **Confirmed:** 2026-12-24
 
 ## C-023 · Notificările rezervărilor reprogramate
 - **Status:** approved
@@ -175,6 +179,8 @@ C-001 și D-005 rămân doar pentru istoricul prototipului local.
 - **Status:** approved
 - **Interface:** Activarea prin `POST /api/members/:memberId/subscriptions` păstrează câmpul `subscription` și adaugă `payment`. Cererea valabilă include plata integrală. `POST /api/classes/:id/reservations` și `POST /api/waitlist/:id/confirm` întorc `paymentPending` la cererea punctuală. Recepția și managerul consultă cererile prin `GET /api/classes/:id/payment-requests` și confirmă încasarea integrală prin ruta existentă `POST /api/reservations/:id/single-session/collections`. Pentru rolul activ MANAGER, lista include o versiune opacă `requestVersion`. Încasarea cere `memberId` și `requestVersion` din cererea selectată. Tranzacția verifică titularul, versiunea și starea, preia suma persistentă și întoarce 409 pentru o cerere modificată sau procesată prin altă operațiune. Aceeași operațiune cu aceeași cheie întoarce chitanța existentă. Corpul pentru RECEPTIONIST rămâne neschimbat. Restul operațiilor de rezervare și acces rămân supuse D-064–D-073. Vezi [API](../../API.md#c-026--achiziții-plătite-și-rezervarea-punctuală).
 - **Evidence:** D-078 și [teste HTTP](../../test/payment-completion.api.test.js). Înlocuiește C-006 și C-019.
+- **Confirmed:** 2026-12-31
+
 
 ## C-027 · Regularizări, restanțe și reconciliere
 - **Status:** approved
@@ -216,6 +222,19 @@ C-001 și D-005 rămân doar pentru istoricul prototipului local.
 - **Status:** approved
 - **Interface:** GET /api/schedule-blocks?from&through returnează intervalele care se intersectează cu perioada locală validată a studioului. Exclusiv MANAGER activ. Date minime: id, roomId sau instructorId, startsAt și endsAt.
 - **Evidence:** G2 aprobată, D-081. [Exemple HTTP](../../API.md#c-033--intervalele-blocate-din-orar).
+
+## C-034 · Denumirile serviciului și sălii în agenda proprie
+- **Status:** approved
+- **Interface:** Pentru rolul activ INSTRUCTOR, `GET /api/classes?from=…&through=…` adaugă `serviceName` și `roomName` la fiecare instanță proprie deja autorizată, în formatul existent al orarului. Intervalul rămâne inclusiv, în Europe/Bucharest. [API](../../API.md#orarul-claselor).
+- **Evidence:** D-065 și D-082, aprobarea titularei. [Rută](../../server/schedule.js) și [probe HTTP](../../test/schedule.api.test.js).
+- **Confirmed:** 2026-12-31
+
+## C-035 · Card QR, prezență și lista participanților pentru instructor
+- **Status:** approved
+- **Interface:** `GET /api/me/qr-card` este accesibil titularului MEMBER și livrează tokenul, expirarea și PNG-ul QR. `POST /api/classes/:id/check-ins` este disponibil recepției și managerului. Instructorul desemnat sau managerul poate închide clasa prin `POST /api/classes/:id/attendance/close`. `GET /api/classes/:id/attendance` expune starea operațională recepției, managerului și instructorului clasei. Exclusiv managerul poate corecta ulterior prin `POST /api/reservations/:id/attendance` și poate consulta sau înlocui setările prin `GET/PUT /api/settings/no-show`. Scrierile cer CSRF și Idempotency-Key UUID. Vezi [exemple și erori](../../API.md#c-035--card-qr-prezență-și-lista-participanților-pentru-instructor).
+- **Proiecție INSTRUCTOR:** Doar pentru instructorul activ desemnat, citirea prezențelor adaugă la fiecare rezervare confirmată `firstName` și `lastName`, fiecare nullable. Permisiunea se verifică înainte de proiecție. Forma răspunsului pentru celelalte roluri se păstrează. Proiecția include doar aceste două câmpuri de identitate suplimentare. Versiunea curentă returnează `null` până când etapa Conturi și personal furnizează numele din profilul D-007.
+- **Evidence:** Aprobarea explicită a titularei pentru C-035.  D-072, D-073, [implementare](../../server/attendance.js) și [probe HTTP](../../test/attendance.api.test.js). Dovada accesului sprijină C-013, C-014 și reconstrucția C-018, cu aceeași formă a contractelor existente.
+- **Confirmed:** 2026-12-31
 
 ## Consumed
 

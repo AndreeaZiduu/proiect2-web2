@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import InstructorWorkspace from './instructor/InstructorWorkspace.jsx';
 import ManagerWorkspace from './manager/ManagerWorkspace.jsx';
 import MemberBooking from './member/MemberBooking.jsx';
 import MemberNavigation from './member/MemberNavigation.jsx';
@@ -242,6 +243,9 @@ function App() {
     window.scrollTo(0, 0);
   }, [screen]);
   if (session?.activeRole === 'MANAGER' && !selecting) return <ManagerWorkspace theme={<ThemeToggle iconOnly />}
+    busy={busy} error={error} onLogout={() => submit('logout')}
+    onChangeRole={session.roles.length > 1 ? () => setChoosing(true) : undefined} />;
+  if (session?.activeRole === 'INSTRUCTOR' && !selecting) return <InstructorWorkspace theme={<ThemeToggle iconOnly />}
     busy={busy} error={error} onLogout={() => submit('logout')}
     onChangeRole={session.roles.length > 1 ? () => setChoosing(true) : undefined} />;
   if (memberWorkspace) return <div className="editorial-studio">

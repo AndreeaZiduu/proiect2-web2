@@ -309,7 +309,7 @@ activ MANAGER și protecția CSRF existentă.
 | Rută | Intrare și rezultat |
 |---|---|
 | GET /api/schedule-options | Exclusiv rolului activ MANAGER. Întoarce `{ rooms: [{ id, name }], instructors: [{ id, email }] }` cu sălile și instructorii activi eligibili. |
-| GET /api/classes | `from` și `through` sunt date locale inclusive. Instructorul vede clasele proprii. Membrii văd clasele neanulate. Recepția și managerul văd orarul complet al intervalului. |
+| GET /api/classes | `from` și `through` sunt date locale inclusive. Instructorul vede clasele proprii și primește `serviceName` și `roomName` pentru aceste instanțe (C-034). Membrii văd clasele neanulate. Recepția și managerul văd orarul complet al intervalului. |
 | POST /api/rooms | `name` creează o sală. |
 | POST /api/classes | `roomId`, `instructorId`, `serviceId`, `date`, `time`, `durationMinutes` și `capacity`. `repeatThrough` opțional materializează săptămânal până la data inclusivă. |
 | PATCH /api/classes/:id | Modifică datele unei apariții viitoare și păstrează o revizie. |
@@ -391,7 +391,9 @@ sunt 30, 15, 5 și 2 minute. Prima limită este strictă, iar pragurile de
 30 și 10 sunt incluse în intervalele lor superioare. Termenul persistat
 este limitat de ora clasei. Configurația se aplică ofertelor noi.
 
-## C-022 · Card QR, prezență și restricții de rezervare
+<a id="c-022--card-qr-prezență-și-restricții-de-rezervare"></a>
+
+## C-035 · Card QR, prezență și lista participanților pentru instructor
 
 Rutele cer sesiune și rol activ. Pentru scrieri trimiteți și `Origin` autorizat,
 cookie și antet CSRF și `Idempotency-Key` UUID.
@@ -405,6 +407,13 @@ cookie și antet CSRF și `Idempotency-Key` UUID.
 | `POST /api/reservations/:id/attendance` | MANAGER | `{ "status": "PRESENT", "reason": "Justificarea verificată" }` → `{ reservationId, status, recordedAt }`. Starea poate fi și `NO_SHOW`. |
 | `GET /api/settings/no-show` | MANAGER | `{ enabled, threshold, windowDays, restrictionDays }`. |
 | `PUT /api/settings/no-show` | MANAGER | De exemplu `{ "enabled": true, "threshold": 3, "windowDays": 30, "restrictionDays": 7 }`. Înlocuiește configurația integral. |
+
+C-035 înlocuiește C-022. Pentru rolul activ INSTRUCTOR desemnat instanței,
+fiecare rezervare confirmată din răspunsul `GET …/attendance` adaugă numai
+`firstName` și `lastName` (șir sau `null`). Ambele sunt momentan `null`, până
+când etapa Conturi și personal furnizează datele din profil (D-007). Accesul
+la o clasă atribuită altui instructor sau realocată primește `403`. Celelalte
+roluri primesc forma existentă a răspunsului.
 
 Scanarea este permisă de la 15 minute înainte până la 10 minute după început,
 inclusiv limitele. Serverul verifică rezervarea și drepturile, inclusiv întreaga

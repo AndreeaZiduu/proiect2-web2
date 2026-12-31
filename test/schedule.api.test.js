@@ -128,6 +128,31 @@ it('rejects classes in a blocked interval and limits instructor reads to own cla
   expect(listed.body.occurrences[0].instructorId).toBe(instructorId);
 });
 
+it('projects only own service and room labels for the active instructor', async () => {
+  const room = await write(api.post('/api/rooms'), { name: 'Sala agendei' }).expect(201);
+  const service = await db.service.findUniqueOrThrow({ where: { id: serviceId } });
+  const other = await db.account.create({ data: {
+    email: randomUUID() + '@example.test', passwordHash: 'disabled', roles: { create: { role: 'INSTRUCTOR' } },
+  } });
+  const input = { roomId: room.body.id, instructorId, serviceId, date: '2032-05-04',
+    time: '13:00', durationMinutes: 50, capacity: 4 };
+  const { body: { occurrences: [own] } } = await write(api.post('/api/classes'), input).expect(201);
+  const { body: { occurrences: [foreign] } } = await write(api.post('/api/classes'),
+    { ...input, instructorId: other.id, time: '14:00' }).expect(201);
+  const list = role => api.get('/api/classes').query({ from: input.date, through: input.date })
+    .set('Cookie', cookies[role]).expect(200);
+  expect((await list('INSTRUCTOR')).body.occurrences).toEqual([
+    { ...own, serviceName: service.name, roomName: room.body.name },
+  ]);
+  for (const role of ['MANAGER', 'RECEPTIONIST']) {
+    expect((await list(role)).body.occurrences).toEqual([own, foreign]);
+  }
+  for (const row of (await list('MEMBER')).body.occurrences) {
+    expect(row).not.toHaveProperty('serviceName');
+    expect(row).not.toHaveProperty('roomName');
+  }
+});
+
 it('looks up an active member by exact normalized email only for an active manager', async () => {
   const email = 'lookup-' + randomUUID() + '@example.test';
   const account = await db.account.create({ data: { email, passwordHash: 'disabled', roles: { create: [{ role: 'MEMBER' }] } } });

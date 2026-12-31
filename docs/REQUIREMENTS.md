@@ -69,30 +69,48 @@ cele trei migrări și smoke testele 5/5 pe Lightsail. Verificarea de deploy
 nu închide probele funcționale, demonstrațiile din interfețe sau validarea
 cu datele reale și feedbackul managerului.
 
+### Dovezi locale INSTRUCTOR · 31 decembrie 2026
+
+Titulara a acceptat interfața din `2fbadb9`. Vitest a raportat 712 teste trecute
+în 40 de fișiere pe PostgreSQL 16 izolat. Chromium a verificat agenda, prezențele,
+închiderea, raportul lunar, izolarea și schimbarea rolului. Capturile acoperă
+ambele teme la 320 × 720, 390 × 844 și 1440 × 900. [Probă Chromium](../scripts/check-instructor-ui.js)
+și [registru de design](design/registry.yaml#L150).
+
+Buildul complet Docker a produs imaginea locală cu digest
+`sha256:f514aeec77db17c63569a552dccafd357ad51e9cade4d0ebd4b9fc1a93e7e110`.
+`/health` și `/login` au răspuns HTTP 200. Bundle-ul servit de container a fost
+identic cu buildul React testat. Rezultatele se referă la verificări locale.
+
+Agenda proprie consumă C-034, prezențele și închiderea C-035, iar raportul lunar
+propriu C-024. Până la etapa Conturi și personal, C-035 returnează `null` pentru
+nume și prenume, iar lista afișează „Nume indisponibil”. Validarea remunerației
+pe o lună reală rămâne în Q-017.
+
 ### Cerințe funcționale · catalog p. 100
 
 | ID | Cerință | Status | Cod (fișier:linie) | Test (nume) | Dovadă live sau pas de verificare |
 |---|---|---|---|---|---|
-| P35-F01 | Membru, instructor, recepție și manager cu acces distinct | PARTIAL | server/authorization.js | test/authorization.test.js, test/app.test.js | Selecția, schimbarea și revocarea sunt testate și în Chromium prin scripts/check-auth-ui.js. Rămâne matricea pe rutele de studio. |
+| P35-F01 | Membru, instructor, recepție și manager cu acces distinct | PARTIAL | server/authorization.js | test/authorization.test.js, test/app.test.js | Selecția, schimbarea și revocarea sunt testate și în Chromium prin scripts/check-auth-ui.js. Izolarea INSTRUCTOR a trecut local prin HTTP și Chromium. Rămâne acoperirea completă a celor patru roluri. |
 | P35-F02 | Abonament lunar nelimitat | PARTIAL | server/subscriptions.js:127 | keeps academic unlimited and ten-credit expiries independent | Consultă drepturile pe o lună reală. |
 | P35-F03 | Pachet de 10 ședințe cu expirare | PARTIAL | server/session-credits.js:6 | integrates both policies, ten frozen days, manual choice and independent expiry | Verifică în interfață și live soldul după rezervare. |
 | P35-F04 | Acces off-peak | PARTIAL | server/commercial-catalog.js, server/reservations.js, server/attendance.js | [Eligibilitate și scanare HTTP](../test/attendance.api.test.js) | Rezervarea verifică întreaga clasă. Check-in-ul verifică și momentul scanării. Rămâne demonstrația de pe telefon. |
 | P35-F05 | Prețuri și reguli de înghețare și upgrade per plan | PARTIAL | scripts/seed-catalog.js, server/conversions.js | [Conversii API](../test/conversions.api.test.js) și [catalog comercial](../test/commercial-catalog.api.test.js) | Tarifele, proveniența ofertelor, eligibilitatea, înghețările și regulile de upgrade sunt acoperite la nivel API. |
 | P35-F06 | Abonamente active și istoric pentru membru | PARTIAL | server/session-credits.js:14 | reads purchased credits without reconstructing operations and protects staff metadata | C-007 și C-010 verificate local. Rămâne interfața. |
 | P35-F07 | Card digital QR și check-in prin scanare la intrare | PARTIAL | server/attendance.js | [Card și scanare concurentă](../test/attendance.api.test.js) | API-ul emite cardul și verifică rezervarea și drepturile la scanare. Rămâne demonstrația de pe telefon. |
-| P35-F08 | Clase recurente cu instructor, sală și capacitate | PARTIAL | server/schedule.js, prisma/schema.prisma | [Calendar](../test/schedule.api.test.js), [înlocuirea instructorului și notificarea](../test/attendance.api.test.js) | Orarul managerial este implementat în PR #28. Înlocuirea și notificarea membrului cu o rezervare sunt verificate prin API. Rămâne demonstrația cu orarul real. |
+| P35-F08 | Clase recurente cu instructor, sală și capacitate | PARTIAL | server/schedule.js, prisma/schema.prisma | [Calendar](../test/schedule.api.test.js), [înlocuirea instructorului și notificarea](../test/attendance.api.test.js) | Agenda INSTRUCTOR afișează doar clasele proprii, cu serviciu și sală. Accesul după realocare este verificat prin API. Rămâne demonstrația cu orarul real. |
 | P35-F09 | Rezervări și anulări conform politicii | PARTIAL | server/reservations.js, server/schedule.js | [Testele API de rezervare și anulare](../test/reservations.api.test.js) | Rezervări persistente, verificarea capacității și a drepturilor, restituire la pragul D-034 și audit al operatorului. Fluxul MEMBER este implementat în PR #28. Rămâne demonstrația live. |
 | P35-F10 | Lista de așteptare și promovarea automată | PARTIAL | server/waitlist.js, server/index.js | [Job și promovare FIFO](../test/waitlist.api.test.js) | Înscriere, retragere, promovare automată, prioritate pentru persoanele eligibile și serializare cu rezervările directe. Fluxul MEMBER este implementat în PR #28. Rămâne demonstrația live. |
 | P35-F11 | Termen de confirmare a promovării | PARTIAL | server/waitlist.js | [Pragurile termenului adaptiv](../test/waitlist.test.js) | Termen acceptat până la începutul clasei și persistat. Termenul este afișat în fluxul MEMBER din PR #28. Rămâne demonstrația live. |
 | P35-F12 | Înghețare pe interval cu prelungirea expirării | PARTIAL | server/freezes.js:70, server/app.js:246 | reports the current freeze through C-007 and preserves the original expiry | C-008 și C-009 verificate local. Rămân interfața și demonstrația live. |
 | P35-F13 | Upgrade și downgrade în cursul perioadei cu pro-rata | PARTIAL | server/conversions.js, server/conversion-pricing.js | [Conversii API](../test/conversions.api.test.js) și [P35-TW13](../test/financial-adjustments.api.test.js) | Ambele sensuri și diferențele de plată sunt acoperite în CI. Deploy-ul Etapei 4 este confirmat; istoricul financiar a răspuns HTTP 200, dar istoricul conversiilor și demonstrația live nu au putut fi verificate deoarece membrii existenți nu aveau abonamente. UI rămâne. |
-| P35-F14 | Penalizare configurabilă la neprezentare | PARTIAL | server/no-shows.js, server/attendance.js | [Închidere, restricție și corecții](../test/attendance.api.test.js) | Implicit trei neprezentări în 30 de zile restricționează rezervările și înscrierile noi pentru șapte zile. Nu există debit suplimentar. Rămâne proba din interfețele operaționale. |
+| P35-F14 | Penalizare configurabilă la neprezentare | PARTIAL | server/no-shows.js, server/attendance.js | [Închidere, restricție și corecții](../test/attendance.api.test.js) | Implicit trei neprezentări în 30 de zile restricționează rezervările și înscrierile noi pentru șapte zile. Nu există debit suplimentar. Închiderea prezențelor din interfața INSTRUCTOR a trecut local. Rămâne demonstrația live. |
 | P35-F15 | Încasări manuale conform D-011 | PARTIAL | server/collections.js, server/single-session.js | [Plată integrală și confirmare](../test/payment-completion.api.test.js) | Plata și achiziția nouă se confirmă atomic. Cererea punctuală așteaptă plata integrală. C-014 păstrează încasarea integrală a diferenței pozitive. Rămâne proba operațională. |
 | P35-F16 | Factură sau chitanță PDF | PARTIAL | server/payment-documents.js | [Chitanță și acces](../test/payment-completion.api.test.js) | PDF academic pentru fiecare încasare confirmată. Rămâne demonstrația din interfața operațională. |
 | P35-F17 | Evidența restanțelor | PARTIAL | server/regularizations.js, server/financial-history.js | [Regularizări și solduri](../test/payment-completion.api.test.js) | Proiecția separă creanțele, obligațiile studioului, incidentele și deficitul. Plățile parțiale reduc suma rămasă, fără o scadență dedusă. |
 | P35-F18 | Remindere de expirare | PARTIAL | server/expiry-reminders.js | [Praguri, deduplicare și prelungire](../test/studio-reports.api.test.js) | Jobul persistă notificările interne la 09:00 pentru pragurile 7/3/1. Rămâne demonstrația în interfață, iar Brevo este condiționat de Q-009. |
 | P35-F19 | Plata automată a instructorilor după clasele ținute și participanții prezenți | PARTIAL | server/studio-reports.js | [Ambele metode și anularea târzie](../test/studio-reports.api.test.js) | Metoda implicită este per participant prezent. Politica orară folosește minutele efective. Rămâne validarea unei luni reale. |
-| P35-F20 | Raport lunar per instructor | PARTIAL | server/studio-reports.js | [Raport, versiuni de tarif și acces](../test/studio-reports.api.test.js) | Managerul vede rezultatele globale, iar instructorul vede raportul propriu. Rămâne comparația cu calculul manual al managerului. |
+| P35-F20 | Raport lunar per instructor | PARTIAL | server/studio-reports.js, src/instructor/InstructorPay.jsx | [Raport, versiuni de tarif și acces](../test/studio-reports.api.test.js) | Raportul propriu INSTRUCTOR a trecut local în Chromium. Rămâne comparația cu calculul manual al managerului. |
 | P35-F21 | Ocupare pe clasă și oră | PARTIAL | [C-024](../server/studio-reports.js#L176), [raportul MANAGER](../src/manager/ManagerStudio.jsx#L92) | [Ocupare ponderată și stări HTTP](../test/studio-reports.api.test.js), [raport Chromium](../scripts/check-manager-occupancy.js) | Verificat în previzualizarea locală cu API și date de test: 14 clase și 9 agregate orare pentru decembrie 2026. Testele disting prezența neconfirmată de zero prezențe confirmate și verifică asocierea claselor simultane după ID. Rămâne verificarea live. |
 | P35-F22 | Retenție lunară | PARTIAL | server/studio-reports.js | [Cohortă și reveniri](../test/studio-reports.api.test.js) | API-ul numără membri unici din prezențele confirmate ale celor două luni. Cohorta goală are rezultat indisponibil. |
 | P35-F23 | Abonamente care expiră | PARTIAL | server/expiry-reminders.js, server/subscriptions.js | [Raport și expirare efectivă](../test/studio-reports.api.test.js) | Orizont inițial de 30 zile, modificabil în cerere. Rămâne demonstrația. |

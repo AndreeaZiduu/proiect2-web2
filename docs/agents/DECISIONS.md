@@ -47,6 +47,7 @@
 - D-040 · Alegerea manuală
 - D-080 · Identitatea vizuală AMA Pilates pentru MEMBER și MANAGER
 - D-081 · Extensiile de citire ale interfețelor editoriale
+- D-082 · Denumirile claselor proprii în agenda instructorului
 
 ### [Conversii](decisions/conversii.md)
 - D-041 · Catalog și compatibilitate
@@ -370,3 +371,10 @@
 - **Why:** Machetele aprobate au nevoie de proiecții reale pentru disponibilitate, istoric, chitanțe, fișa membrului și blocaje persistate.
 - **Evidence:** Titulara a aprobat separat M1, M2, M3, G1 și G2 în planul Graffino. G1 și G2 sunt aprobate pentru etapa MANAGER.
 - **Confirmed:** 2026-12-28
+
+## D-082 · Denumirile claselor proprii în agenda instructorului
+- **Status:** approved
+- **Rule:** Pentru rolul activ INSTRUCTOR, `GET /api/classes` adaugă denumirile serviciului și sălii exclusiv la instanțele alocate contului curent. Păstrăm limitele D-065 și accesul MANAGER la opțiunile de administrare din C-021.
+- **Why:** Agenda și detaliul clasei au nevoie de denumiri lizibile.
+- **Evidence:** Aprobare explicită a titularei pentru D-082 și C-034. [Rută](../../server/schedule.js), [test](../../test/schedule.api.test.js).
+- **Confirmed:** 2026-12-31

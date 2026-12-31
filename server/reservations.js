@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { hashToken, lockOperator, permits } from './authorization.js';
 import { consumeSession, lockCreditPortfolio, refundSession } from './session-credits.js';
 import { eligibleSubscriptions, refundable, selectEligibleSubscription } from './subscription-selection.js';
-import { isUuid, listSubscriptions, lockMember, portfolio, studioDate } from './subscriptions.js';
+import { isUuid, listSubscriptions, lockMember, portfolio, requireMember, studioDate } from './subscriptions.js';
 
 const roles = ['MEMBER', 'RECEPTIONIST', 'MANAGER'];
 
@@ -147,15 +147,16 @@ function cancel(db, context, id, body, operationKey) {
   }, { isolationLevel: 'ReadCommitted' });
 }
 
-function bookingOptions(db, context, id) {
-  if (!permits(context, ['MEMBER'])) throw new Error('ACCESS_DENIED');
+function bookingOptions(db, context, id, memberId, operatorRole) {
+  if (!permits(context, [operatorRole])) throw new Error('ACCESS_DENIED');
   return db.$transaction(async tx => {
     if (!await lockOperator(tx, context)) throw new Error('ACCESS_DENIED');
+    if (operatorRole === 'RECEPTIONIST') await requireMember(tx, memberId);
     const row = await tx.classOccurrence.findFirst({ where: { id, cancelledAt: null } });
     if (!row) throw new Error('NOT_FOUND');
     if (row.startsAt <= new Date()) throw new Error('CLASS_UNAVAILABLE');
     const { policy } = await tx.consumptionSettings.findUniqueOrThrow({ where: { id: 1 } });
-    const purchases = await portfolio(tx, context.accountId, studioDate(row.startsAt));
+    const purchases = await portfolio(tx, memberId, studioDate(row.startsAt));
     const subscriptions = eligibleSubscriptions(purchases, row.serviceId, policy, row.startsAt, row.durationMinutes)
       .map(({ id, planId, remaining }) => ({ id, planId, remaining }));
     const plans = await tx.subscriptionPlan.findMany({ where: { serviceId: row.serviceId, sessionLimit: 1 },
@@ -193,7 +194,13 @@ export function reservationRoutes(app, db, authenticated, csrf) {
     (_db, context, id) => listClassReservations(db, context, id), true));
   app.get('/api/classes/:id/payment-requests', authenticated, handler(200, listPaymentRequests, true));
   app.get('/api/me/reservation-notices', authenticated, handler(200, listOwnNotices, true));
-  app.get('/api/me/classes/:id/booking-options', authenticated, handler(200, bookingOptions, true));
+  app.get('/api/me/classes/:id/booking-options', authenticated, handler(200,
+    (database, context, id) => bookingOptions(database, context, id, context.accountId, 'MEMBER'), true));
+  app.post('/api/classes/:id/booking-options', authenticated, csrf, handler(200, (database, context, id, body) => {
+    if (!permits(context, ['RECEPTIONIST'])) throw new Error('ACCESS_DENIED');
+    const { memberId } = fields(body, ['memberId']);
+    return bookingOptions(database, context, id, uuid(memberId), 'RECEPTIONIST');
+  }, true));
   app.get('/api/me/reservations', authenticated, handler(200,
     (_db, context) => listOwnReservations(db, context), true));
   app.post('/api/classes/:id/reservations', authenticated, csrf, handler(201, book));
@@ -355,17 +362,16 @@ function listPaymentRequests(db, context, occurrenceId) {
   if (!permits(context, ['RECEPTIONIST', 'MANAGER'])) throw new Error('ACCESS_DENIED');
   return db.$transaction(async tx => {
     if (!await lockOperator(tx, context)) throw new Error('ACCESS_DENIED');
-    const manager = context.activeRole === 'MANAGER';
     const occurrence = await tx.classOccurrence.findUnique({ where: { id: occurrenceId },
-      ...(manager ? { include: paymentOccurrenceVersion } : {}) });
+      include: paymentOccurrenceVersion });
     if (!occurrence) throw new Error('NOT_FOUND');
     const now = new Date();
     if (occurrence.cancelledAt || occurrence.startsAt <= now) return { requests: [] };
     const rows = await tx.reservation.findMany({ where: { occurrenceId, paymentPending: true, cancelledAt: null,
       OR: [{ pendingOfferId: null }, { pendingOffer: { status: 'OFFERED', expiresAt: { gt: now } } }] },
-      include: { singleSession: true, ...(manager ? { pendingOffer: paymentOfferVersion } : {}) },
+      include: { singleSession: true, pendingOffer: paymentOfferVersion },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
-    return { requests: rows.map(row => ({ ...view(row, null), ...(manager && row.singleSession
+    return { requests: rows.map(row => ({ ...view(row, null), ...(row.singleSession
       ? { requestVersion: paymentRequestVersion(row, row.singleSession, occurrence) } : {}) })) };
   }, { isolationLevel: 'RepeatableRead' });
 }

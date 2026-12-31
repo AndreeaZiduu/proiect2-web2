@@ -309,7 +309,7 @@ activ MANAGER și protecția CSRF existentă.
 | Rută | Intrare și rezultat |
 |---|---|
 | GET /api/schedule-options | Exclusiv rolului activ MANAGER. Întoarce `{ rooms: [{ id, name }], instructors: [{ id, email }] }` cu sălile și instructorii activi eligibili. |
-| GET /api/classes | `from` și `through` sunt date locale inclusive. Instructorul vede clasele proprii și primește `serviceName` și `roomName` pentru aceste instanțe (C-034). Membrii văd clasele neanulate. Recepția și managerul văd orarul complet al intervalului. |
+| GET /api/classes | `from` și `through` sunt date locale inclusive. Instructorul vede clasele proprii și primește `serviceName` și `roomName` pentru aceste instanțe (C-034). Membrii văd clasele neanulate. Recepția și managerul văd orarul complet al intervalului. Recepția primește și `serviceName` și `roomName` (C-038). |
 | POST /api/rooms | `name` creează o sală. |
 | POST /api/classes | `roomId`, `instructorId`, `serviceId`, `date`, `time`, `durationMinutes` și `capacity`. `repeatThrough` opțional materializează săptămânal până la data inclusivă. |
 | PATCH /api/classes/:id | Modifică datele unei apariții viitoare și păstrează o revizie. |
@@ -324,6 +324,15 @@ Suprapunerile pe sală sau instructor răspund cu 409 SCHEDULE_CONFLICT.
 ### Disponibilitatea informativă și opțiunile de acces MEMBER
 
 Vezi [C-029](docs/agents/CONTRACTS.md#c-029--disponibilitate-și-acces-pentru-member).
+
+### C-036 · Identificare și opțiuni de rezervare pentru recepție
+
+`POST /api/reception/members/lookup` primește `{ "email": "<e-mail exact>" }`
+și întoarce `{ member: { id, email } | null }`. Potrivirea este exactă după
+normalizare și include doar membri activi. `POST /api/classes/:id/booking-options`
+primește `{ "memberId": "<UUID>" }` și returnează opțiunile eligibile C-029
+pentru membrul și instanța selectate. Ambele rute cer rol activ RECEPTIONIST,
+sesiune, CSRF și răspund cu `Cache-Control: no-store`.
 
 ## C-019 · Rezervări
 
@@ -393,7 +402,9 @@ este limitat de ora clasei. Configurația se aplică ofertelor noi.
 
 <a id="c-022--card-qr-prezență-și-restricții-de-rezervare"></a>
 
-## C-035 · Card QR, prezență și lista participanților pentru instructor
+<a id="c-035--card-qr-prezență-și-lista-participanților-pentru-instructor"></a>
+
+## C-039 · Card QR și prezențe
 
 Rutele cer sesiune și rol activ. Pentru scrieri trimiteți și `Origin` autorizat,
 cookie și antet CSRF și `Idempotency-Key` UUID.
@@ -408,7 +419,7 @@ cookie și antet CSRF și `Idempotency-Key` UUID.
 | `GET /api/settings/no-show` | MANAGER | `{ enabled, threshold, windowDays, restrictionDays }`. |
 | `PUT /api/settings/no-show` | MANAGER | De exemplu `{ "enabled": true, "threshold": 3, "windowDays": 30, "restrictionDays": 7 }`. Înlocuiește configurația integral. |
 
-C-035 înlocuiește C-022. Pentru rolul activ INSTRUCTOR desemnat instanței,
+C-039 înlocuiește C-035. Pentru RECEPTIONIST activ sau INSTRUCTOR activ desemnat,
 fiecare rezervare confirmată din răspunsul `GET …/attendance` adaugă numai
 `firstName` și `lastName` (șir sau `null`). Ambele sunt momentan `null`, până
 când etapa Conturi și personal furnizează datele din profil (D-007). Accesul
@@ -490,7 +501,9 @@ membrul din sesiune. Jobul pornește automat și verifică pragurile 7, 3 și
 1 în ziua locală, începând la 09:00 Europe/Bucharest. O repornire în aceeași zi
 poate recupera emisia, iar cheia persistentă previne duplicatele.
 
-## C-026 · Achiziții plătite și rezervarea punctuală
+<a id="c-026--achiziții-plătite-și-rezervarea-punctuală"></a>
+
+## C-037 · Achiziții plătite și rezervarea punctuală
 
 Acest contract înlocuiește regulile de achiziție C-006 și C-019. Pentru
 `POST /api/members/:memberId/subscriptions`, trimiteți `planId` și
@@ -504,11 +517,10 @@ Pentru oferta punctuală, rezervarea nouă sau cererea bazată pe o ofertă
 activă răspunde cu `paymentPending: true`, fără participare confirmată.
 Recepția și managerul consultă `GET /api/classes/:id/payment-requests`.
 Încasarea integrală se confirmă pe ruta existentă
-`POST /api/reservations/:id/single-session/collections`. Recepția își
-păstrează corpul existent, cu `amount` și `evidence` opționale. Pentru
-rolul activ MANAGER, lista include `requestVersion`, o valoare opacă,
-iar cererea de încasare cere `memberId` și `requestVersion` din rândul
-ales. Serverul verifică titularul, versiunea și starea în tranzacție
+`POST /api/reservations/:id/single-session/collections`. Pentru ambele
+roluri active, lista include `requestVersion`, iar încasarea cere
+`memberId` și `requestVersion` din rândul ales. Perechea lipsă sau
+invalidă răspunde cu 400. `amount` și `evidence` rămân opționale. Serverul verifică titularul, versiunea și starea în tranzacție
 și preia suma și moneda persistente. Dacă operatorul trimite `amount`,
 aceasta trebuie să coincidă exact. O cerere modificată, expirată sau
 procesată prin altă operațiune întoarce 409 `PAYMENT_REQUEST_STALE`.

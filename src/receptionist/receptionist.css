@@ -1,0 +1,65 @@
+.reception-main { padding-block: var(--space-6) var(--space-8); }
+.receptionist [hidden] { display: none; }
+.reception-heading { display: grid; gap: var(--space-2); margin-block: var(--space-3) var(--space-6); }
+.reception-heading h1 { font-size: var(--type-display); line-height: var(--type-display-leading); }
+.reception-columns { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: var(--space-4); align-items: start; }
+.reception-panel, .reception-inset {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  border: var(--line) solid var(--card-edge, var(--studio-keyline));
+  border-radius: var(--radius-card);
+  background: var(--studio-panel-glass);
+  backdrop-filter: blur(var(--backdrop-blur));
+}
+.reception-detail, .reception-inset { background: var(--studio-detail-glass); }
+.reception-stack { display: grid; gap: var(--space-3); min-width: 0; }
+.reception-stack > .button { justify-self: start; }
+.reception-class.button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  justify-items: start;
+  gap: var(--space-3);
+  text-align: left;
+  border-color: var(--card-edge, var(--studio-keyline));
+  border-radius: var(--radius-card);
+  background: var(--schedule-glass, var(--studio-panel-glass));
+}
+.reception-class.button:hover, .reception-class[aria-pressed="true"].button { border-color: var(--accent); background: var(--studio-warm-glass); }
+.reception-class small { display: block; color: var(--muted); font-size: var(--type-small); }
+.reception-roster { padding: 0; margin: 0; list-style: none; }
+.reception-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  border-top: var(--line) solid var(--studio-keyline);
+  overflow-wrap: anywhere;
+}
+.receptionist :is(input:not([type="checkbox"]), select) {
+  min-height: var(--target);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border: var(--line) solid var(--outline);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+@media (max-width: 48rem) {
+  .reception-columns { grid-template-columns: minmax(0, 1fr); }
+  .receptionist .reception-nav { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .reception-heading h1 { font-size: var(--space-8); }
+  .reception-class.button { grid-template-columns: auto minmax(0, 1fr); }
+  .reception-class .badge { grid-column: 2; justify-self: start; }
+}
+.reception-video {
+  width: 100%;
+  max-height: 45vh;
+  border-radius: var(--radius-card);
+  background: var(--surface-subtle);
+  object-fit: contain;
+}

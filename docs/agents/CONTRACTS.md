@@ -28,7 +28,7 @@
 - C-023 · Notificările rezervărilor reprogramate · provided
 - C-024 · Tarife datate și rapoarte lunare · provided
 - C-025 · Raport de expirare și remindere interne · provided
-- C-026 · Achiziții plătite și rezervarea punctuală · provided
+- C-026 · Achiziții plătite și rezervarea punctuală · provided · _superseded-by C-037_
 - C-027 · Regularizări, restanțe și reconciliere · provided
 - C-028 · Chitanțe demonstrative · provided
 - C-029 · Disponibilitate și acces pentru MEMBER · provided
@@ -37,7 +37,11 @@
 - C-032 · Căutare exactă a membrului · provided
 - C-033 · Citirea intervalelor blocate · provided
 - C-034 · Denumirile serviciului și sălii în agenda proprie · provided
-- C-035 · Card QR, prezență și lista participanților pentru instructor · provided
+- C-035 · Card QR, prezență și lista participanților pentru instructor · provided · _superseded-by C-039_
+- C-036 · Identificare exactă și opțiuni pentru recepție · provided
+- C-037 · Încasarea punctuală versionată pentru ambele roluri · provided
+- C-038 · Denumirile serviciului și sălii pentru recepție · provided
+- C-039 · Prezențe și numele participanților pentru personalul autorizat · provided
 
 ### [Conversii](contracts/conversii.md)
 - C-013 · Simularea conversiei · provided
@@ -176,10 +180,9 @@ C-001 și D-005 rămân doar pentru istoricul prototipului local.
 - **Confirmed:** 2026-12-24
 
 ## C-026 · Achiziții plătite și rezervarea punctuală
-- **Status:** approved
+- **Status:** superseded-by C-037
 - **Interface:** Activarea prin `POST /api/members/:memberId/subscriptions` păstrează câmpul `subscription` și adaugă `payment`. Cererea valabilă include plata integrală. `POST /api/classes/:id/reservations` și `POST /api/waitlist/:id/confirm` întorc `paymentPending` la cererea punctuală. Recepția și managerul consultă cererile prin `GET /api/classes/:id/payment-requests` și confirmă încasarea integrală prin ruta existentă `POST /api/reservations/:id/single-session/collections`. Pentru rolul activ MANAGER, lista include o versiune opacă `requestVersion`. Încasarea cere `memberId` și `requestVersion` din cererea selectată. Tranzacția verifică titularul, versiunea și starea, preia suma persistentă și întoarce 409 pentru o cerere modificată sau procesată prin altă operațiune. Aceeași operațiune cu aceeași cheie întoarce chitanța existentă. Corpul pentru RECEPTIONIST rămâne neschimbat. Restul operațiilor de rezervare și acces rămân supuse D-064–D-073. Vezi [API](../../API.md#c-026--achiziții-plătite-și-rezervarea-punctuală).
 - **Evidence:** D-078 și [teste HTTP](../../test/payment-completion.api.test.js). Înlocuiește C-006 și C-019.
-- **Confirmed:** 2026-12-31
 
 
 ## C-027 · Regularizări, restanțe și reconciliere
@@ -230,10 +233,33 @@ C-001 și D-005 rămân doar pentru istoricul prototipului local.
 - **Confirmed:** 2026-12-31
 
 ## C-035 · Card QR, prezență și lista participanților pentru instructor
-- **Status:** approved
+- **Status:** superseded-by C-039
 - **Interface:** `GET /api/me/qr-card` este accesibil titularului MEMBER și livrează tokenul, expirarea și PNG-ul QR. `POST /api/classes/:id/check-ins` este disponibil recepției și managerului. Instructorul desemnat sau managerul poate închide clasa prin `POST /api/classes/:id/attendance/close`. `GET /api/classes/:id/attendance` expune starea operațională recepției, managerului și instructorului clasei. Exclusiv managerul poate corecta ulterior prin `POST /api/reservations/:id/attendance` și poate consulta sau înlocui setările prin `GET/PUT /api/settings/no-show`. Scrierile cer CSRF și Idempotency-Key UUID. Vezi [exemple și erori](../../API.md#c-035--card-qr-prezență-și-lista-participanților-pentru-instructor).
 - **Proiecție INSTRUCTOR:** Doar pentru instructorul activ desemnat, citirea prezențelor adaugă la fiecare rezervare confirmată `firstName` și `lastName`, fiecare nullable. Permisiunea se verifică înainte de proiecție. Forma răspunsului pentru celelalte roluri se păstrează. Proiecția include doar aceste două câmpuri de identitate suplimentare. Versiunea curentă returnează `null` până când etapa Conturi și personal furnizează numele din profilul D-007.
 - **Evidence:** Aprobarea explicită a titularei pentru C-035.  D-072, D-073, [implementare](../../server/attendance.js) și [probe HTTP](../../test/attendance.api.test.js). Dovada accesului sprijină C-013, C-014 și reconstrucția C-018, cu aceeași formă a contractelor existente.
+
+## C-036 · Identificare exactă și opțiuni pentru recepție
+- **Status:** approved
+- **Interface:** Exclusiv RECEPTIONIST activ, `POST /api/reception/members/lookup` primește doar `email` și întoarce `{ member: { id, email } | null }` pentru un cont activ cu rol MEMBER, după normalizare și potrivire exactă. `POST /api/classes/:id/booking-options` primește `memberId` și furnizează opțiunile eligibile C-029 pentru acel membru și instanță, cu reverificarea rolului și a membrului pe server. Ambele rute cer sesiune și CSRF și răspund cu `Cache-Control: no-store`. C-029 și C-032 își păstrează consumatorii.
+- **Evidence:** D-083, [rutele](../../server/app.js) și [testele](../../test/schedule.api.test.js).
+- **Confirmed:** 2026-12-31
+
+## C-037 · Încasarea punctuală versionată pentru ambele roluri
+- **Status:** approved
+- **Interface:** Păstrează activarea plătită și fluxurile C-026. Pentru MANAGER și RECEPTIONIST active, lista `GET /api/classes/:id/payment-requests` include `requestVersion`. `POST /api/reservations/:id/single-session/collections` cere ambele câmpuri `memberId` și `requestVersion` pentru ambele roluri, plus CSRF și cheie de idempotență. Răspunde 400 pentru pereche lipsă sau invalidă și 409 pentru titular sau versiune neconcordantă ori pentru cerere deja procesată prin altă operațiune. Suma tranzacției provine din cererea persistentă. Reluarea identică întoarce chitanța deja înregistrată. Corpul vechi al recepției este respins. Citirea chitanțelor istorice urmează C-028.
+- **Evidence:** Aprobarea explicită a titularei, D-078. [Tranzacție](../../server/single-session.js) și [test HTTP](../../test/payment-completion.api.test.js).
+- **Confirmed:** 2026-12-31
+
+## C-038 · Denumirile serviciului și sălii pentru recepție
+- **Status:** approved
+- **Interface:** `GET /api/classes?from=…&through=…` pentru RECEPTIONIST activ adaugă numai `serviceName` și `roomName` la forma existentă. Intervalul rămâne inclusiv, în Europe/Bucharest. Setările managerului și contractul INSTRUCTOR C-034 se păstrează.
+- **Evidence:** D-083, [rută](../../server/schedule.js) și [test HTTP](../../test/schedule.api.test.js).
+- **Confirmed:** 2026-12-31
+
+## C-039 · Prezențe și numele participanților pentru personalul autorizat
+- **Status:** approved
+- **Interface:** Păstrează emiterea, validarea QR, închiderea prezențelor, corecția și configurarea neprezentărilor din C-035. `GET /api/classes/:id/attendance` adaugă doar `firstName` și `lastName` pentru rol activ RECEPTIONIST în lista rezervărilor confirmate ale instanței. INSTRUCTOR desemnat păstrează aceeași proiecție, iar MANAGER păstrează forma existentă. Valorile sunt `null` până la etapa Conturi și personal, conform D-007. Recepția poate transmite tokenul citit prin camera dispozitivului sau scaner USB pe aceeași rută de check-in cu CSRF și idempotență.
+- **Evidence:** Aprobarea explicită a titularei, D-072 și D-073. [Proiecție și rute](../../server/attendance.js) și [teste HTTP](../../test/attendance.api.test.js).
 - **Confirmed:** 2026-12-31
 
 ## Consumed

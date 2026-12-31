@@ -155,7 +155,7 @@ designs:
     source: ../../src/instructor/InstructorWorkspace.jsx
     design_ref: mocks/DS-p35-instructor.html
     visual_acceptance: approved
-    visual_acceptance_evidence: "Titulara a acceptat implementarea React INSTRUCTOR la 2026-12-31. Verificarea Chromium pentru 2fbadb9 a trecut în ambele teme la 320, 390 și 1440 px."
+    visual_acceptance_evidence: "Titulara a acceptat implementarea React INSTRUCTOR la 2026-12-31. Verificarea Chromium pentru 2fbadb9 a trecut în ambele teme la 320, 390 și 1440 px. Titulara a confirmat și acceptarea vizuală în producție, în ambele teme, la 638eef9."
     screenshots:
       - screens/DS-p35-instructor.agenda.dark.1440x900.png
       - screens/DS-p35-instructor.agenda.dark.320x720.png
@@ -176,3 +176,37 @@ designs:
       - screens/DS-p35-instructor.raport.light.1440x900.png
       - screens/DS-p35-instructor.raport.light.320x720.png
       - screens/DS-p35-instructor.raport.light.390x844.png
+  - id: DS-p35-receptionist
+    kind: screen
+    status: implemented
+    approved_by: project owner
+    approved_at: 2026-12-31
+    visual_acceptance: approved
+    visual_acceptance_evidence: "Titulara a acceptat vizual implementarea React RECEPTIONIST în aplicația locală la 2026-12-31 și a confirmat check-in-ul cu camera fizică folosind cardul QR afișat pe telefon."
+    source: ../../src/receptionist/ReceptionistWorkspace.jsx
+    design_ref: mocks/DS-p35-receptionist.html
+    screenshots:
+      - screens/DS-p35-receptionist.catalog.dark.1440x900.png
+      - screens/DS-p35-receptionist.catalog.dark.320x720.png
+      - screens/DS-p35-receptionist.catalog.dark.390x844.png
+      - screens/DS-p35-receptionist.catalog.light.1440x900.png
+      - screens/DS-p35-receptionist.catalog.light.320x720.png
+      - screens/DS-p35-receptionist.catalog.light.390x844.png
+      - screens/DS-p35-receptionist.membri.dark.1440x900.png
+      - screens/DS-p35-receptionist.membri.dark.320x720.png
+      - screens/DS-p35-receptionist.membri.dark.390x844.png
+      - screens/DS-p35-receptionist.membri.light.1440x900.png
+      - screens/DS-p35-receptionist.membri.light.320x720.png
+      - screens/DS-p35-receptionist.membri.light.390x844.png
+      - screens/DS-p35-receptionist.orar.dark.1440x900.png
+      - screens/DS-p35-receptionist.orar.dark.320x720.png
+      - screens/DS-p35-receptionist.orar.dark.390x844.png
+      - screens/DS-p35-receptionist.orar.light.1440x900.png
+      - screens/DS-p35-receptionist.orar.light.320x720.png
+      - screens/DS-p35-receptionist.orar.light.390x844.png
+      - screens/DS-p35-receptionist.qr.dark.1440x900.png
+      - screens/DS-p35-receptionist.qr.dark.320x720.png
+      - screens/DS-p35-receptionist.qr.dark.390x844.png
+      - screens/DS-p35-receptionist.qr.light.1440x900.png
+      - screens/DS-p35-receptionist.qr.light.320x720.png
+      - screens/DS-p35-receptionist.qr.light.390x844.png

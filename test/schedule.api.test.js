@@ -144,9 +144,9 @@ it('projects only own service and room labels for the active instructor', async 
   expect((await list('INSTRUCTOR')).body.occurrences).toEqual([
     { ...own, serviceName: service.name, roomName: room.body.name },
   ]);
-  for (const role of ['MANAGER', 'RECEPTIONIST']) {
-    expect((await list(role)).body.occurrences).toEqual([own, foreign]);
-  }
+  expect((await list('MANAGER')).body.occurrences).toEqual([own, foreign]);
+  expect((await list('RECEPTIONIST')).body.occurrences).toEqual([own, foreign].map(row =>
+    ({ ...row, serviceName: service.name, roomName: room.body.name })));
   for (const row of (await list('MEMBER')).body.occurrences) {
     expect(row).not.toHaveProperty('serviceName');
     expect(row).not.toHaveProperty('roomName');
@@ -201,4 +201,42 @@ it('lists persisted room and instructor blocks intersecting the requested civil 
     { from: '2034-02-30', through: query.through }, { ...query, through: '2036-03-26' }]) {
     await api.get(path).query(bad).set('Cookie', cookies.MANAGER).expect(400);
   }
+});
+
+it('restricts exact eligible member lookup to the active receptionist', async () => {
+  const email = 'reception-' + randomUUID() + '@example.test';
+  const account = await db.account.create({ data: {
+    email, passwordHash: 'disabled', roles: { create: [{ role: 'MEMBER' }] },
+  } });
+  const path = '/api/reception/members/lookup';
+  await api.post(path).send({ email }).expect(401);
+  for (const role of ['MEMBER', 'INSTRUCTOR', 'MANAGER']) {
+    await write(api.post(path), { email }, role).expect(403);
+  }
+  const exact = await write(api.post(path), { email: ' ' + email.toUpperCase() + ' ' }, 'RECEPTIONIST').expect(200);
+  expect(exact.body).toEqual({ member: { id: account.id, email } });
+  expect(exact.headers['cache-control']).toBe('no-store');
+  await write(api.post(path), { email, name: 'Membru' }, 'RECEPTIONIST').expect(400);
+  await write(api.post(path), { email }, 'MULTI').expect(200);
+  await write(api.post('/api/me/active-role'), { role: 'MANAGER' }, 'MULTI').expect(200);
+  try {
+    await write(api.post(path), { email }, 'MULTI').expect(403);
+  } finally {
+    await write(api.post('/api/me/active-role'), { role: 'RECEPTIONIST' }, 'MULTI').expect(200);
+  }
+  await db.account.update({ where: { id: account.id }, data: { enabled: false } });
+  expect((await write(api.post(path), { email }, 'RECEPTIONIST').expect(200)).body).toEqual({ member: null });
+});
+
+it('provides reception with readable classes without granting administrative options', async () => {
+  const room = await write(api.post('/api/rooms'), { name: 'Sala recepției' }).expect(201);
+  const service = await db.service.findUniqueOrThrow({ where: { id: serviceId } });
+  const input = { roomId: room.body.id, instructorId, serviceId, date: '2032-05-05',
+    time: '13:00', durationMinutes: 50, capacity: 4 };
+  const { body: { occurrences: [row] } } = await write(api.post('/api/classes'), input).expect(201);
+  const listed = await api.get('/api/classes').set('Cookie', cookies.RECEPTIONIST)
+    .query({ from: input.date, through: input.date }).expect(200);
+  expect(listed.body.occurrences).toEqual([{ ...row, serviceName: service.name, roomName: room.body.name }]);
+  await api.get('/api/schedule-options').set('Cookie', cookies.RECEPTIONIST).expect(403);
+  await write(api.post('/api/classes'), input, 'RECEPTIONIST').expect(403);
 });

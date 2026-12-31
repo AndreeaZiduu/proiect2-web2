@@ -83,7 +83,10 @@ async function buy(plan, actor) {
 async function reserve(occurrence, actor, body = {}) {
   const { body: booking } = await write('post', '/api/classes/' + occurrence.id + '/reservations', body, actor).expect(201);
   if (booking.paymentPending) {
-    await write('post', '/api/reservations/' + booking.id + '/single-session/collections', {}, 'desk').expect(201);
+    const { body: { requests } } = await read('/api/classes/' + occurrence.id + '/payment-requests', 'desk').expect(200);
+    const { memberId, requestVersion } = requests.find(row => row.id === booking.id);
+    await write('post', '/api/reservations/' + booking.id + '/single-session/collections',
+      { memberId, requestVersion }, 'desk').expect(201);
   }
   return booking;
 }
@@ -168,9 +171,10 @@ it('scopes participant name fields to the assigned active instructor and revokes
     { ...base, firstName: null, lastName: null },
   ]);
 
-  for (const actor of ['desk', 'manager']) {
-    expect((await read(path, actor).expect(200)).body.reservations).toEqual([base]);
-  }
+  expect((await read(path, 'manager').expect(200)).body.reservations).toEqual([base]);
+  expect((await read(path, 'desk').expect(200)).body.reservations).toEqual([
+    { ...base, firstName: null, lastName: null },
+  ]);
   await write('patch', '/api/classes/' + occurrence.id, { instructorId: accounts.replacement.id }, 'manager').expect(200);
   await read(path, 'instructor').expect(403);
   expect((await read(path, 'replacement').expect(200)).body.reservations).toEqual([

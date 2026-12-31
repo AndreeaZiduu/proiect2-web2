@@ -87,6 +87,32 @@ propriu C-024. Până la etapa Conturi și personal, C-035 returnează `null` pe
 nume și prenume, iar lista afișează „Nume indisponibil”. Validarea remunerației
 pe o lună reală rămâne în Q-017.
 
+### Dovezi locale RECEPTIONIST · 31 decembrie 2026
+
+| Cerințe | Cod și contract | Test și dovadă |
+|---|---|---|
+| F01, F08, F09, T08 | [Orar și operațiuni React](../src/receptionist/ReceptionistSchedule.jsx), [identificare și opțiuni C-036](../server/reservations.js), [orar C-038](../server/schedule.js) | [Scope și căutare exactă](../test/schedule.api.test.js), [opțiuni, rezervări și anulări](../test/reservations.api.test.js), [flux Chromium](../scripts/check-receptionist-ui.js). |
+| F07, T07, T08 | [Dialogul QR](../src/receptionist/ReceptionistQr.jsx), [prezențe C-039](../server/attendance.js) | [Eligibilitate, termen și duplicate](../test/attendance.api.test.js), [decodare jsQR cu cadre video simulate, citirea codului USB, refuz și eliberarea fluxului video](../scripts/check-receptionist-ui.js). [Probă manuală locală cu telefonul și camera fizică](#probă-manuală-locală-qr). |
+| F02–F06, F12–F13, F15–F17 | [Catalog și fișă comercială React](../src/receptionist/ReceptionistMembers.jsx), [încasare versionată C-037](../server/single-session.js) | [Titular, versiune, concurență, chitanță și idempotență](../test/payment-completion.api.test.js), [înghețări și conversii](../test/reservations.api.test.js), [vizibilitate financiară](../test/financial-visibility.api.test.js), [flux Chromium](../scripts/check-receptionist-ui.js). |
+
+Vitest a raportat 716 teste trecute în 40 de fișiere pe PostgreSQL 16 izolat.
+Chromium a trecut la 320 × 720, 390 × 844 și 1440 × 900 în temele light și
+dark. [Registrul capturilor](design/registry.yaml). Buildul complet Docker a
+inclus bundle-ul decodorului încărcat la cerere. Imaginea de verificare a
+răspuns cu HTTP 200 la `/health` și `/login` local. Auditul npm păstrează cele
+două constatări moderate preexistente. C-039 afișează „Nume indisponibil”
+până când etapa Conturi și personal furnizează datele din profil.
+
+#### Probă manuală locală QR
+
+La 31 decembrie 2026, titulara a acceptat vizual interfața RECEPTIONIST
+și a confirmat proba pe aplicația locală conectată la API și PostgreSQL.
+Membrul a afișat cardul digital pe telefon, iar recepția l-a citit în browser
+cu camera fizică. Aplicația a afișat „Prezența a fost înregistrată”, iar
+participantul a primit starea „Prezent”. Cardul păstrează valabilitatea de
+60 de secunde. Pentru DOD01 rămâne demonstrația integrală pe URL-ul public,
+cu orarul și abonamentele reale.
+
 ### Cerințe funcționale · catalog p. 100
 
 | ID | Cerință | Status | Cod (fișier:linie) | Test (nume) | Dovadă live sau pas de verificare |
@@ -97,7 +123,7 @@ pe o lună reală rămâne în Q-017.
 | P35-F04 | Acces off-peak | PARTIAL | server/commercial-catalog.js, server/reservations.js, server/attendance.js | [Eligibilitate și scanare HTTP](../test/attendance.api.test.js) | Rezervarea verifică întreaga clasă. Check-in-ul verifică și momentul scanării. Rămâne demonstrația de pe telefon. |
 | P35-F05 | Prețuri și reguli de înghețare și upgrade per plan | PARTIAL | scripts/seed-catalog.js, server/conversions.js | [Conversii API](../test/conversions.api.test.js) și [catalog comercial](../test/commercial-catalog.api.test.js) | Tarifele, proveniența ofertelor, eligibilitatea, înghețările și regulile de upgrade sunt acoperite la nivel API. |
 | P35-F06 | Abonamente active și istoric pentru membru | PARTIAL | server/session-credits.js:14 | reads purchased credits without reconstructing operations and protects staff metadata | C-007 și C-010 verificate local. Rămâne interfața. |
-| P35-F07 | Card digital QR și check-in prin scanare la intrare | PARTIAL | server/attendance.js | [Card și scanare concurentă](../test/attendance.api.test.js) | API-ul emite cardul și verifică rezervarea și drepturile la scanare. Rămâne demonstrația de pe telefon. |
+| P35-F07 | Card digital QR și check-in prin scanare la intrare | PARTIAL | server/attendance.js | [Card și scanare concurentă](../test/attendance.api.test.js) | API-ul verifică rezervarea și drepturile la scanare. [Proba cu telefonul și camera fizică a trecut local](#probă-manuală-locală-qr). Rămâne demonstrația pe URL-ul public. |
 | P35-F08 | Clase recurente cu instructor, sală și capacitate | PARTIAL | server/schedule.js, prisma/schema.prisma | [Calendar](../test/schedule.api.test.js), [înlocuirea instructorului și notificarea](../test/attendance.api.test.js) | Agenda INSTRUCTOR afișează doar clasele proprii, cu serviciu și sală. Accesul după realocare este verificat prin API. Rămâne demonstrația cu orarul real. |
 | P35-F09 | Rezervări și anulări conform politicii | PARTIAL | server/reservations.js, server/schedule.js | [Testele API de rezervare și anulare](../test/reservations.api.test.js) | Rezervări persistente, verificarea capacității și a drepturilor, restituire la pragul D-034 și audit al operatorului. Fluxul MEMBER este implementat în PR #28. Rămâne demonstrația live. |
 | P35-F10 | Lista de așteptare și promovarea automată | PARTIAL | server/waitlist.js, server/index.js | [Job și promovare FIFO](../test/waitlist.api.test.js) | Înscriere, retragere, promovare automată, prioritate pentru persoanele eligibile și serializare cu rezervările directe. Fluxul MEMBER este implementat în PR #28. Rămâne demonstrația live. |
@@ -125,7 +151,7 @@ pe o lună reală rămâne în Q-017.
 | P35-T04 | Instanțe materializate pentru rezervări | PARTIAL | prisma/schema.prisma, server/schedule.js | [Calendar API](../test/schedule.api.test.js), [Rezervări API](../test/reservations.api.test.js) | Rezervarea referă apariția concretă. Rămâne proba din interfață pe revizia de predare. |
 | P35-T05 | Promovare prin job | PARTIAL | server/index.js, server/waitlist.js | automatically advances the queue after an expired offer and preserves its history | Jobul real execută promovarea și expirarea în PostgreSQL izolat. Rămâne verificarea pe live. |
 | P35-T06 | Termen de confirmare persistat | PARTIAL | prisma/schema.prisma, server/waitlist.js | limits configuration to managers and preserves the deadline of an existing offer | Termenul rămâne identic la o nouă rulare a jobului și la schimbarea configurației. Rămâne verificarea pe live. |
-| P35-T07 | QR semnat | PARTIAL | server/attendance.js | [Semnătură, expirare și roluri](../test/attendance.api.test.js) | API-ul verifică semnătura și expirarea. Rămâne demonstrația scanării de pe telefon. |
+| P35-T07 | QR semnat | PARTIAL | server/attendance.js | [Semnătură, expirare și roluri](../test/attendance.api.test.js) | API-ul verifică semnătura și expirarea. [Scanarea cardului de pe telefon a trecut local](#probă-manuală-locală-qr). |
 | P35-T08 | Validare pe server a abonamentului activ și ferestrei off-peak | PARTIAL | server/subscription-selection.js, server/reservations.js, server/attendance.js | [Rezervare și scanare off-peak](../test/attendance.api.test.js) | Serverul verifică dreptul și fereastra cumpărată la rezervare și la check-in. Rămâne demonstrația în interfață. |
 
 ### Twist · catalog p. 101
@@ -169,7 +195,7 @@ Ambele calcule sunt exercitate în [testele motorului de valabilitate și preț]
 
 | ID | Cerință | Status | Cod (fișier:linie) | Test (nume) | Dovadă live sau pas de verificare |
 |---|---|---|---|---|---|
-| P35-DOD01 | Orar și abonamente reale live, rezervare și check-in QR de pe telefon | TODO | — | — | Parcurge fluxul integral pe URL-ul public. |
+| P35-DOD01 | Orar și abonamente reale live, rezervare și check-in QR de pe telefon | PARTIAL | src/receptionist/ReceptionistQr.jsx, server/attendance.js | [Probă manuală locală](#probă-manuală-locală-qr) | Check-in-ul fizic a trecut local. Rămâne fluxul integral pe URL-ul public, cu orarul și abonamentele reale. |
 | P35-DOD02 | Cel puțin 8 teste pro-rata și înghețări, inclusiv suprapuneri respinse și lună de 28 zile | PARTIAL | test/conversion-pricing.test.js, test/conversion-validity.test.js | Luni de 28 și 31 de zile, rotunjiri și respingerea suprapunerilor | Pragul este demonstrat în CI pe 8d2c23f. Reconfirmă pe SHA-ul predat. |
 | P35-DOD03 | Promovare automată cu termen | PARTIAL | server/waitlist.js | withdraws an offer, then promotes the next member even one minute before class | Dovadă cu timp simulat și bază PostgreSQL; rămâne demonstrația live. |
 | P35-DOD04 | Plata unei luni reale coincide cu calculul manual al managerului sau diferența este explicată | TODO | — | — | Atașează comparația verificabilă. |

@@ -24,6 +24,10 @@ Ordinea aprobată urmează Laboratorul 2, pp. 13 și 20. [Matricea](docs/REQUIRE
 - [ ] Completează administrarea personalului, profilul și protecția ultimului manager. Verifică fezabilitatea e-mailului înainte de integrare.
 - [ ] Seed real autorizat, demo live cu managerul, feedback și corecții.
 
+## Finisare generală
+
+- [ ] INSTRUCTOR · Localizează în limba română selectorul de lună din raportul de remunerație.
+
 ## Predare · 10 ianuarie 2027, 23:59
 - [ ] Verifică toate rândurile matricei, inclusiv testele CI, securitatea, accesibilitatea și smoke pe live. Actualizează README, API și arhitectura.
 - [ ] SUBMISSION.md cu dovezi, limitări, pași pentru twist și acces de evaluare conform instrucțiunilor profesorului. Video pe live de 3–5 minute cu voce. Formular Classroom. Jurnalul AI rămâne exclusiv al titularei.

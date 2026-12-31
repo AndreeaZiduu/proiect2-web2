@@ -48,6 +48,7 @@
 - D-080 · Identitatea vizuală AMA Pilates pentru MEMBER și MANAGER
 - D-081 · Extensiile de citire ale interfețelor editoriale
 - D-082 · Denumirile claselor proprii în agenda instructorului
+- D-083 · Identificarea punctuală și orarul operațional al recepției
 
 ### [Conversii](decisions/conversii.md)
 - D-041 · Catalog și compatibilitate
@@ -377,4 +378,11 @@
 - **Rule:** Pentru rolul activ INSTRUCTOR, `GET /api/classes` adaugă denumirile serviciului și sălii exclusiv la instanțele alocate contului curent. Păstrăm limitele D-065 și accesul MANAGER la opțiunile de administrare din C-021.
 - **Why:** Agenda și detaliul clasei au nevoie de denumiri lizibile.
 - **Evidence:** Aprobare explicită a titularei pentru D-082 și C-034. [Rută](../../server/schedule.js), [test](../../test/schedule.api.test.js).
+- **Confirmed:** 2026-12-31
+
+## D-083 · Identificarea punctuală și orarul operațional al recepției
+- **Status:** approved
+- **Rule:** Recepția activă identifică un membru activ după e-mail exact, consultă opțiunile eligibile pentru acel membru și instanță și vede denumirile serviciului și sălii în orarul operațional. C-036 și C-038 păstrează permisiunile celorlalte roluri.
+- **Why:** Recepția are nevoie de date suficiente pentru rezervări și încasări, cu acces limitat la operațiune.
+- **Evidence:** Aprobare explicită a titularei. [Rute](../../server/reservations.js) și [probe HTTP](../../test/schedule.api.test.js).
 - **Confirmed:** 2026-12-31

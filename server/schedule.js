@@ -229,7 +229,7 @@ export async function listClasses(db, context, input) {
     if (context.activeRole === 'INSTRUCTOR') where.instructorId = context.accountId;
     if (context.activeRole === 'MEMBER') where.cancelledAt = null;
     const orderBy = [{ startsAt: 'asc' }, { id: 'asc' }];
-    if (context.activeRole === 'INSTRUCTOR') {
+    if (['INSTRUCTOR', 'RECEPTIONIST'].includes(context.activeRole)) {
       const occurrences = await tx.classOccurrence.findMany({ where, orderBy,
         include: { service: { select: { name: true } }, room: { select: { name: true } } } });
       return { occurrences: occurrences.map(({ room, service, ...row }) =>

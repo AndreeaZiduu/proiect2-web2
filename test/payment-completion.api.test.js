@@ -189,10 +189,12 @@ it('keeps a single-session request out of confirmed occupancy and confirms it on
     { id: booking.id, memberId: accounts.first.id, paymentPending: true },
   ]);
   const pay = '/api/reservations/' + booking.id + '/single-session/collections';
-  await post(pay, { amount: '0.01' }, 'desk').expect(422);
+  const eligible = (await read(pending, 'desk').expect(200)).body.requests.find(row => row.id === booking.id);
+  const selection = { memberId: eligible.memberId, requestVersion: eligible.requestVersion };
+  await post(pay, { ...selection, amount: '0.01' }, 'desk').expect(422);
   await post(pay, {}, 'first').expect(403);
   const key = randomUUID();
-  const takePayment = () => post(pay, { amount: single.price.toFixed(2) }, 'desk', key).expect(201);
+  const takePayment = () => post(pay, { ...selection, amount: single.price.toFixed(2) }, 'desk', key).expect(201);
   const [a, b] = await Promise.all([takePayment(), takePayment()]);
   expect(a.body).toEqual(b.body);
   expect((await read(path, 'desk').expect(200)).body.reservations)
@@ -220,7 +222,10 @@ it('discovers paginated own receipts, including a one-off only after its full co
   expect(JSON.stringify(before)).not.toContain(another.id);
   expect(before).toEqual(initial);
   clock('2028-09-11T09:00:00Z');
-  await post('/api/reservations/' + booking.id + '/single-session/collections', { amount: plan.price.toFixed(2) }, 'desk').expect(201);
+  const { body: { requests } } = await read('/api/classes/' + cls.id + '/payment-requests', 'desk').expect(200);
+  const { memberId, requestVersion } = requests.find(row => row.id === booking.id);
+  await post('/api/reservations/' + booking.id + '/single-session/collections',
+    { memberId, requestVersion, amount: plan.price.toFixed(2) }, 'desk').expect(201);
   const result = (await read(path + '?limit=1', 'first').expect(200)).body;
   expect(result).toMatchObject({ documents: [{ id: expect.any(String), operation: 'Ședință punctuală',
     amount: plan.price.toFixed(2), currency: 'RON' }], hasMore: true });
@@ -236,8 +241,7 @@ it('requires the current manager payment version and binds it to the request hol
   const original = (await read(pending, 'manager').expect(200)).body.requests;
   const versions = Object.fromEntries(original.map(row => [row.id, row.requestVersion]));
   expect(versions[book.id]).toMatch(/^[\w-]{43}$/);
-  expect((await read(pending, 'desk').expect(200)).body.requests).toEqual(
-    original.map(row => Object.fromEntries(Object.entries(row).filter(([key]) => key !== 'requestVersion'))));
+  expect((await read(pending, 'desk').expect(200)).body.requests).toEqual(original);
   const path = '/api/reservations/' + book.id + '/single-session/collections';
   await post(path, {}).expect(400);
   const payload = { memberId: book.memberId, requestVersion: versions[book.id] };
@@ -280,6 +284,33 @@ it('collects a manager request once, rejects a competing operation and replays t
   const collections = await db.financialEntry.findMany({ where: { singleSession: { reservationId: { in: [book.id, other.id] } } } });
   expect(collections.map(entry => entry.id)).toEqual([results[winner].body.entryId]);
   expect((await read(pending, 'manager').expect(200)).body.requests.map(row => row.id)).toEqual([other.id]);
+});
+
+it('requires versioned receptionist payment and prevents omission, stale collection and duplicate writes', async () => {
+  clock('2028-10-01T09:00:00Z');
+  const { cls, book, pending } = await managerPaymentFixture('2028-10-07');
+  const requests = () => read(pending, 'desk').expect(200).then(result => result.body.requests);
+  const path = '/api/reservations/' + book.id + '/single-session/collections';
+  await post(path, {}, 'desk').expect(400);
+  const first = (await requests()).find(row => row.id === book.id);
+  expect(first.requestVersion).toMatch(/^[a-zA-Z0-9_-]{43}$/);
+  await post(path, { memberId: first.memberId }, 'desk').expect(400);
+  await post(path, { requestVersion: first.requestVersion }, 'desk').expect(400);
+  await post(path, { requestVersion: first.requestVersion, memberId: accounts.second.id }, 'desk').expect(409);
+  await db.classOccurrence.update({ where: { id: cls.id }, data: {
+    startsAt: new Date('2028-10-07T10:15:00Z'), endsAt: new Date('2028-10-07T11:05:00Z'),
+  } });
+  const stale = await post(path, { memberId: first.memberId, requestVersion: first.requestVersion }, 'desk').expect(409);
+  expect(stale.body.code).toBe('PAYMENT_REQUEST_STALE');
+  const { memberId, requestVersion } = (await requests()).find(row => row.id === book.id);
+  const payload = { memberId, requestVersion };
+  const key = randomUUID();
+  const results = await Promise.all([post(path, payload, 'desk', key), post(path, payload, 'manager')]);
+  expect(results.map(result => result.status).sort()).toEqual([201, 409]);
+  if (results[0].status === 201) {
+    expect((await post(path, payload, 'desk', key).expect(201)).body).toEqual(results[0].body);
+  }
+  expect(await db.financialEntry.count({ where: { singleSession: { reservationId: book.id } } })).toBe(1);
 });
 
 async function managerPaymentFixture(date) {

@@ -24,6 +24,7 @@ the member booking UI and the instructor workspace. Express and PostgreSQL own a
 | Manager workspace | `src/manager/` | Calendar and daily agenda, class operations and attendance, exact member lookup, subscriptions, finance, commerce and reports | C-021–C-028, C-032, C-033 and the shared subscription APIs |
 | Member booking UI | `src/member/` | Class calendar, access selection, reservations, cancellations, waitlist and offers | Schedule, commercial catalog, subscription, reservation and waitlist APIs |
 | Instructor workspace | `src/instructor/` | Own schedule, participant attendance and closure, monthly pay | C-034, C-035 and C-024 |
+| Reception workspace | `src/receptionist/` | Operational agenda, member lookup, QR check-in, subscriptions, collections and receipts | C-036–C-039 and existing commercial APIs |
 | HTTP server | `server/` | Serve the production build, authenticate requests and report database health | PostgreSQL through Prisma |
 | Database | `prisma/` | Define and migrate accounts, commercial rights, schedules, reservations, attendance, financial records and reminders | PostgreSQL |
 

@@ -15,6 +15,7 @@
 - PATTERN-008 · Verificarea rollback-ului prin constrângeri PostgreSQL · candidate
 - PATTERN-009 · Dovezi operaționale versionate · candidate
 - PATTERN-010 · Finisaje comune pentru machetele editoriale · candidate
+- PATTERN-011 · Eliberarea camerei după un răspuns întârziat · candidate
 
 ---
 
@@ -62,3 +63,8 @@
 - **Status:** candidate
 - **How:** Păstrează macheta confirmată ca referință. Încarcă aceleași tokenuri și controale pentru variantele de rol, cu stiluri dedicate doar compoziției și densității operaționale.
 - **Example:** [Sistemul editorial AMA Pilates](../design/EDITORIAL.md).
+
+## PATTERN-011 · Eliberarea camerei după un răspuns întârziat
+- **Status:** candidate
+- **How:** Invalidează cererea video când dialogul se închide. Dacă browserul livrează fluxul după închidere, oprește imediat toate pistele. La detectare sau închidere, oprește și bucla de citire a cadrelor.
+- **Example:** [Dialogul QR](../../src/receptionist/ReceptionistQr.jsx) și [proba Chromium cu permisiune întârziată](../../scripts/check-receptionist-ui.js).

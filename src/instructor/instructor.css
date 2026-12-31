@@ -1,0 +1,77 @@
+.instructor .instructor-main { padding-block: var(--space-6) var(--space-12); }
+.instructor [hidden] { display: none; }
+.instructor-heading { display: grid; gap: var(--space-2); margin-block: var(--space-3) var(--space-6); }
+.instructor-heading h1 { font-size: var(--type-display); line-height: var(--type-display-leading); }
+.instructor-columns { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr); gap: var(--space-4); align-items: start; }
+.instructor-columns.pay-columns { grid-template-columns: minmax(0, 3fr) minmax(0, 5fr); }
+.instructor-panel {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  border: var(--line) solid var(--card-edge, var(--studio-keyline));
+  border-radius: var(--radius-card);
+  background: var(--studio-panel-glass);
+  backdrop-filter: blur(var(--backdrop-blur));
+}
+.instructor-detail { background: var(--studio-detail-glass); }
+.instructor-detail > .button { justify-self: start; }
+.instructor-panel-head, .instructor-roster-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.instructor-list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.instructor-list > h3 { margin-top: var(--space-2); }
+.instructor-class {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3);
+  border: var(--line) solid var(--card-edge, var(--studio-keyline));
+  border-radius: var(--radius-card);
+  background: var(--schedule-glass, var(--studio-panel-glass));
+  color: var(--ink);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.instructor-class:hover, .instructor-class[aria-pressed="true"] { border-color: var(--accent); background: var(--studio-warm-glass); }
+.instructor-class strong, .instructor-class small { display: block; }
+.instructor-class small { color: var(--muted); font-size: var(--type-small); }
+.instructor-pay-line, .instructor-roster li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  border-block-start: var(--line) solid var(--studio-keyline);
+  overflow-wrap: anywhere;
+}
+.instructor-pay-line > div { flex: 1 1 min(calc(var(--space-16) * 2), 100%); }
+.instructor-roster { margin-top: var(--space-2); }
+.instructor :is(input[type="month"], select) {
+  min-height: var(--target);
+  min-width: 0;
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: var(--line) solid var(--outline);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+.instructor-total { padding: var(--space-4); border-radius: var(--radius-card); background: var(--studio-sage-glass); }
+.instructor-total .time { margin-block: var(--space-2); }
+.instructor-confirmation { display: grid; gap: var(--space-4); }
+@media (max-width: 48rem) {
+  .instructor-columns, .instructor-columns.pay-columns { grid-template-columns: minmax(0, 1fr); }
+  .instructor .studio-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .instructor-heading h1 { font-size: var(--space-8); }
+  .instructor-class { grid-template-columns: auto minmax(0, 1fr); }
+  .instructor-class .badge { grid-column: 2; justify-self: start; }
+}

@@ -228,7 +228,14 @@ export async function listClasses(db, context, input) {
     const where = { startsAt: { gte: start, lt: end } };
     if (context.activeRole === 'INSTRUCTOR') where.instructorId = context.accountId;
     if (context.activeRole === 'MEMBER') where.cancelledAt = null;
-    const occurrences = await tx.classOccurrence.findMany({ where, orderBy: [{ startsAt: 'asc' }, { id: 'asc' }] });
+    const orderBy = [{ startsAt: 'asc' }, { id: 'asc' }];
+    if (context.activeRole === 'INSTRUCTOR') {
+      const occurrences = await tx.classOccurrence.findMany({ where, orderBy,
+        include: { service: { select: { name: true } }, room: { select: { name: true } } } });
+      return { occurrences: occurrences.map(({ room, service, ...row }) =>
+        ({ ...row, serviceName: service.name, roomName: room.name })) };
+    }
+    const occurrences = await tx.classOccurrence.findMany({ where, orderBy });
     return { occurrences: context.activeRole === 'MEMBER' ? await memberAvailability(tx, occurrences, new Date()) : occurrences };
   }, context.activeRole === 'MEMBER' ? { isolationLevel: 'RepeatableRead' } : undefined);
 }

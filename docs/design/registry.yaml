@@ -182,7 +182,7 @@ designs:
     approved_by: project owner
     approved_at: 2026-12-31
     visual_acceptance: approved
-    visual_acceptance_evidence: "Titulara a acceptat vizual implementarea React RECEPTIONIST în aplicația locală la 2026-12-31 și a confirmat check-in-ul cu camera fizică folosind cardul QR afișat pe telefon."
+    visual_acceptance_evidence: "Titulara a acceptat vizual implementarea React RECEPTIONIST în aplicația locală la 2026-12-31 și a confirmat check-in-ul cu camera fizică folosind cardul QR afișat pe telefon. La 2027-01-01 a confirmat autentificarea și navigarea Orar, Membri și Catalog pe live, în ambele teme."
     source: ../../src/receptionist/ReceptionistWorkspace.jsx
     design_ref: mocks/DS-p35-receptionist.html
     screenshots:

@@ -131,6 +131,24 @@ trecute în 40 de fișiere. Chromium a trecut în ambele teme la 320×720,
 ale dialogurilor remediate. Buildul Docker complet a trecut, iar imaginea
 locală a răspuns HTTP 200 la `/health` și `/login`.
 
+#### Livrare RECEPTIONIST · 1 ianuarie 2027
+
+[PR #35 și dovezile de deploy](DEPLOY.md#pr-35--integrare-și-deploy-receptionist--1-ianuarie-2027)
+consemnează revizia instalată pe Lightsail, CI cu 719 teste și 5/5 smoke
+tests. URL-ul public servește bundle-ul RECEPTIONIST verificat în Chromium.
+La 1 ianuarie 2027, titulara a confirmat contul sintetic cu rol exclusiv
+RECEPTIONIST, autentificarea, navigarea Orar, Membri și Catalog și afișarea
+în ambele teme. După [backupul verificat și popularea atomică](DEPLOY.md#catalogul-live),
+citirea de după commit a confirmat două servicii de câte 50 de minute,
+opt oferte NOR, 12 academice, 10 planuri activabile, patru oferte punctuale
+și șase pachete off-peak neconfigurate. API-ul public a confirmat cele opt
+oferte NOR, iar titulara a verificat afișarea produselor academice în
+MANAGER. Rămân verificarea catalogului populat în RECEPTIONIST și
+verificarea contextuală în MEMBER, alături de configurarea ferestrelor
+off-peak. Proba fizică QR a fost efectuată local cu camera, iar intrarea
+prin câmpul USB a fost simulată. DOD01 rămâne parțial până la demonstrația
+integrală pe date reale.
+
 #### Probă manuală locală QR
 
 La 31 decembrie 2026, titulara a acceptat vizual interfața RECEPTIONIST
@@ -223,7 +241,7 @@ Ambele calcule sunt exercitate în [testele motorului de valabilitate și preț]
 
 | ID | Cerință | Status | Cod (fișier:linie) | Test (nume) | Dovadă live sau pas de verificare |
 |---|---|---|---|---|---|
-| P35-DOD01 | Orar și abonamente reale live, rezervare și check-in QR de pe telefon | PARTIAL | src/receptionist/ReceptionistQr.jsx, server/attendance.js | [Probă manuală locală](#probă-manuală-locală-qr) | Check-in-ul fizic a trecut local. Rămâne fluxul integral pe URL-ul public, cu orarul și abonamentele reale. |
+| P35-DOD01 | Orar și abonamente reale live, rezervare și check-in QR de pe telefon | PARTIAL | src/receptionist/ReceptionistQr.jsx, server/attendance.js | [Probă manuală locală](#probă-manuală-locală-qr) | Catalogul este populat live. Check-in-ul fizic cu camera a trecut local. Rămâne fluxul integral pe URL-ul public, cu orarul și abonamentele reale. |
 | P35-DOD02 | Cel puțin 8 teste pro-rata și înghețări, inclusiv suprapuneri respinse și lună de 28 zile | PARTIAL | test/conversion-pricing.test.js, test/conversion-validity.test.js | Luni de 28 și 31 de zile, rotunjiri și respingerea suprapunerilor | Pragul este demonstrat în CI pe 8d2c23f. Reconfirmă pe SHA-ul predat. |
 | P35-DOD03 | Promovare automată cu termen | PARTIAL | server/waitlist.js | withdraws an offer, then promotes the next member even one minute before class | Dovadă cu timp simulat și bază PostgreSQL; rămâne demonstrația live. |
 | P35-DOD04 | Plata unei luni reale coincide cu calculul manual al managerului sau diferența este explicată | TODO | — | — | Atașează comparația verificabilă. |
@@ -236,7 +254,7 @@ Ambele calcule sunt exercitate în [testele motorului de valabilitate și preț]
 | P35-G01 | Setup Graffino și registru valid | PARTIAL | AGENTS.md:1 | ledger-lint.py | Rulează ledger-lint pe revizia predată. |
 | P35-G02 | API documentat, exemple și contracte C- | PARTIAL | server/app.js:60 | checks a live PostgreSQL connection | Verifică [API.md](../API.md) după fiecare rută nouă. |
 | P35-G03 | PostgreSQL, migrări și minimum 6 tabele relaționate | PARTIAL | prisma/schema.prisma:9 | migrates the seven P35 tables with their foreign keys | Testele verifică relațiile inițiale și trecerea peste date existente. Cele trei migrări ale PR #29 și #30 sunt confirmate în [logul Lightsail](https://github.com/AndreeaZiduu/proiect2-web2/actions/runs/51599752547/job/159486739360). |
-| P35-G04 | Seed real cu anonimizare după caz | PARTIAL | scripts/seed-catalog.js:12 | loads the eight NOR prices once and preserves subsequent edits | Catalog NOR verificat local. Lipsesc orarul real și verificarea pe live. |
+| P35-G04 | Seed real cu anonimizare după caz | PARTIAL | scripts/seed-catalog.js:12 | loads the eight NOR prices once and preserves subsequent edits | Populare NOR și catalog academic confirmate live. API-ul public livrează cele opt oferte NOR. Rămâne orarul real. |
 | P35-G05 | Compose local pentru aplicație și servicii | PARTIAL | compose.yaml:1 | checks a live PostgreSQL connection | docker compose up --build --wait, apoi GET /health pe localhost. Reverifică pe revizia de predare. |
 | P35-G06 | Sesiuni, parole protejate, minimum două roluri distincte aplicate pe server | PARTIAL | server/credentials.js, server/app.js | test/credentials.test.js, test/app.test.js | Argon2id, migrare scrypt, rol activ, 401/403 și logout verificate local. Rutele operaționale verifică rolul activ. Pe live au trecut sesiunile celor două conturi de test. Rămâne demonstrația permisiunilor în fluxurile operaționale. |
 | P35-G07 | Validare pe server, erori utile, protecții SQL injection și XSS | PARTIAL | server/app.js:50 | validates input on the server | Demonstrează pe toate fluxurile și verifică auditul și secretele. |

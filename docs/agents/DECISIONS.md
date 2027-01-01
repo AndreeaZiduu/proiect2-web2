@@ -49,6 +49,7 @@
 - D-081 · Extensiile de citire ale interfețelor editoriale
 - D-082 · Denumirile claselor proprii în agenda instructorului
 - D-083 · Identificarea punctuală și orarul operațional al recepției
+- D-084 · Cont sintetic RECEPTIONIST pentru verificarea live și prezentare
 
 ### [Conversii](decisions/conversii.md)
 - D-041 · Catalog și compatibilitate
@@ -386,3 +387,10 @@
 - **Why:** Recepția are nevoie de date suficiente pentru rezervări și încasări, cu acces limitat la operațiune.
 - **Evidence:** Aprobare explicită a titularei. [Rute](../../server/reservations.js) și [probe HTTP](../../test/schedule.api.test.js).
 - **Confirmed:** 2026-12-31
+
+## D-084 · Cont sintetic RECEPTIONIST pentru verificarea live și prezentare
+- **Status:** approved
+- **Rule:** Titulara autorizează punctual crearea administrativă pe Lightsail a unui singur cont sintetic nou pentru verificarea live și prezentare. Crearea contului și atribuirea exclusivă a rolului RECEPTIONIST sunt atomice. O adresă deja existentă oprește operațiunea fără modificări. Parola se introduce la un prompt ascuns, se procesează în memorie și se stochează numai ca hash Argon2id. O citire separată confirmă contul activ și rolul unic. Aprobarea este limitată la acest cont și la acest scop. D-009 continuă să guverneze administrarea personalului.
+- **Why:** Verificarea manuală a interfeței live și prezentarea proiectului necesită o identitate de test dedicată.
+- **Evidence:** Aprobarea explicită a titularei pentru excepția administrativă punctuală după integrarea PR #35. [Procedura pentru conturile tehnice existente](../DEPLOY.md#3-conturi-de-test-și-probă-live).
+- **Confirmed:** 2027-01-01

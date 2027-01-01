@@ -27,7 +27,15 @@ Ordinea aprobată urmează Laboratorul 2, pp. 13 și 20. [Matricea](docs/REQUIRE
 ## Finisare generală
 
 - [ ] INSTRUCTOR · Localizează în limba română selectorul de lună din raportul de remunerație.
+- [ ] MANAGER · Grupează catalogul pe servicii, compactează denumirile și aliniază uniform prețurile și butoanele.
 - [ ] RECEPTIONIST · Încarcă la cerere soldurile abonamentelor istorice din fișa membrului.
+- [ ] RECEPTIONIST · Verifică afișarea catalogului populat pe live și testează un scaner USB fizic dacă este disponibil.
+- [ ] Securitate · Verifică și remediază cele două constatări moderate preexistente din `minimatch` și `@isaacs/nonrecursive-glob-match`.
+- [ ] MEMBER · Adaugă o pagină dedicată abonamentelor și ofertelor disponibile, alimentată prin API. Verifică și afișarea contextuală a catalogului populat pe live.
+
+## Configurare înainte de evaluare
+
+- [ ] MANAGER · Confirmă zilele și intervalele off-peak în Europe/Bucharest, configurează ferestrele aprobate conform D-049/C-017 și verifică eligibilitatea înainte de evaluare.
 
 ## Predare · 10 ianuarie 2027, 23:59
 - [ ] Verifică toate rândurile matricei, inclusiv testele CI, securitatea, accesibilitatea și smoke pe live. Actualizează README, API și arhitectura.

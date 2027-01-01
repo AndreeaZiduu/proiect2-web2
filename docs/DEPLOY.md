@@ -1,5 +1,69 @@
 # P35 — Deploy de producție
 
+## PR #35 · Integrare și deploy RECEPTIONIST · 1 ianuarie 2027
+
+[PR #35](https://github.com/AndreeaZiduu/proiect2-web2/pull/35) a intrat în
+`main` prin `f164ef7591903ec6d71efc34d3d96b7243e90c76`, din HEAD-ul aprobat
+`d9caaf4db3f1d31f2b0b9f6e86a4ef128194bbfc`. Înainte de merge, PR-ul era
+fără conflicte, iar [CI pe PR și secret-scan](https://github.com/AndreeaZiduu/proiect2-web2/actions/runs/53136390842)
+trecuseră.
+
+- [CI pe main](https://github.com/AndreeaZiduu/proiect2-web2/actions/runs/53137136485/job/164546439871)
+  a trecut cu 719 teste în 40 de fișiere. Auditul a raportat cele două
+  constatări moderate preexistente.
+- [GHCR](https://github.com/AndreeaZiduu/proiect2-web2/actions/runs/53137136485/job/164546906025)
+  a publicat imaginea cu tagul SHA-ului de merge și digestul
+  `sha256:0db8c133e91bfe4944a416a16a0e9334bf08624e8bd73dc31e931d80f5b6fc6a`.
+- [Deploy-ul Lightsail](https://github.com/AndreeaZiduu/proiect2-web2/actions/runs/53137136485/job/164547180640)
+  a confirmat SHA-ul instalat. PostgreSQL era healthy, serviciul web a
+  pornit, iar Caddy era activ și a reîncărcat configurația. Prisma a găsit
+  21 de migrări și zero restante. Setul era identic cu cel din revizia
+  instalată anterior, astfel că nu a fost necesar un backup pentru migrare.
+- Au trecut toate cele cinci smoke tests pe URL-ul public. `/health` și
+  `/login` au răspuns 200, `/api/me` anonim a răspuns 401, iar ambele
+  conturi tehnice s-au autentificat.
+
+O verificare prin cereri GET pe [URL-ul live](https://p35-pilates.duckdns.org)
+a confirmat că bundle-ul `/assets/index-D9I-U2EL.js` conține interfața
+RECEPTIONIST și remedierea C-040. Fișierul este identic octet cu octet cu
+bundle-ul verificat local în Chromium. SHA-256 este
+`2f92b490749bf6ecf1554e0638ed86a231b5943844c26efcb5a206aca9ae3518`.
+La 1 ianuarie 2027, titulara a confirmat crearea contului sintetic
+autorizat prin [D-084](agents/DECISIONS.md#d-084--cont-sintetic-receptionist-pentru-verificarea-live-și-prezentare),
+cu rol exclusiv RECEPTIONIST, autentificarea live, navigarea între Orar,
+Membri și Catalog și afișarea în ambele teme. Proba fizică QR acceptată
+a fost efectuată local cu telefonul și camera dispozitivului.
+
+#### Catalogul live
+
+Înainte de populare, cele două categorii ale catalogului RECEPTIONIST
+erau goale. `GET /api/catalog` răspundea HTTP 200 cu zero oferte NOR.
+Citirea SQL efectuată de titulară a confirmat zero servicii și zero
+planuri în producție. [Fluxul automat de deploy](../scripts/deploy-prod.sh)
+aplică migrările. Seed-ul catalogului a fost efectuat separat.
+
+La 1 ianuarie 2027, înaintea populării, titulara a restaurat izolat și a
+verificat prin SHA-256 backupul
+`/var/backups/p35-pre-catalog-20270101T130612Z-WNpSw5.dump`.
+[Seed-ul NOR](../scripts/seed-catalog.js) și [seed-ul academic](../scripts/seed-academic-catalog.js)
+au fost aplicate atomic, cu inventarul aprobat în [PLANS.md](../PLANS.md).
+Verificarea separată după commit a trecut și a confirmat:
+
+- 2 servicii Pilates Reformer, grup și individual, fiecare de 50 de minute.
+- 8 oferte NOR și 12 produse academice, cu parametrii aprobați.
+- 10 planuri activabile, 4 oferte punctuale prin rezervare și 6 pachete
+  off-peak indisponibile până la configurare.
+- Zero ferestre off-peak. Cele două oferte punctuale off-peak cer și o
+  fereastră eligibilă la rezervare.
+
+După populare, `GET /api/catalog` a returnat HTTP 200 cu două servicii și
+opt oferte NOR. Titulara a confirmat vizual afișarea produselor academice în
+MANAGER. Rămân de verificat afișarea catalogului după populare în
+RECEPTIONIST și datele comerciale în sesiunea MEMBER. Pagina dedicată
+catalogului complet în MEMBER, configurarea off-peak și proba fizică USB,
+dacă este disponibil un scaner, sunt urmărite în [TODO.md](../TODO.md#finisare-generală).
+Demonstrația integrală pe date reale rămâne deschisă.
+
 ## PR #29 și #30 · Integrare și deploy final · 24 decembrie 2026
 
 Titulara a confirmat backupul PostgreSQL manual înaintea integrării,

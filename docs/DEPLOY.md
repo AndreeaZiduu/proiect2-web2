@@ -28,26 +28,41 @@ a confirmat că bundle-ul `/assets/index-D9I-U2EL.js` conține interfața
 RECEPTIONIST și remedierea C-040. Fișierul este identic octet cu octet cu
 bundle-ul verificat local în Chromium. SHA-256 este
 `2f92b490749bf6ecf1554e0638ed86a231b5943844c26efcb5a206aca9ae3518`.
-La 1 ianuarie 2027, titulara a confirmat autentificarea live cu contul
-sintetic autorizat prin D-084, navigarea între Orar, Membri și Catalog și
-afișarea în ambele teme. Proba fizică QR acceptată rămâne cea locală.
+La 1 ianuarie 2027, titulara a confirmat crearea contului sintetic
+autorizat prin [D-084](agents/DECISIONS.md#d-084--cont-sintetic-receptionist-pentru-verificarea-live-și-prezentare),
+cu rol exclusiv RECEPTIONIST, autentificarea live, navigarea între Orar,
+Membri și Catalog și afișarea în ambele teme. Proba fizică QR acceptată
+a fost efectuată local cu telefonul și camera dispozitivului.
 
 #### Catalogul live
 
-În sesiunea RECEPTIONIST, titulara a observat „Nicio ofertă disponibilă”
-atât la Oferta NOR, cât și la Produse academice. Verificarea publică
-`GET /api/catalog` a răspuns HTTP 200 cu zero servicii și zero oferte
-NOR. Catalogul comercial a răspuns 401 fără sesiune, conform contractului.
-[Interogarea catalogului](../server/subscriptions.js#L297) expune doar
-planuri cu proveniența așteptată și serviciul asociat. Planurile afișabile
-care au condiții comerciale incomplete rămân în răspuns cu un motiv de
-indisponibilitate. [Fluxul automat de deploy](../scripts/deploy-prod.sh)
-aplică migrările și omite popularea catalogului.
+Înainte de populare, cele două categorii ale catalogului RECEPTIONIST
+erau goale. `GET /api/catalog` răspundea HTTP 200 cu zero oferte NOR.
+Citirea SQL efectuată de titulară a confirmat zero servicii și zero
+planuri în producție. [Fluxul automat de deploy](../scripts/deploy-prod.sh)
+aplică migrările. Seed-ul catalogului a fost efectuat separat.
 
-Rezultatele confirmă că API-ul public nu livrează oferte NOR eligibile
-pentru afișare. Numărul rândurilor efective din baza de producție rămâne
-de confirmat. Demonstrația integrală pe date reale rămâne deschisă.
+La 1 ianuarie 2027, înaintea populării, titulara a restaurat izolat și a
+verificat prin SHA-256 backupul
+`/var/backups/p35-pre-catalog-20270101T130612Z-WNpSw5.dump`.
+[Seed-ul NOR](../scripts/seed-catalog.js) și [seed-ul academic](../scripts/seed-academic-catalog.js)
+au fost aplicate atomic, cu inventarul aprobat în [PLANS.md](../PLANS.md).
+Verificarea separată după commit a trecut și a confirmat:
 
+- 2 servicii Pilates Reformer, grup și individual, fiecare de 50 de minute.
+- 8 oferte NOR și 12 produse academice, cu parametrii aprobați.
+- 10 planuri activabile, 4 oferte punctuale prin rezervare și 6 pachete
+  off-peak indisponibile până la configurare.
+- Zero ferestre off-peak. Cele două oferte punctuale off-peak cer și o
+  fereastră eligibilă la rezervare.
+
+După populare, `GET /api/catalog` a returnat HTTP 200 cu două servicii și
+opt oferte NOR. Titulara a confirmat vizual afișarea produselor academice în
+MANAGER. Rămân de verificat afișarea catalogului după populare în
+RECEPTIONIST și datele comerciale în sesiunea MEMBER. Pagina dedicată
+catalogului complet în MEMBER, configurarea off-peak și proba fizică USB,
+dacă este disponibil un scaner, sunt urmărite în [TODO.md](../TODO.md#finisare-generală).
+Demonstrația integrală pe date reale rămâne deschisă.
 
 ## PR #29 și #30 · Integrare și deploy final · 24 decembrie 2026
 

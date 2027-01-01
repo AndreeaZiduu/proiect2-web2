@@ -4,10 +4,11 @@ Proiect universitar de gestiune a unui studio real, conform Catalogului Web Avan
 
 ## Scop și progres
 
-Pe live rulează backendul integrat prin PR #29 și #30, la revizia
-`0c564e03ec49df7cacdb34c5e9f00b87faf75f05`. [Deploy și smoke tests](docs/DEPLOY.md#pr-29-și-30--integrare-și-deploy-final--24-decembrie-2026)
+Versiunea aplicației RECEPTIONIST a fost livrată prin PR #35, cu
+719 teste și 5/5 smoke tests la instalare. Catalogul live conține două servicii,
+opt oferte NOR și 12 produse academice. [Deploy și catalog](docs/DEPLOY.md#pr-35--integrare-și-deploy-receptionist--1-ianuarie-2027)
 
-- **Interfață.** React oferă autentificare, alegerea rolului activ, orarul pentru manager și rezervările și lista de așteptare pentru membru.
+- **Interfață.** React oferă autentificare, alegerea rolului activ și spații de lucru pentru MEMBER, MANAGER, INSTRUCTOR și RECEPTIONIST.
 - **Backend.** API-ul oferă abonamente, înghețări, conversii pro-rata, orar recurent, rezervări, acces QR, prezențe și penalizări. Include remunerația instructorilor, rapoartele, reminderele de expirare, încasările, regularizările și chitanțele PDF demonstrative. [API](API.md)
 - **Validări deschise.** Demonstrația QR de pe telefon, validarea remunerației pe o lună reală, feedbackul clientului, Q-019 și acceptarea vizuală finală a PR #28 rămân deschise. Înregistrarea publică și recuperarea depind de proba de e-mail Q-009. [Matricea P35](docs/REQUIREMENTS.md)
 - **Inițializare locală.** Cu `DATABASE_URL`, `P35_ACCOUNT_EMAIL` și `P35_ACCOUNT_PASSWORD` în mediu, folosește `npm run db:create-manager` pentru primul manager. `npm run db:create-account` creează un cont fără roluri.

@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { addDays, formatDateTime, formatDay, localDate } from '../studio/http.js';
 import { StudioDialog } from '../studio/Editorial.jsx';
-import { Feedback, Field, Result, price, useManagerAction as useAction,
-  useManagerData as useData } from '../manager/ManagerData.jsx';
+import { ActivationRecovery, Feedback, Field, Result, price, useManagerAction as useAction,
+  useManagerData as useData, usePaidActivation } from '../manager/ManagerData.jsx';
 import { MemberLookup, plansFrom, ReceiptLink } from './ReceptionistData.jsx';
 
 const sourceName = { NOR: 'Oferta NOR', ACADEMIC: 'Produse academice' };
@@ -89,7 +89,7 @@ function Subscription({ member, row, plan, revision, reload, openOperation }) {
   </article>;
 }
 
-function SubscriptionDialog({ operation, member, plans, close, completed }) {
+function SubscriptionDialog({ operation, member, plans, close, completed, activationOperations }) {
   const { kind, row } = operation;
   const activate = kind === 'activate';
   const freeze = kind === 'freeze';
@@ -100,6 +100,9 @@ function SubscriptionDialog({ operation, member, plans, close, completed }) {
   const [choices, setChoices] = useState([]);
   const [feedback, setFeedback] = useState('');
   const action = useAction();
+  const activation = usePaidActivation(member, activationOperations);
+  const busy = action.busy || activation.busy;
+  const completeActivation = result => completed('Abonament activat după încasarea integrală.', result.payment.id);
   const today = localDate();
   const targets = plans.filter(item => item.canActivate && (!row ||
     (item.serviceId === row.serviceId && item.id !== row.planId)));
@@ -128,9 +131,7 @@ function SubscriptionDialog({ operation, member, plans, close, completed }) {
     setFeedback('');
     if (activate) {
       if (!plan || !values.has('paid')) return;
-      void action.run('/members/' + member.id + '/subscriptions',
-        { planId, payment: { amount: plan.price, currency: plan.currency } },
-        result => completed('Abonament activat după încasarea integrală.', result.payment.id));
+      activation.run({ planId, payment: { amount: plan.price, currency: plan.currency } }, completeActivation);
       return;
     }
     if (preview) {
@@ -152,12 +153,13 @@ function SubscriptionDialog({ operation, member, plans, close, completed }) {
     void action.run(path + '/preview', input, setPreview, 'POST', handleFailure);
   }
 
-  return <StudioDialog onDismiss={() => { if (!action.busy) close(); }}>
+  return <StudioDialog onDismiss={() => { if (!busy) close(); }}>
     <div className="dialog-body reception-stack">
       <h2 id="dialog-title">{title}</h2>
       <p className="small muted">Membru identificat · <strong>{member.email}</strong></p>
-      <form className="access-form" onSubmit={submit}>
-        <fieldset className="access" disabled={action.busy} onChange={event => {
+      {activate && activation.pending ? <ActivationRecovery activation={activation} onComplete={completeActivation} />
+        : <form className="access-form" onSubmit={submit}>
+        <fieldset className="access" disabled={busy} onChange={event => {
           if (['plan', 'startDate', 'endExclusive', 'transfer'].includes(event.target.name)) {
             setPreview(null);
             setFeedback('');
@@ -192,7 +194,16 @@ function SubscriptionDialog({ operation, member, plans, close, completed }) {
             {!freeze && <p>Diferență de plată: {price(preview.difference, preview.currency)}.</p>}
             {(preview.reservationsToTransfer ?? []).map(item => <p key={item.reservationId}>
               Se transferă clasa din {formatDateTime(item.startsAt)}.</p>)}
-            {cancellations.map(item => <p key={item.reservationId}>Se anulează clasa din {formatDateTime(item.startsAt)}.</p>)}
+            {cancellations.map(item => <p key={item.reservationId}>
+              Se anulează clasa din {formatDateTime(item.startsAt)}.
+              {freeze && (item.creditRestored ? ' Credit restituit.' : ' Credit reținut.')}
+            </p>)}
+            {preview.freezesToCancel?.length > 0 && <>
+              <p>Înghețări programate care se anulează</p>
+              <ul>{preview.freezesToCancel.map(item => <li key={item.id}>
+                {date(item.startDate)} – {date(addDays(item.endExclusive, -1))}
+              </li>)}</ul>
+            </>}
             {blocked && <p>Conversia necesită confirmarea managerului.</p>}
           </div>}
           {preview && !blocked && <label className="choice">
@@ -205,12 +216,12 @@ function SubscriptionDialog({ operation, member, plans, close, completed }) {
             <input type="checkbox" name="paid" required /> Am încasat integral suma indicată.
           </label>}
         </fieldset>
-        <Feedback error={action.error || feedback} />
-        {!blocked && <button className="button primary" disabled={action.busy || (!freeze && !plan)}>
-          {action.busy ? 'Se verifică…' : activate ? 'Confirmă plata integrală și activarea'
+        <Feedback error={action.error || activation.error || feedback} />
+        {!blocked && <button className="button primary" disabled={busy || (!freeze && !plan)}>
+          {busy ? 'Se verifică…' : activate ? 'Confirmă plata integrală și activarea'
             : preview ? 'Confirmă operațiunea' : freeze ? 'Simulează înghețarea' : 'Calculează diferența'}
         </button>}
-      </form>
+      </form>}
     </div>
   </StudioDialog>;
 }
@@ -238,7 +249,7 @@ function FinancialRecord({ result, reload }) {
   </section>;
 }
 
-export function ReceptionistMembers({ catalog, reloadCatalog }) {
+export function ReceptionistMembers({ catalog, reloadCatalog, activationOperations }) {
   const [member, setMember] = useState(null);
   const [operation, setOperation] = useState(null);
   const [notice, setNotice] = useState(null);
@@ -260,7 +271,7 @@ export function ReceptionistMembers({ catalog, reloadCatalog }) {
         <div className="section-head"><span className="badge sage">Membru identificat</span><strong>{member.email}</strong></div>
         <section className="reception-stack">
           <div className="section-head"><h3>Abonamente</h3>
-            <button type="button" className="button primary" disabled={catalog.pending || !plans.some(plan => plan.canActivate)}
+            <button type="button" className="button primary" disabled={!activationOperations.current.has(member.id) && (catalog.pending || !plans.some(plan => plan.canActivate))}
               onClick={() => setOperation({ kind: 'activate' })}>Activează cu încasare</button>
           </div>
           <Result result={catalog} retry={reloadCatalog} />
@@ -275,7 +286,7 @@ export function ReceptionistMembers({ catalog, reloadCatalog }) {
         {notice && <div className="reception-stack"><Feedback success={notice.message} /><ReceiptLink entryId={notice.entryId} /></div>}
       </>}
     </section>
-    {operation && member && <SubscriptionDialog operation={operation} member={member} plans={plans}
+    {operation && member && <SubscriptionDialog activationOperations={activationOperations} operation={operation} member={member} plans={plans}
       close={() => setOperation(null)} completed={(message, entryId) => {
         setOperation(null);
         setNotice({ message, entryId });

@@ -92,8 +92,8 @@ pe o lună reală rămâne în Q-017.
 | Cerințe | Cod și contract | Test și dovadă |
 |---|---|---|
 | F01, F08, F09, T08 | [Orar și operațiuni React](../src/receptionist/ReceptionistSchedule.jsx), [identificare și opțiuni C-036](../server/reservations.js), [orar C-038](../server/schedule.js) | [Scope și căutare exactă](../test/schedule.api.test.js), [opțiuni, rezervări și anulări](../test/reservations.api.test.js), [flux Chromium](../scripts/check-receptionist-ui.js). |
-| F07, T07, T08 | [Dialogul QR](../src/receptionist/ReceptionistQr.jsx), [prezențe C-039](../server/attendance.js) | [Eligibilitate, termen și duplicate](../test/attendance.api.test.js), [decodare jsQR cu cadre video simulate, citirea codului USB, refuz și eliberarea fluxului video](../scripts/check-receptionist-ui.js). [Probă manuală locală cu telefonul și camera fizică](#probă-manuală-locală-qr). |
-| F02–F06, F12–F13, F15–F17 | [Catalog și fișă comercială React](../src/receptionist/ReceptionistMembers.jsx), [încasare versionată C-037](../server/single-session.js) | [Titular, versiune, concurență, chitanță și idempotență](../test/payment-completion.api.test.js), [înghețări și conversii](../test/reservations.api.test.js), [vizibilitate financiară](../test/financial-visibility.api.test.js), [flux Chromium](../scripts/check-receptionist-ui.js). |
+| F07, T07, T08 | [Dialogul QR](../src/receptionist/ReceptionistQr.jsx), [prezențe C-039](../server/attendance.js) | [Eligibilitate, termen și duplicate](../test/attendance.api.test.js), [decodare jsQR cu cadre video simulate, introducerea simulată a codului în câmpul pentru scaner USB, refuz și eliberarea fluxului video](../scripts/check-receptionist-ui.js). [Probă manuală locală cu telefonul și camera fizică](#probă-manuală-locală-qr). |
+| F02–F06, F12–F13, F15–F17 | [Catalog și fișă comercială React](../src/receptionist/ReceptionistMembers.jsx), [încasare versionată C-040](../server/single-session.js) | [Titular, versiune, concurență, chitanță și idempotență](../test/payment-completion.api.test.js), [înghețări și conversii](../test/reservations.api.test.js), [vizibilitate financiară](../test/financial-visibility.api.test.js), [flux Chromium](../scripts/check-receptionist-ui.js). |
 
 Vitest a raportat 716 teste trecute în 40 de fișiere pe PostgreSQL 16 izolat.
 Chromium a trecut la 320 × 720, 390 × 844 și 1440 × 900 în temele light și
@@ -102,6 +102,34 @@ inclus bundle-ul decodorului încărcat la cerere. Imaginea de verificare a
 răspuns cu HTTP 200 la `/health` și `/login` local. Auditul npm păstrează cele
 două constatări moderate preexistente. C-039 afișează „Nume indisponibil”
 până când etapa Conturi și personal furnizează datele din profil.
+
+#### Regresii după review-ul PR #35
+
+- **F08/F09/T08** · [Anulare versionată C-040](../server/reservations.js) și
+  [alegerea înregistrării la recepție](../src/receptionist/ReceptionistSchedule.jsx).
+  [Testele PostgreSQL](../test/payment-completion.api.test.js) acoperă încasarea
+  și anularea concurentă în ambele ordini, pragul de 24 de ore și refuzul
+  unei versiuni folosite la altă rezervare. [Chromium](../scripts/check-receptionist-ui.js)
+  acoperă alegerea, reîncărcarea și reconfirmarea după conflict.
+- **F02–F06/F15–F17** · [Reluarea activării cu încasare](../src/manager/ManagerData.jsx)
+  păstrează cheia și cererea în memoria spațiului de lucru. La un rezultat
+  ambiguu, operatorul reverifică aceeași înregistrare. Reîncărcarea completă
+  sau ieșirea din sesiune șterge această memorie. Operatorul trebuie atunci
+  să consulte istoricul și chitanța înainte de o nouă activare.
+  [Chromium](../scripts/check-receptionist-ui.js) livrează un răspuns `201`
+  incomplet după persistare și verifică existența unui singur abonament și
+  unei singure încasări. Același script verifică în [simulările comerciale](../src/receptionist/ReceptionistMembers.jsx)
+  intervalele de înghețare anulate și efectele asupra creditelor înainte de acord.
+- **F07/T07** · [Dialogul QR](../src/receptionist/ReceptionistQr.jsx) eliberează
+  camera întreruptă și readuce focusul în câmpul USB după un refuz.
+  [Chromium](../scripts/check-receptionist-ui.js) simulează aceste stări.
+  Proba fizică anterioară este consemnată mai jos.
+
+La 1 ianuarie 2027, suita pe PostgreSQL 16 izolat a raportat 719 teste
+trecute în 40 de fișiere. Chromium a trecut în ambele teme la 320×720,
+390×844 și 1440×900. [Registrul](design/registry.yaml) include 20 de capturi
+ale dialogurilor remediate. Buildul Docker complet a trecut, iar imaginea
+locală a răspuns HTTP 200 la `/health` și `/login`.
 
 #### Probă manuală locală QR
 

@@ -113,8 +113,10 @@ it('keeps the staff operator in audit and refunds the original allocation only o
   const cancel = '/api/reservations/' + initial.body.id + '/cancel';
   await post(cancel, {}, 'second').expect(404);
   const cancelKey = randomUUID();
-  await post(cancel, {}, 'desk', cancelKey).expect(200);
-  await post(cancel, {}, 'desk', cancelKey).expect(200);
+  const { cancellationVersion } = (await post(cancel + '/preview', body, 'desk').expect(200)).body;
+  const confirmation = { ...body, cancellationVersion };
+  await post(cancel, confirmation, 'desk', cancelKey).expect(200);
+  await post(cancel, confirmation, 'desk', cancelKey).expect(200);
   const refunds = await db.sessionCreditEntry.findMany({ where: { reversalOfId: use.id } });
   expect(refunds).toHaveLength(1);
   expect(refunds[0]).toMatchObject({ kind: 'REFUND', subscriptionId: use.subscriptionId,
@@ -289,7 +291,7 @@ it('serializes competing cancellations and leaves exactly one refund', async () 
   const { body: booking } = await post('/api/classes/' + starts.id + '/reservations',
     { selectedId: source.id }, 'second').expect(201);
   const path = '/api/reservations/' + booking.id + '/cancel';
-  const results = await Promise.all([post(path, {}, 'second'), post(path, {}, 'desk')]);
+  const results = await Promise.all([post(path, {}, 'second'), post(path, {}, 'manager')]);
   expect(results.map(r => r.status).sort()).toEqual([200, 409]);
   expect(results.find(r => r.status === 409).body).toEqual({ code: 'ALREADY_CANCELLED' });
   expect(await db.sessionCreditEntry.count({ where: { subscriptionId: source.id, kind: 'REFUND' } })).toBe(1);

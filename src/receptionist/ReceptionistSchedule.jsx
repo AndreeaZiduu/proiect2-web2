@@ -88,62 +88,115 @@ function BookingOptions({ row, member, catalog, completed, onBusy }) {
   </div>;
 }
 
+const cancellationEffects = {
+  CANCEL_REQUEST: 'Cererea în așteptarea plății va fi anulată.',
+  REFUND_DUE: 'Rezervarea va fi anulată și se va înregistra o obligație de restituire.',
+  PAYMENT_RETAINED: 'Rezervarea va fi anulată, iar plata rămâne încasată.',
+  CREDIT_RESTORED: 'Rezervarea va fi anulată, iar creditul va fi restituit.',
+  CREDIT_RETAINED: 'Rezervarea va fi anulată, iar creditul va fi reținut.',
+};
+
+function reservationLabel(item) {
+  const reference = item.id.slice(0, 8).toUpperCase();
+  if (!item.paymentPending) return 'Rezervare confirmată · ' + reference;
+  return 'Cerere neplătită · ' + reference + ' · ' + price(item.singleSession.price, item.singleSession.currency);
+}
+
 function ReservationDialog({ kind, row, roster, pending, catalog, reload, onClose, completed }) {
   const [member, setMember] = useState(null);
+  const [selectedId, setSelectedId] = useState('');
+  const [quote, setQuote] = useState(null);
   const [bookBusy, setBookBusy] = useState(false);
+  const [refreshNotice, setRefreshNotice] = useState('');
   const action = useAction();
   const collect = kind === 'collect';
   const booking = kind === 'book';
+  const cancellation = kind === 'cancel';
   const requests = pending.data?.requests ?? [];
-  const possible = collect ? requests : [...(roster.data?.reservations ?? []), ...requests];
+  const confirmed = (roster.data?.reservations ?? []).map(item => ({ ...item, id: item.reservationId }));
+  const possible = collect ? requests : [...new Map([...requests, ...confirmed].map(item => [item.id, item])).values()];
   const matches = member ? possible.filter(item => item.memberId === member.id) : [];
-  const selected = matches.length === 1 ? matches[0] : null;
-  const [refreshNotice, setRefreshNotice] = useState('');
+  const selected = matches.length === 1 ? matches[0] : matches.find(item => item.id === selectedId);
+  const currentQuote = selected?.id === quote?.id ? quote : null;
   const title = collect ? 'Înregistrează încasarea punctuală' : booking ? 'Rezervă pentru membru' : 'Anulează în numele membrului';
+
+  function identify(next) {
+    setMember(next);
+    setSelectedId('');
+    setQuote(null);
+    setRefreshNotice('');
+  }
+
+  function refreshFailure(failure) {
+    if (!['CANCELLATION_STALE', 'PAYMENT_REQUEST_STALE', 'KEY_CONFLICT', 'ALREADY_CANCELLED'].includes(failure.code)) return false;
+    setQuote(null);
+    setSelectedId('');
+    setRefreshNotice(cancellation
+      ? 'Situația rezervării s-a schimbat. Verifică noul efect înainte de a confirma anularea.'
+      : 'Cererea s-a schimbat. Verifică lista actualizată înainte de a confirma încasarea.');
+    reload();
+    return true;
+  }
 
   function confirm(event) {
     event.preventDefault();
     if (!selected || (collect && !selected.requestVersion)) return;
-    const path = '/reservations/' + (selected.reservationId ?? selected.id);
-    const payment = { memberId: selected.memberId, requestVersion: selected.requestVersion };
-    void action.run(path + (collect ? '/single-session/collections' : '/cancel'), collect ? payment : {}, result =>
+    const path = '/reservations/' + selected.id;
+    const memberId = member.id;
+    if (cancellation && !currentQuote) {
+      setRefreshNotice('');
+      void action.run(path + '/cancel/preview', { memberId },
+        result => setQuote({ ...result, id: selected.id }), 'POST', refreshFailure);
+      return;
+    }
+    const body = collect ? { memberId, requestVersion: selected.requestVersion }
+      : { memberId, cancellationVersion: currentQuote.cancellationVersion };
+    void action.run(path + (collect ? '/single-session/collections' : '/cancel'), body, result =>
       completed(collect ? 'Încasare confirmată. Rezervarea este disponibilă.' : 'Rezervarea sau cererea a fost anulată.',
-        collect ? result.entryId : null), 'POST', failure => {
-      if (!['PAYMENT_REQUEST_STALE', 'KEY_CONFLICT', 'ALREADY_CANCELLED'].includes(failure.code)) return false;
-      setMember(null);
-      setRefreshNotice('Cererea s-a schimbat. Identifică din nou membrul după actualizarea listei.');
-      reload();
-      return true;
-    });
+        collect ? result.entryId : null), 'POST', refreshFailure);
   }
 
+  const sources = collect ? [pending] : [roster, pending];
   return <StudioDialog onDismiss={() => { if (!action.busy && !bookBusy) onClose(); }}>
     <div className="dialog-body reception-stack">
       <h2 id="dialog-title">{title}</h2>
       <p className="small muted">{row.serviceName} · {formatDay(localDate(new Date(row.startsAt)))} · {classHours(row)} · {row.roomName}</p>
       {refreshNotice && <p className="inline-message" role="status">{refreshNotice}</p>}
-      {!member && <MemberLookup onMember={setMember} />}
+      {!member && <MemberLookup onMember={identify} />}
       {member && booking && <BookingOptions row={row} member={member} catalog={catalog} completed={completed} onBusy={setBookBusy} />}
-      {member && !booking && <Result result={pending} retry={reload}>
+      {member && !booking && <>
         <strong>{member.email}</strong>
-        {matches.length !== 1 ? <p className="empty">{matches.length > 1
-          ? 'Există mai multe înregistrări pentru acest membru la această clasă. Verifică cererea cu managerul.'
-          : 'Nu există o înregistrare eligibilă pentru acest membru la clasa selectată.'}</p> :
-          <form className="access-form" onSubmit={confirm}>
-            {collect ? <>
-              <p className="small muted">Cererea {selected.id.slice(0, 8).toUpperCase()}</p>
-              <p>Sumă integrală · <strong>{price(selected.singleSession.price, selected.singleSession.currency)}</strong></p>
-              <label className="choice"><input type="checkbox" required disabled={action.busy} /> Am încasat integral suma indicată.</label>
-            </> : <p>{selected.paymentPending ? 'Cererea în așteptarea plății va fi anulată.'
-              : 'Creditul se restituie când anularea are loc cu cel puțin 24 de ore înainte.'}</p>}
-            <Feedback error={action.error} />
+        {sources.map((source, index) => <Result key={index} result={source} retry={() => {
+          setQuote(null);
+          reload();
+        }} />)}
+        {matches.length === 0 && sources.every(source => !source.pending && !source.error) &&
+          <p className="empty">Nu există o înregistrare eligibilă pentru acest membru la clasa selectată.</p>}
+        {matches.length > 0 && <form className="access-form" onSubmit={confirm}>
+          {matches.length > 1 && <Field label="Înregistrare">
+            <select value={selectedId} required disabled={action.busy} onChange={event => {
+              setSelectedId(event.target.value);
+              setQuote(null);
+            }}>
+              <option value="">Alege rezervarea sau cererea</option>
+              {matches.map(item => <option key={item.id} value={item.id}>{reservationLabel(item)}</option>)}
+            </select>
+          </Field>}
+          {selected && <>
+            <p className="small muted">{reservationLabel(selected)}</p>
+            {collect && <label className="choice">
+              <input key={selected.id} type="checkbox" required disabled={action.busy} /> Am încasat integral suma indicată.
+            </label>}
+            {currentQuote && <p className="inline-message" role="status">{cancellationEffects[currentQuote.effect]}</p>}
             <button type="submit" className="button primary" disabled={action.busy || (collect && !selected.requestVersion)}>
-              {collect ? 'Confirmă încasarea' : 'Confirmă anularea'}
+              {collect ? 'Confirmă încasarea' : currentQuote ? 'Confirmă anularea' : 'Verifică efectul anulării'}
             </button>
-          </form>}
-      </Result>}
+          </>}
+          <Feedback error={action.error} />
+        </form>}
+      </>}
       {member && <button className="button secondary" type="button" disabled={action.busy || bookBusy}
-        onClick={() => setMember(null)}>Caută alt membru</button>}
+        onClick={() => identify(null)}>Caută alt membru</button>}
     </div>
   </StudioDialog>;
 }

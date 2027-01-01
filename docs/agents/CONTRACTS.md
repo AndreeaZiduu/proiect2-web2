@@ -39,9 +39,10 @@
 - C-034 · Denumirile serviciului și sălii în agenda proprie · provided
 - C-035 · Card QR, prezență și lista participanților pentru instructor · provided · _superseded-by C-039_
 - C-036 · Identificare exactă și opțiuni pentru recepție · provided
-- C-037 · Încasarea punctuală versionată pentru ambele roluri · provided
+- C-037 · Încasarea punctuală versionată pentru ambele roluri · provided · _superseded-by C-040_
 - C-038 · Denumirile serviciului și sălii pentru recepție · provided
 - C-039 · Prezențe și numele participanților pentru personalul autorizat · provided
+- C-040 · Încasare și confirmarea versionată a anulării la recepție · provided
 
 ### [Conversii](contracts/conversii.md)
 - C-013 · Simularea conversiei · provided
@@ -245,10 +246,9 @@ C-001 și D-005 rămân doar pentru istoricul prototipului local.
 - **Confirmed:** 2026-12-31
 
 ## C-037 · Încasarea punctuală versionată pentru ambele roluri
-- **Status:** approved
+- **Status:** superseded-by C-040
 - **Interface:** Păstrează activarea plătită și fluxurile C-026. Pentru MANAGER și RECEPTIONIST active, lista `GET /api/classes/:id/payment-requests` include `requestVersion`. `POST /api/reservations/:id/single-session/collections` cere ambele câmpuri `memberId` și `requestVersion` pentru ambele roluri, plus CSRF și cheie de idempotență. Răspunde 400 pentru pereche lipsă sau invalidă și 409 pentru titular sau versiune neconcordantă ori pentru cerere deja procesată prin altă operațiune. Suma tranzacției provine din cererea persistentă. Reluarea identică întoarce chitanța deja înregistrată. Corpul vechi al recepției este respins. Citirea chitanțelor istorice urmează C-028.
 - **Evidence:** Aprobarea explicită a titularei, D-078. [Tranzacție](../../server/single-session.js) și [test HTTP](../../test/payment-completion.api.test.js).
-- **Confirmed:** 2026-12-31
 
 ## C-038 · Denumirile serviciului și sălii pentru recepție
 - **Status:** approved
@@ -261,6 +261,12 @@ C-001 și D-005 rămân doar pentru istoricul prototipului local.
 - **Interface:** Păstrează emiterea, validarea QR, închiderea prezențelor, corecția și configurarea neprezentărilor din C-035. `GET /api/classes/:id/attendance` adaugă doar `firstName` și `lastName` pentru rol activ RECEPTIONIST în lista rezervărilor confirmate ale instanței. INSTRUCTOR desemnat păstrează aceeași proiecție, iar MANAGER păstrează forma existentă. Valorile sunt `null` până la etapa Conturi și personal, conform D-007. Recepția poate transmite tokenul citit prin camera dispozitivului sau scaner USB pe aceeași rută de check-in cu CSRF și idempotență.
 - **Evidence:** Aprobarea explicită a titularei, D-072 și D-073. [Proiecție și rute](../../server/attendance.js) și [teste HTTP](../../test/attendance.api.test.js).
 - **Confirmed:** 2026-12-31
+
+## C-040 · Încasare și confirmarea versionată a anulării la recepție
+- **Status:** approved
+- **Interface:** Păstrează activarea plătită, reluarea cu aceeași cheie, încasarea punctuală versionată pentru MANAGER și RECEPTIONIST și citirea chitanțelor C-028, conform C-037. Exclusiv RECEPTIONIST activ, `POST /api/reservations/:id/cancel/preview` primește `memberId` și întoarce `status`, `effect` și `cancellationVersion` pentru rezervarea respectivă, fără scrieri și cu `Cache-Control: no-store`. `POST /api/reservations/:id/cancel` cere pentru recepție `memberId`, `cancellationVersion` și `Idempotency-Key`. Ambele rute cer sesiune și CSRF. Confirmarea verifică rezervarea și titularul, starea, alocarea și condițiile clasei care determină efectul D-034, inclusiv pragul de 24 de ore, sub blocările tranzacției de anulare. Câmpurile lipsă sau invalide produc 400. La stare modificată sau versiune din altă rezervare, serverul răspunde 409 `CANCELLATION_STALE` fără efecte, iar recepția reia simularea și confirmarea. Reluarea unei anulări reușite cu același operator, aceeași cheie și aceeași rezervare păstrează răspunsul existent. MEMBER și MANAGER păstrează corpul existent și permisiunile din D-065.
+- **Evidence:** Aprobarea titularei pentru remedierea PR #35. [Tranzacție](../../server/reservations.js), [dialog](../../src/receptionist/ReceptionistSchedule.jsx), [probe PostgreSQL](../../test/payment-completion.api.test.js) și [probe Chromium](../../scripts/check-receptionist-ui.js).
+- **Confirmed:** 2027-01-01
 
 ## Consumed
 

@@ -27,6 +27,7 @@ Ordinea aprobată urmează Laboratorul 2, pp. 13 și 20. [Matricea](docs/REQUIRE
 ## Finisare generală
 
 - [ ] INSTRUCTOR · Localizează în limba română selectorul de lună din raportul de remunerație.
+- [ ] RECEPTIONIST · Încarcă la cerere soldurile abonamentelor istorice din fișa membrului.
 
 ## Predare · 10 ianuarie 2027, 23:59
 - [ ] Verifică toate rândurile matricei, inclusiv testele CI, securitatea, accesibilitatea și smoke pe live. Actualizează README, API și arhitectura.

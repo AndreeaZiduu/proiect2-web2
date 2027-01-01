@@ -51,7 +51,7 @@ Prețurile sunt șiruri zecimale cu minimum două zecimale. Ședințele unice r�
 
 ## C-006 · Activarea unui abonament
 
-Contract istoric. Fluxul curent este descris în C-026.
+Contract istoric. Fluxul curent este descris în C-040.
 
 `POST /api/members/:memberId/subscriptions` acceptă exclusiv corpul JSON
 `{ "planId": "<UUID>" }`. Sunt necesare sesiunea cu rol activ MANAGER sau
@@ -336,7 +336,7 @@ sesiune, CSRF și răspund cu `Cache-Control: no-store`.
 
 ## C-019 · Rezervări
 
-Contract istoric. Fluxul curent este descris în C-026.
+Contract istoric. Fluxul curent este descris în C-040.
 
 POST /api/classes/:id/reservations cere `Idempotency-Key` UUID. Membrul
 rezervă pentru sine. Recepția și managerul trimit `memberId`. Cererea poate
@@ -503,9 +503,9 @@ poate recupera emisia, iar cheia persistentă previne duplicatele.
 
 <a id="c-026--achiziții-plătite-și-rezervarea-punctuală"></a>
 
-## C-037 · Achiziții plătite și rezervarea punctuală
+## C-040 · Achiziții plătite, rezervare punctuală și anulare la recepție
 
-Acest contract înlocuiește regulile de achiziție C-006 și C-019. Pentru
+C-040 păstrează regulile C-037 pentru activare și încasarea punctuală. Pentru
 `POST /api/members/:memberId/subscriptions`, trimiteți `planId` și
 `payment: { amount, currency, evidence? }` după confirmarea plății. Ruta
 cere rolul activ MANAGER sau RECEPTIONIST, CSRF, originea autorizată și
@@ -529,6 +529,19 @@ chitanță (201). Refolosirea cheii pentru o altă operațiune întoarce
 409 `KEY_CONFLICT`. Capacitatea și, unde se aplică, termenul ofertei
 se verifică la confirmare. Cererea rămâne în lista membrului în starea
 „În așteptarea plății” până la încasarea confirmată sau anulare.
+
+Pentru anularea la RECEPTIONIST, `POST /api/reservations/:id/cancel/preview`
+primește `{ memberId }` și răspunde cu `{ status, effect, cancellationVersion }`
+și `Cache-Control: no-store`. Efectul indică anularea cererii neplătite,
+restituirea sau reținerea creditului, respectiv înregistrarea obligației de
+restituire sau păstrarea încasării. Confirmarea pe `POST /api/reservations/:id/cancel`
+trimite `{ memberId, cancellationVersion }` și o cheie de idempotență UUID.
+Ambele rute cer sesiune și CSRF. Versiunea este legată de rezervare, titular
+și efectul calculat. Serverul o reverifică în tranzacție înaintea scrierilor.
+O modificare întoarce 409 `CANCELLATION_STALE`. Recepția încarcă din nou
+datele și cere confirmarea efectului actual. Același operator poate relua
+anularea reușită a aceleiași rezervări cu cheia inițială.
+MEMBER și MANAGER folosesc în continuare corpul gol la anulare.
 
 ## C-027 · Regularizări, restanțe și reconciliere
 

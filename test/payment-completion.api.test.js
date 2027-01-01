@@ -313,6 +313,76 @@ it('requires versioned receptionist payment and prevents omission, stale collect
   expect(await db.financialEntry.count({ where: { singleSession: { reservationId: book.id } } })).toBe(1);
 });
 
+it('binds a receptionist cancellation preview to the reservation, member and refund boundary', async () => {
+  clock('2028-10-10T08:30:00Z');
+  const { cls, book, other } = await managerPaymentFixture('2028-10-11');
+  const path = '/api/reservations/' + book.id + '/cancel';
+  const options = { memberId: book.memberId };
+  const { book: duplicate } = await managerPaymentFixture('2028-10-14');
+  await post(path, {}, 'desk').expect(400);
+  await post(path + '/preview', options, 'manager').expect(403);
+  await post(path + '/preview', options, 'instructor').expect(403);
+  await post(path + '/preview', options, 'first').expect(403);
+  await api.post(path + '/preview').set('Cookie', accounts.desk.cookie).send(options).expect(403);
+  await post(path + '/preview', { memberId: other.memberId }, 'desk').expect(404);
+  const preview = await post(path + '/preview', options, 'desk').expect('Cache-Control', 'no-store').expect(200);
+  expect(preview.body).toMatchObject({ status: 'PAYMENT_PENDING', effect: 'CANCEL_REQUEST' });
+  const body = { ...options, cancellationVersion: preview.body.cancellationVersion };
+  await post('/api/reservations/' + duplicate.id + '/cancel', body, 'desk').expect(409, { code: 'CANCELLATION_STALE' });
+  await post(path, { ...body, memberId: other.memberId }, 'desk').expect(409, { code: 'CANCELLATION_STALE' });
+  expect(await db.reservation.count({ where: { id: { in: [book.id, duplicate.id] }, cancelledAt: null } })).toBe(2);
+
+  const request = (await read('/api/classes/' + cls.id + '/payment-requests', 'desk').expect(200)).body.requests
+    .find(row => row.id === book.id);
+  await post('/api/reservations/' + book.id + '/single-session/collections',
+    { ...options, requestVersion: request.requestVersion }, 'desk').expect(201);
+  const paid = (await post(path + '/preview', options, 'desk').expect(200)).body;
+  expect(paid).toMatchObject({ status: 'CONFIRMED', effect: 'REFUND_DUE' });
+  clock('2028-10-10T09:00:00.001Z');
+  await post(path, { ...options, cancellationVersion: paid.cancellationVersion }, 'desk')
+    .expect(409, { code: 'CANCELLATION_STALE' });
+  const late = (await post(path + '/preview', options, 'desk').expect(200)).body;
+  expect(late).toMatchObject({ status: 'CONFIRMED', effect: 'PAYMENT_RETAINED' });
+  const key = randomUUID();
+  const accepted = { ...options, cancellationVersion: late.cancellationVersion };
+  const cancelled = await post(path, accepted, 'desk', key).expect(200);
+  expect((await post(path, accepted, 'desk', key).expect(200)).body).toEqual(cancelled.body);
+  expect(await db.refundObligation.count({ where: { singleSession: { reservationId: book.id } } })).toBe(0);
+});
+
+it.each(['collection', 'cancellation'])('serializes receptionist cancellation with %s acquiring the locks first', async first => {
+  clock('2028-10-10T07:00:00Z');
+  const { book, pending } = await managerPaymentFixture(first === 'collection' ? '2028-10-12' : '2028-10-13');
+  const path = '/api/reservations/' + book.id;
+  const memberId = book.memberId;
+  const { requestVersion } = (await read(pending, 'manager').expect(200)).body.requests.find(row => row.id === book.id);
+  const { cancellationVersion } = (await post(path + '/cancel/preview', { memberId }, 'desk').expect(200)).body;
+  const operations = {
+    collection: () => post(path + '/single-session/collections', { memberId, requestVersion }, 'manager').then(result => result),
+    cancellation: () => post(path + '/cancel', { memberId, cancellationVersion }, 'desk').then(result => result),
+  };
+  let winner, loser;
+  await db.$transaction(async tx => {
+    await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(current_schema() || ':p35-schedule', 5))`;
+    winner = operations[first]();
+    await expect.poll(async () => {
+      const [row] = await tx.$queryRaw`SELECT count(*)::int AS n FROM pg_stat_activity
+        WHERE pid <> pg_backend_pid() AND pg_backend_pid() = ANY(pg_blocking_pids(pid))`;
+      return row.n;
+    }).toBeGreaterThan(0);
+    loser = operations[first === 'collection' ? 'cancellation' : 'collection']();
+  });
+  const [success, conflict] = await Promise.all([winner, loser]);
+  expect(success.status).toBe(first === 'collection' ? 201 : 200);
+  expect(conflict.status).toBe(409);
+  expect(conflict.body.code).toBe(first === 'collection' ? 'CANCELLATION_STALE' : 'PAYMENT_REQUEST_STALE');
+  const reservation = await db.reservation.findUniqueOrThrow({ where: { id: book.id } });
+  expect(Boolean(reservation.cancelledAt)).toBe(first === 'cancellation');
+  expect(await db.financialEntry.count({ where: { singleSession: { reservationId: book.id } } }))
+    .toBe(first === 'collection' ? 1 : 0);
+  expect(await db.refundObligation.count({ where: { singleSession: { reservationId: book.id } } })).toBe(0);
+});
+
 async function managerPaymentFixture(date) {
   const room = (await post('/api/rooms', { name: 'Sala de teste pentru identificare ' + date }).expect(201)).body;
   const { body: { occurrences: [cls] } } = await post('/api/classes', { roomId: room.id, instructorId: accounts.instructor.id,

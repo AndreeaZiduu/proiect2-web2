@@ -20,6 +20,8 @@ const cameraErrors = {
 function releaseCamera(camera) {
   camera.generation++;
   window.cancelAnimationFrame(camera.frame);
+  camera.removeListeners?.();
+  camera.removeListeners = null;
   camera.stream?.getTracks().forEach(track => track.stop());
   camera.stream = null;
 }
@@ -30,6 +32,7 @@ export default function ReceptionistQr({ row, onClose, onCheckedIn }) {
   const input = useRef(null);
   const request = useRef(null);
   const starting = useRef(false);
+  const restoreInputFocus = useRef(false);
   const [status, setStatus] = useState('idle');
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
@@ -41,6 +44,13 @@ export default function ReceptionistQr({ row, onClose, onCheckedIn }) {
       request.current?.abort();
     };
   }, []);
+
+  useEffect(() => {
+    if (!busy && restoreInputFocus.current) {
+      restoreInputFocus.current = false;
+      input.current?.focus();
+    }
+  }, [busy, failure]);
 
   function stopCamera() {
     releaseCamera(camera.current);
@@ -55,6 +65,7 @@ export default function ReceptionistQr({ row, onClose, onCheckedIn }) {
     stopCamera();
     if (token.length > 1024) {
       setFailure(scanErrors.INVALID_QR);
+      input.current?.focus();
       return;
     }
     setFailure('');
@@ -71,7 +82,7 @@ export default function ReceptionistQr({ row, onClose, onCheckedIn }) {
         setFailure(scanErrors[error.code] ?? (error.status < 500
           ? errorMessage(error, 'Check-in-ul nu a putut fi efectuat.')
           : 'Nu am putut confirma rezultatul. Verifică lista participanților înainte de a scana din nou.'));
-        input.current?.focus();
+        restoreInputFocus.current = true;
       }
     } finally {
       request.current = null;
@@ -97,6 +108,18 @@ export default function ReceptionistQr({ row, onClose, onCheckedIn }) {
         return;
       }
       capture.stream = stream;
+      const tracks = stream.getVideoTracks();
+      function interrupted() {
+        if (capture.generation !== generation) return;
+        stopCamera();
+        setFailure('Camera s-a întrerupt. Repornește camera sau folosește un scaner USB.');
+      }
+      capture.removeListeners = () => tracks.forEach(track => track.removeEventListener('ended', interrupted));
+      tracks.forEach(track => track.addEventListener('ended', interrupted));
+      if (tracks.every(track => track.readyState === 'ended')) {
+        interrupted();
+        return;
+      }
       const { default: decode } = await import('jsqr');
       if (capture.generation !== generation) return;
       const view = video.current;
@@ -110,18 +133,23 @@ export default function ReceptionistQr({ row, onClose, onCheckedIn }) {
       let last = -Infinity;
       function scan(now) {
         if (capture.generation !== generation) return;
-        if (view.videoWidth && now - last >= 120) {
-          last = now;
-          const scale = Math.min(1, 960 / Math.max(view.videoWidth, view.videoHeight));
-          canvas.width = Math.round(view.videoWidth * scale);
-          canvas.height = Math.round(view.videoHeight * scale);
-          context.drawImage(view, 0, 0, canvas.width, canvas.height);
-          const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
-          const code = decode(pixels.data, pixels.width, pixels.height, { inversionAttempts: 'attemptBoth' });
-          if (code?.data) {
-            void checkIn(code.data);
-            return;
+        try {
+          if (view.videoWidth && now - last >= 120) {
+            last = now;
+            const scale = Math.min(1, 960 / Math.max(view.videoWidth, view.videoHeight));
+            canvas.width = Math.round(view.videoWidth * scale);
+            canvas.height = Math.round(view.videoHeight * scale);
+            context.drawImage(view, 0, 0, canvas.width, canvas.height);
+            const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+            const code = decode(pixels.data, pixels.width, pixels.height, { inversionAttempts: 'attemptBoth' });
+            if (code?.data) {
+              void checkIn(code.data);
+              return;
+            }
           }
+        } catch {
+          interrupted();
+          return;
         }
         capture.frame = window.requestAnimationFrame(scan);
       }

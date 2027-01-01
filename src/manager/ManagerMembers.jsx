@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { StudioDialog } from '../studio/Editorial.jsx';
 import { addDays, formatDateTime, formatDay, localDate } from '../studio/http.js';
-import { Feedback, Field, Result, price, useManagerAction, useManagerData } from './ManagerData.jsx';
+import { ActivationRecovery, Feedback, Field, Result, price, useManagerAction, useManagerData, usePaidActivation } from './ManagerData.jsx';
 
 export const displayDate = value => value ? formatDay(value, { day: 'numeric', month: 'long', year: 'numeric' }) : '—';
 
@@ -80,7 +80,7 @@ function SubscriptionCard({ row, member, plan, revision, onAction, reload }) {
   </article>;
 }
 
-function SubscriptionAction({ operation, member, plans, dismiss, completed }) {
+function SubscriptionAction({ operation, member, plans, dismiss, completed, activationOperations }) {
   const { kind, row } = operation;
   const today = localDate();
   const targets = plans.filter(item => item.canActivate && (!row || (item.serviceId === row.serviceId && item.id !== row.planId)));
@@ -92,6 +92,8 @@ function SubscriptionAction({ operation, member, plans, dismiss, completed }) {
   const [paid, setPaid] = useState(false);
   const [cancellationsAccepted, setCancellationsAccepted] = useState(false);
   const action = useManagerAction();
+  const activation = usePaidActivation(member, activationOperations);
+  const busy = action.busy || activation.busy;
   const plan = targets.find(item => item.id === planId);
   const activate = kind === 'activate';
   const freeze = kind === 'freeze';
@@ -111,7 +113,7 @@ function SubscriptionAction({ operation, member, plans, dismiss, completed }) {
     if (activate) {
       if (!plan || !paid) return;
       const reference = values.get('evidence').trim();
-      void action.run('/members/' + member.id + '/subscriptions', { planId,
+      activation.run({ planId,
         payment: { amount: plan.price, currency: plan.currency, ...(reference ? { evidence: reference } : {}) } }, completed);
       return;
     }
@@ -146,11 +148,12 @@ function SubscriptionAction({ operation, member, plans, dismiss, completed }) {
     });
   }
 
-  return <StudioDialog onDismiss={() => { if (!action.busy) dismiss(); }}>
+  return <StudioDialog onDismiss={() => { if (!busy) dismiss(); }}>
     <div className="dialog-body simple">
       <h2 id="dialog-title">{title}</h2>
-      <form className="access-form" onSubmit={submit}>
-        <fieldset className="access" disabled={action.busy} onChange={event => {
+      {activate && activation.pending ? <ActivationRecovery activation={activation} onComplete={completed} />
+        : <form className="access-form" onSubmit={submit}>
+        <fieldset className="access" disabled={busy} onChange={event => {
           if (['plan', 'startDate', 'endExclusive', 'reason', 'short', 'annual', 'transfer'].includes(event.target.name)) reset();
         }}>
           <legend>{freeze ? 'Perioada de înghețare' : 'Oferta comercială'}</legend>
@@ -192,11 +195,11 @@ function SubscriptionAction({ operation, member, plans, dismiss, completed }) {
             <input type="checkbox" checked={paid} required onChange={event => setPaid(event.target.checked)} /> Confirm încasarea integrală
           </label>}
         </fieldset>
-        <Feedback error={action.error} />
-        <button className="button primary" disabled={action.busy || (!freeze && !plan)}>
-          {action.busy ? 'Se verifică…' : activate ? 'Activează abonamentul' : preview ? 'Confirmă operațiunea' : 'Calculează simularea'}
+        <Feedback error={action.error || activation.error} />
+        <button className="button primary" disabled={busy || (!freeze && !plan)}>
+          {busy ? 'Se verifică…' : activate ? 'Activează abonamentul' : preview ? 'Confirmă operațiunea' : 'Calculează simularea'}
         </button>
-      </form>
+      </form>}
     </div>
   </StudioDialog>;
 }
@@ -223,7 +226,7 @@ function Expirations({ plans }) {
   </section>;
 }
 
-export default function ManagerMembers({ member, onMember }) {
+export default function ManagerMembers({ member, onMember, activationOperations }) {
   const [revision, setRevision] = useState(0);
   const [operation, setOperation] = useState(null);
   const [notice, setNotice] = useState('');
@@ -242,7 +245,7 @@ export default function ManagerMembers({ member, onMember }) {
       <MemberLookup onMember={onMember} />
       {member && <div className="data-row"><div><h3>{member.email}</h3>
         <p className="small muted">{active.length} {active.length === 1 ? 'abonament activ' : 'abonamente active'}</p></div>
-        <button className="button secondary" type="button" onClick={() => onAction('activate')} disabled={!catalog.data}>Activare după încasare</button>
+        <button className="button secondary" type="button" onClick={() => onAction('activate')} disabled={!catalog.data && !activationOperations.current.has(member.id)}>Activare după încasare</button>
       </div>}
     </div>
     <Feedback success={notice} />
@@ -256,7 +259,7 @@ export default function ManagerMembers({ member, onMember }) {
         </section>)}
     </Result>}
     <Expirations plans={byId} />
-    {operation && <SubscriptionAction operation={operation} member={member} plans={plans}
+    {operation && <SubscriptionAction activationOperations={activationOperations} operation={operation} member={member} plans={plans}
       dismiss={() => setOperation(null)} completed={() => { setOperation(null); reload(); setNotice('Operațiunea a fost înregistrată.'); }} />}
   </section>;
 }

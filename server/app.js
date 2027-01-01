@@ -150,7 +150,7 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
   }
 
   scheduleRoutes(app, db, authenticated, csrf);
-  reservationRoutes(app, db, authenticated, csrf);
+  reservationRoutes(app, db, authenticated, csrf, authSecret);
   waitlistRoutes(app, db, authenticated, csrf);
   attendanceRoutes(app, db, authenticated, csrf, authSecret);
   studioReportRoutes(app, db, authenticated, csrf);

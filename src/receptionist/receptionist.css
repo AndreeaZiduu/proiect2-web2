@@ -16,6 +16,7 @@
 .reception-detail, .reception-inset { background: var(--studio-detail-glass); }
 .reception-stack { display: grid; gap: var(--space-3); min-width: 0; }
 .reception-stack > .button { justify-self: start; }
+.receptionist .dialog-body > h2 { padding-inline-end: calc(var(--target) + var(--space-2)); }
 .reception-class.button {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;

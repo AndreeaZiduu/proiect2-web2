@@ -22,6 +22,7 @@ function pageFromHash() {
 export default function ReceptionistWorkspace({ theme, busy, error, onLogout, onChangeRole }) {
   const [page, setPage] = useState(pageFromHash);
   const [revision, setRevision] = useState(0);
+  const activationOperations = useRef(new Map());
   const main = useRef(null);
   const title = useRef(null);
   const catalog = useData('/commercial-catalog', revision);
@@ -59,7 +60,7 @@ export default function ReceptionistWorkspace({ theme, busy, error, onLogout, on
         <p className="muted">{pages[page][2]}</p>
       </div>
       {page === 'orar' && <ReceptionistSchedule catalog={catalog} />}
-      {page === 'membri' && <ReceptionistMembers catalog={catalog} reloadCatalog={reload} />}
+      {page === 'membri' && <ReceptionistMembers activationOperations={activationOperations} catalog={catalog} reloadCatalog={reload} />}
       {page === 'catalog' && <ReceptionistCatalog catalog={catalog} reload={reload} />}
     </main>
   </div>;

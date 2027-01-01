@@ -131,6 +131,19 @@ trecute în 40 de fișiere. Chromium a trecut în ambele teme la 320×720,
 ale dialogurilor remediate. Buildul Docker complet a trecut, iar imaginea
 locală a răspuns HTTP 200 la `/health` și `/login`.
 
+#### Livrare RECEPTIONIST · 1 ianuarie 2027
+
+[PR #35 și dovezile de deploy](DEPLOY.md#pr-35--integrare-și-deploy-receptionist--1-ianuarie-2027)
+consemnează revizia instalată pe Lightsail, CI cu 719 teste și 5/5 smoke
+tests. URL-ul public servește bundle-ul RECEPTIONIST verificat în Chromium.
+La 1 ianuarie 2027, titulara a confirmat autentificarea cu rolul
+RECEPTIONIST, navigarea Orar, Membri și Catalog și afișarea în ambele
+teme. [Verificarea catalogului live](DEPLOY.md#catalogul-live) a găsit
+zero oferte în secțiunile NOR și academice ale interfeței, iar API-ul
+public a confirmat lipsa ofertelor NOR afișabile. DOD01 rămâne parțial
+până la demonstrația integrală cu date reale. Proba fizică QR de mai jos
+a fost efectuată local.
+
 #### Probă manuală locală QR
 
 La 31 decembrie 2026, titulara a acceptat vizual interfața RECEPTIONIST

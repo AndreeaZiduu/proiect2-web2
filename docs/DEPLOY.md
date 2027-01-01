@@ -1,5 +1,54 @@
 # P35 — Deploy de producție
 
+## PR #35 · Integrare și deploy RECEPTIONIST · 1 ianuarie 2027
+
+[PR #35](https://github.com/AndreeaZiduu/proiect2-web2/pull/35) a intrat în
+`main` prin `f164ef7591903ec6d71efc34d3d96b7243e90c76`, din HEAD-ul aprobat
+`d9caaf4db3f1d31f2b0b9f6e86a4ef128194bbfc`. Înainte de merge, PR-ul era
+fără conflicte, iar [CI pe PR și secret-scan](https://github.com/AndreeaZiduu/proiect2-web2/actions/runs/53136390842)
+trecuseră.
+
+- [CI pe main](https://github.com/AndreeaZiduu/proiect2-web2/actions/runs/53137136485/job/164546439871)
+  a trecut cu 719 teste în 40 de fișiere. Auditul a raportat cele două
+  constatări moderate preexistente.
+- [GHCR](https://github.com/AndreeaZiduu/proiect2-web2/actions/runs/53137136485/job/164546906025)
+  a publicat imaginea cu tagul SHA-ului de merge și digestul
+  `sha256:0db8c133e91bfe4944a416a16a0e9334bf08624e8bd73dc31e931d80f5b6fc6a`.
+- [Deploy-ul Lightsail](https://github.com/AndreeaZiduu/proiect2-web2/actions/runs/53137136485/job/164547180640)
+  a confirmat SHA-ul instalat. PostgreSQL era healthy, serviciul web a
+  pornit, iar Caddy era activ și a reîncărcat configurația. Prisma a găsit
+  21 de migrări și zero restante. Setul era identic cu cel din revizia
+  instalată anterior, astfel că nu a fost necesar un backup pentru migrare.
+- Au trecut toate cele cinci smoke tests pe URL-ul public. `/health` și
+  `/login` au răspuns 200, `/api/me` anonim a răspuns 401, iar ambele
+  conturi tehnice s-au autentificat.
+
+O verificare prin cereri GET pe [URL-ul live](https://p35-pilates.duckdns.org)
+a confirmat că bundle-ul `/assets/index-D9I-U2EL.js` conține interfața
+RECEPTIONIST și remedierea C-040. Fișierul este identic octet cu octet cu
+bundle-ul verificat local în Chromium. SHA-256 este
+`2f92b490749bf6ecf1554e0638ed86a231b5943844c26efcb5a206aca9ae3518`.
+La 1 ianuarie 2027, titulara a confirmat autentificarea live cu contul
+sintetic autorizat prin D-084, navigarea între Orar, Membri și Catalog și
+afișarea în ambele teme. Proba fizică QR acceptată rămâne cea locală.
+
+#### Catalogul live
+
+În sesiunea RECEPTIONIST, titulara a observat „Nicio ofertă disponibilă”
+atât la Oferta NOR, cât și la Produse academice. Verificarea publică
+`GET /api/catalog` a răspuns HTTP 200 cu zero servicii și zero oferte
+NOR. Catalogul comercial a răspuns 401 fără sesiune, conform contractului.
+[Interogarea catalogului](../server/subscriptions.js#L297) expune doar
+planuri cu proveniența așteptată și serviciul asociat. Planurile afișabile
+care au condiții comerciale incomplete rămân în răspuns cu un motiv de
+indisponibilitate. [Fluxul automat de deploy](../scripts/deploy-prod.sh)
+aplică migrările și omite popularea catalogului.
+
+Rezultatele confirmă că API-ul public nu livrează oferte NOR eligibile
+pentru afișare. Numărul rândurilor efective din baza de producție rămâne
+de confirmat. Demonstrația integrală pe date reale rămâne deschisă.
+
+
 ## PR #29 și #30 · Integrare și deploy final · 24 decembrie 2026
 
 Titulara a confirmat backupul PostgreSQL manual înaintea integrării,

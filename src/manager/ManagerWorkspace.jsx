@@ -23,6 +23,7 @@ function currentPage() {
 export default function ManagerWorkspace({ theme, busy, error, onLogout, onChangeRole }) {
   const [page, setPage] = useState(currentPage);
   const [member, setMember] = useState(null);
+  const activationOperations = useRef(new Map());
   const main = useRef(null);
   const [, title, description] = pages[page];
   useEffect(() => {
@@ -56,7 +57,7 @@ export default function ManagerWorkspace({ theme, busy, error, onLogout, onChang
         </div><figure><img src={photo} alt="" /></figure>
       </section>
       {page === 'orar' && <ManagerSchedule />}
-      {page === 'membri' && <ManagerMembers member={member} onMember={setMember} />}
+      {page === 'membri' && <ManagerMembers activationOperations={activationOperations} member={member} onMember={setMember} />}
       {page === 'finante' && <ManagerFinance member={member} onMember={setMember} />}
       {page === 'studio' && <ManagerStudio />}
     </main>

@@ -21,10 +21,10 @@ export function useManagerAction() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => () => request.current?.abort(), []);
-  async function run(path, body, accept, method = 'POST', onError) {
+  async function run(path, body, accept, method = 'POST', onError, { key: operationKey, validate } = {}) {
     if (request.current) return;
     const signature = JSON.stringify([path, method, body]);
-    const key = retry.current?.signature === signature ? retry.current.key : crypto.randomUUID();
+    const key = operationKey ?? (retry.current?.signature === signature ? retry.current.key : crypto.randomUUID());
     retry.current = { signature, key };
     const controller = new AbortController();
     request.current = controller;
@@ -32,6 +32,7 @@ export function useManagerAction() {
     setError('');
     try {
       const result = await api(path, { method, body, idempotencyKey: key, signal: controller.signal });
+      if (validate && !validate(result, key)) throw new Error('AMBIGUOUS_ACTIVATION');
       retry.current = null;
       if (!controller.signal.aborted) accept(result);
     } catch (failure) {
@@ -43,6 +44,46 @@ export function useManagerAction() {
     }
   }
   return { busy, error, run };
+}
+
+function validActivation(result, body, key) {
+  const { subscription, payment } = result ?? {};
+  return Boolean(subscription?.id && payment?.id && subscription.planId === body.planId &&
+    payment.subscriptionId === subscription.id && payment.operationKey === key && payment.kind === 'COLLECTION' &&
+    payment.amount === body.payment.amount && payment.currency === body.payment.currency);
+}
+
+export function usePaidActivation(member, operations) {
+  const action = useManagerAction();
+  const id = member.id;
+  function run(input, complete) {
+    if (action.busy) return;
+    const saved = operations.current.get(id);
+    const operation = saved ?? { body: input, key: crypto.randomUUID() };
+    operations.current.set(id, operation);
+    void action.run('/members/' + id + '/subscriptions', operation.body, result => {
+      operations.current.delete(id);
+      complete(result);
+    }, 'POST', failure => {
+      // A refused retry cannot settle the outcome of an earlier ambiguous attempt.
+      if (!saved && failure.status >= 400 && failure.status < 500 && failure.status !== 408) {
+        operations.current.delete(id);
+        return false;
+      }
+      return true;
+    }, { key: operation.key, validate: (result, key) => validActivation(result, operation.body, key) });
+  }
+  return { ...action, run, pending: operations.current.get(id) };
+}
+
+export function ActivationRecovery({ activation, onComplete }) {
+  return <>
+    <p className="inline-message" role="status">{activation.busy ? 'Se verifică înregistrarea…'
+      : 'Rezultatul încasării nu este confirmat. Reverifică aceeași înregistrare înainte de o nouă încasare.'}</p>
+    <p className="small muted">După reîncărcarea paginii sau ieșirea din sesiune, verifică istoricul și chitanța.</p>
+    <button className="button primary" type="button" disabled={activation.busy}
+      onClick={() => activation.run(null, onComplete)}>Reverifică înregistrarea</button>
+  </>;
 }
 
 export function Result({ result, retry, children }) {

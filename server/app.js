@@ -150,7 +150,7 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
   }
 
   scheduleRoutes(app, db, authenticated, csrf);
-  reservationRoutes(app, db, authenticated, csrf);
+  reservationRoutes(app, db, authenticated, csrf, authSecret);
   waitlistRoutes(app, db, authenticated, csrf);
   attendanceRoutes(app, db, authenticated, csrf, authSecret);
   studioReportRoutes(app, db, authenticated, csrf);
@@ -204,9 +204,9 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
     return history(context.accountId, response);
   });
 
-  app.post('/api/members/lookup', authenticated, csrf, async (request, response) => {
+  const memberLookup = role => async (request, response) => {
     const context = response.locals.context;
-    if (!permits(context, ['MANAGER'])) return response.status(403).json({ code: 'ACCESS_DENIED' });
+    if (!permits(context, [role])) return response.status(403).json({ code: 'ACCESS_DENIED' });
     const body = request.body;
     const email = body && typeof body.email === 'string' ? body.email.trim().toLowerCase() : null;
     if (!validEmail(email) || Object.keys(body).length !== 1 || Object.keys(request.query).length) {
@@ -222,7 +222,9 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
     }, { isolationLevel: 'RepeatableRead' });
     if (!result) return response.status(403).json({ code: 'ACCESS_DENIED' });
     response.set('Cache-Control', 'no-store').json(result);
-  });
+  };
+  app.post('/api/members/lookup', authenticated, csrf, memberLookup('MANAGER'));
+  app.post('/api/reception/members/lookup', authenticated, csrf, memberLookup('RECEPTIONIST'));
 
   const memberPath = '/api/members/:memberId/subscriptions';
   app.get(memberPath, authenticated, staff, async (request, response) => {

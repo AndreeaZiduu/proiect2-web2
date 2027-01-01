@@ -15,6 +15,8 @@
 - PATTERN-008 · Verificarea rollback-ului prin constrângeri PostgreSQL · candidate
 - PATTERN-009 · Dovezi operaționale versionate · candidate
 - PATTERN-010 · Finisaje comune pentru machetele editoriale · candidate
+- PATTERN-011 · Eliberarea camerei după un răspuns întârziat · candidate
+- PATTERN-012 · Reluarea unei scrieri plătite cu rezultat ambiguu · candidate
 
 ---
 
@@ -62,3 +64,13 @@
 - **Status:** candidate
 - **How:** Păstrează macheta confirmată ca referință. Încarcă aceleași tokenuri și controale pentru variantele de rol, cu stiluri dedicate doar compoziției și densității operaționale.
 - **Example:** [Sistemul editorial AMA Pilates](../design/EDITORIAL.md).
+
+## PATTERN-011 · Eliberarea camerei după un răspuns întârziat
+- **Status:** candidate
+- **How:** Invalidează cererea video când dialogul se închide. Dacă browserul livrează fluxul după închidere, oprește imediat toate pistele. La detectare sau închidere, oprește și bucla de citire a cadrelor.
+- **Example:** [Dialogul QR](../../src/receptionist/ReceptionistQr.jsx) și [proba Chromium cu permisiune întârziată](../../scripts/check-receptionist-ui.js).
+
+## PATTERN-012 · Reluarea unei scrieri plătite cu rezultat ambiguu
+- **Status:** candidate
+- **How:** Păstrează cererea și cheia în memoria spațiului de lucru până la validarea răspunsului. În caz de rezultat ambiguu, blochează o nouă încasare pentru același membru și permite reverificarea aceleiași operațiuni. Verifică printr-o probă care persistă operațiunea și întrerupe răspunsul livrat interfeței.
+- **Example:** [Acțiunea comună](../../src/manager/ManagerData.jsx) și [proba Chromium](../../scripts/check-receptionist-ui.js).

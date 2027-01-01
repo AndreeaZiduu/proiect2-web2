@@ -202,7 +202,7 @@ function roster(db, context, id) {
     return { occurrenceId: occurrence.id, closedAt: closure?.closedAt ?? null, reservations: rows.map(row => ({
       reservationId: row.id, memberId: row.memberId, status: row.attendanceEvents[0]?.status ?? null,
       // Account names will be supplied by the account profile stage.
-      ...(context.activeRole === 'INSTRUCTOR' ? { firstName: null, lastName: null } : {}),
+      ...(['INSTRUCTOR', 'RECEPTIONIST'].includes(context.activeRole) ? { firstName: null, lastName: null } : {}),
     })) };
   }, { isolationLevel: 'RepeatableRead' });
 }

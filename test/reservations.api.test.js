@@ -113,8 +113,10 @@ it('keeps the staff operator in audit and refunds the original allocation only o
   const cancel = '/api/reservations/' + initial.body.id + '/cancel';
   await post(cancel, {}, 'second').expect(404);
   const cancelKey = randomUUID();
-  await post(cancel, {}, 'desk', cancelKey).expect(200);
-  await post(cancel, {}, 'desk', cancelKey).expect(200);
+  const { cancellationVersion } = (await post(cancel + '/preview', body, 'desk').expect(200)).body;
+  const confirmation = { ...body, cancellationVersion };
+  await post(cancel, confirmation, 'desk', cancelKey).expect(200);
+  await post(cancel, confirmation, 'desk', cancelKey).expect(200);
   const refunds = await db.sessionCreditEntry.findMany({ where: { reversalOfId: use.id } });
   expect(refunds).toHaveLength(1);
   expect(refunds[0]).toMatchObject({ kind: 'REFUND', subscriptionId: use.subscriptionId,
@@ -245,8 +247,12 @@ it('records manual payment and one real refund for a cancelled single session', 
   expect(booking.subscriptionId).toBeNull();
   const path = '/api/reservations/' + booking.id;
   const paymentKey = randomUUID();
-  const { body: collection } = await post(path + '/single-session/collections', {}, 'desk', paymentKey).expect(201);
-  expect((await post(path + '/single-session/collections', {}, 'desk', paymentKey).expect(201)).body).toEqual(collection);
+  const requests = await api.get('/api/classes/' + starts.id + '/payment-requests')
+    .set('Cookie', accounts.desk.cookie).expect(200);
+  const { memberId, requestVersion } = requests.body.requests.find(row => path.endsWith(row.id));
+  const selection = { memberId, requestVersion };
+  const { body: collection } = await post(path + '/single-session/collections', selection, 'desk', paymentKey).expect(201);
+  expect((await post(path + '/single-session/collections', selection, 'desk', paymentKey).expect(201)).body).toEqual(collection);
   await post(path + '/cancel', {}, 'first').expect(200);
   const registry = await api.get('/api/refunds').query({ memberId: accounts.first.id })
     .set('Cookie', accounts.manager.cookie).expect(200);
@@ -285,7 +291,7 @@ it('serializes competing cancellations and leaves exactly one refund', async () 
   const { body: booking } = await post('/api/classes/' + starts.id + '/reservations',
     { selectedId: source.id }, 'second').expect(201);
   const path = '/api/reservations/' + booking.id + '/cancel';
-  const results = await Promise.all([post(path, {}, 'second'), post(path, {}, 'desk')]);
+  const results = await Promise.all([post(path, {}, 'second'), post(path, {}, 'manager')]);
   expect(results.map(r => r.status).sort()).toEqual([200, 409]);
   expect(results.find(r => r.status === 409).body).toEqual({ code: 'ALREADY_CANCELLED' });
   expect(await db.sessionCreditEntry.count({ where: { subscriptionId: source.id, kind: 'REFUND' } })).toBe(1);
@@ -467,4 +473,21 @@ it('projects only own service and proved attendance, including unknown and cance
   const other = (await api.get('/api/me/reservations').set('Cookie', accounts.second.cookie).expect(200)).body.reservations;
   expect(other.some(row => row.id === classes[0].booking.id)).toBe(false);
   await api.get('/api/me/reservations').set('Cookie', accounts.manager.cookie).expect(403);
+});
+
+it('quotes a validated receptionist member and rejects unrelated roles and ineligible targets', async () => {
+  const occurrence = await makeClass(20, '14:00');
+  const path = '/api/classes/' + occurrence.id + '/booking-options';
+  const selection = { memberId: accounts.roster.id };
+  await api.post(path).send(selection).expect(401);
+  for (const actor of ['first', 'manager', 'instructor']) await post(path, selection, actor).expect(403);
+  await post(path, { ...selection, extra: true }, 'desk').expect(400);
+  await post(path, { memberId: accounts.instructor.id }, 'desk').expect(422);
+  const own = await api.get('/api/me/classes/' + occurrence.id + '/booking-options')
+    .set('Cookie', accounts.roster.cookie).expect(200);
+  const quoted = await post(path, selection, 'desk').expect(200);
+  expect(quoted.body).toEqual(own.body);
+  expect(quoted.headers['cache-control']).toBe('no-store');
+  expect(quoted.body.singleSessions.length).toBeGreaterThan(0);
+  expect(Object.keys(quoted.body).sort()).toEqual(['automaticSubscriptionId', 'singleSessions', 'subscriptions']);
 });

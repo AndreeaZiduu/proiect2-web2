@@ -21,7 +21,7 @@ Ordinea aprobată urmează Laboratorul 2, pp. 13 și 20. [Matricea](docs/REQUIRE
 - [ ] Completează accesul D-007 și matricea rol × rută pe operațiile de studio confirmate în Q-014.
 - [ ] Clase recurente, rezervări concurente, promovare automată cu termen, QR, prezențe și penalizări.
 - [ ] Interfața pentru încasări și istoricul financiar, PDF, restanțe, remindere și rapoarte. Verifică o lună reală cu managerul.
-- [x] Conturi și personal · înregistrare, profil, invitații și protecția ultimului manager verificate local. Transportul Brevo este integrat. [Proba furnizorului](docs/DEPLOY.md#probă-brevo--1-ianuarie-2027) și [probele locale](docs/REQUIREMENTS.md#conturi-și-personal--verificare-locală).
+- [x] Conturi și personal + Brevo · PR #37 instalat la `b1aa440`. Verificarea vizuală și livrarea pentru înregistrare, recuperare și invitație sunt confirmate pe live. Protecția ultimului manager și notificările automate rămân acoperite prin teste locale. [Validarea pe live](docs/DEPLOY.md#activarea-brevo-și-probele-manuale-pe-live) · [Dovezi locale](docs/REQUIREMENTS.md#conturi-și-personal--verificare-locală).
 - [ ] Seed real autorizat, demo live cu managerul, feedback și corecții.
 
 ## Finisare generală
@@ -33,6 +33,7 @@ Ordinea aprobată urmează Laboratorul 2, pp. 13 și 20. [Matricea](docs/REQUIRE
 - [ ] Securitate · Verifică și remediază cele două constatări moderate preexistente din `minimatch` și `@isaacs/nonrecursive-glob-match`.
 - [ ] MEMBER · Adaugă o pagină dedicată abonamentelor și ofertelor disponibile, alimentată prin API. Verifică și afișarea contextuală a catalogului populat pe live.
 - [ ] Infrastructură · Reevaluează înainte de predare oportunitatea unui domeniu propriu pentru aplicație și expeditor.
+- [ ] Brevo · Verifică live livrarea automată pentru expirarea abonamentelor și promovarea de pe lista de așteptare, după aprobarea trimiterilor către inboxul de test.
 
 ## Configurare înainte de evaluare
 

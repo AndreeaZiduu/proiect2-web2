@@ -18,7 +18,7 @@ Pentru această categorie, contul afișează opțiunile None, Read și All.
 Proba confirmă fezabilitatea transportului în condițiile Q-009 și D-088.
 Integrarea aplicației a fost [verificată local cu transport
 simulat](REQUIREMENTS.md#conturi-și-personal--verificare-locală).
-Activarea și verificarea fluxurilor aplicației în producție rămân deschise.
+Această probă a precedat [verificarea fluxurilor aplicației în producție](#pr-37--conturi-și-personal--brevo--2-ianuarie-2027).
 O nouă trimitere reală cere aprobare.
 
 ### Configurarea Brevo înaintea activării în producție
@@ -34,6 +34,59 @@ Compose definește `APP_ORIGIN=https://p35-pilates.duckdns.org`.
 Înaintea migrării, fă backupul manual PostgreSQL și verifică restaurarea
 într-o instanță izolată. Verificarea livrării din aplicația instalată se face
 doar după aprobarea trimiterii și confirmarea inboxului de test.
+
+## PR #37 · Conturi și personal + Brevo · 2 ianuarie 2027
+
+[PR #37](https://github.com/AndreeaZiduu/proiect2-web2/pull/37) a intrat în
+`main` prin `b1aa440c3803712e827d959c86d15905daa808b4`, din revizia aprobată
+`f367f45df9b43a75d39c587cfa1ed3466593c5d7`. Înainte de merge, titulara a
+confirmat backupul PostgreSQL manual de 166488 bytes, cu permisiuni `600`
+și SHA-256 verificat. Restaurarea izolată a reușit, inventarele au coincis
+și baza temporară a fost eliminată.
+
+- [CI pe main](https://github.com/AndreeaZiduu/proiect2-web2/actions/runs/53340894109/job/165192925404)
+  a trecut cu 733 de teste în 43 de fișiere. Auditul a raportat cele două
+  constatări moderate preexistente.
+- [GHCR](https://github.com/AndreeaZiduu/proiect2-web2/actions/runs/53340894109/job/165193491186)
+  a publicat imaginea cu tagul commitului de merge și digestul
+  `sha256:aed978e68f9d8d93e5651231d03159133e2a81d33713f64ec9f4b66e587325a8`.
+- [Deploy-ul Lightsail](https://github.com/AndreeaZiduu/proiect2-web2/actions/runs/53340894109/job/165193877546)
+  a aplicat migrarea `20270101000000_accounts_and_staff`, a pornit serviciul web
+  și a verificat SHA-ul instalat. Au trecut 5/5 smoke tests, inclusiv
+  autentificarea celor două conturi de test.
+
+### Activarea Brevo și probele manuale pe live
+
+După deploy, titulara a activat Brevo cu `P35_DEMO_MODE=true`, un singur inbox
+de test autorizat și expeditorul universitar verificat. A introdus cheia
+direct în mediul AWS și a recreat exclusiv serviciul web. Înainte de activare,
+`WaitlistNotice` și `ExpiryReminder` aveau câte zero înregistrări cu
+`emailPending=true`. După activare, `/health` a indicat `status: ok`, iar
+`/api/account-options` a returnat `demoMode=true`.
+
+Titulara a confirmat vizual aceste trei livrări în Brevo Transactional Logs
+la 02.01.2027.
+
+| Mesaj | Stare | Ora raportată |
+|---|---|---|
+| Confirmă adresa | Delivered | 21:08 |
+| Resetează parola | Delivered | 21:12 |
+| Invitație pentru personal | Delivered | 21:14 |
+
+Înregistrarea, confirmarea adresei și autentificarea ca membru au reușit.
+Solicitarea de retrimitere pentru contul deja confirmat a primit răspunsul
+neutru, fără livrare suplimentară. După recuperare, autentificarea cu parola
+nouă a reușit. Invitația de Instructor a fost emisă către contul de test
+existent. Accesarea ei din alt cont a cerut schimbarea identității.
+Cu identitatea invitată, acceptarea și comutarea între Membru și Instructor
+au reușit.
+
+Titulara a acceptat vizual paginile de înregistrare, recuperarea parolei,
+Personal, Profil și dialogurile de administrare. A verificat și interfața
+MEMBER, inclusiv cardul digital, notificările și documentele. Livrarea
+automată a notificărilor de expirare și promovare rămâne acoperită de
+[testele cu transport simulat](REQUIREMENTS.md#conturi-și-personal--verificare-locală).
+Validarea livrării automate pe live rămâne deschisă.
 
 ## PR #35 · Integrare și deploy RECEPTIONIST · 1 ianuarie 2027
 

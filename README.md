@@ -4,13 +4,15 @@ Proiect universitar de gestiune a unui studio real, conform Catalogului Web Avan
 
 ## Scop și progres
 
-Versiunea aplicației RECEPTIONIST a fost livrată prin PR #35, cu
-719 teste și 5/5 smoke tests la instalare. Catalogul live conține două servicii,
-opt oferte NOR și 12 produse academice. [Deploy și catalog](docs/DEPLOY.md#pr-35--integrare-și-deploy-receptionist--1-ianuarie-2027)
+Revizia live `b1aa440` include Conturi și personal + Brevo din PR #37.
+CI a trecut cu 733 de teste în 43 de fișiere și deploy-ul cu 5/5 smoke
+tests. Titulara a acceptat verificarea vizuală și cele trei probe reale
+de livrare din aplicație. Catalogul live conține două servicii, opt oferte
+NOR și 12 produse academice. [Deploy PR #37](docs/DEPLOY.md#pr-37--conturi-și-personal--brevo--2-ianuarie-2027) · [Catalog live](docs/DEPLOY.md#catalogul-live)
 
 - **Interfață.** React oferă autentificare, alegerea rolului activ și spații de lucru pentru MEMBER, MANAGER, INSTRUCTOR și RECEPTIONIST.
 - **Backend.** API-ul oferă abonamente, înghețări, conversii pro-rata, orar recurent, rezervări, acces QR, prezențe și penalizări. Include remunerația instructorilor, rapoartele, reminderele de expirare, încasările, regularizările și chitanțele PDF demonstrative. [API](API.md)
-- **Validări deschise.** Demonstrația QR de pe telefon, validarea remunerației pe o lună reală, feedbackul clientului, Q-019 și acceptarea vizuală finală a PR #28 rămân deschise. Proba Q-009 a confirmat livrarea Brevo. Conturile și personalul sunt verificate local cu transport simulat. [Matricea P35](docs/REQUIREMENTS.md)
+- **Validări deschise.** Demonstrația QR de pe telefon, validarea remunerației pe o lună reală, feedbackul clientului, Q-019 și acceptarea vizuală finală a PR #28 rămân deschise. Livrarea automată a notificărilor de expirare și promovare rămâne acoperită cu transport simulat. [Matricea P35](docs/REQUIREMENTS.md)
 - **Inițializare locală.** Cu `DATABASE_URL`, `P35_ACCOUNT_EMAIL` și `P35_ACCOUNT_PASSWORD` în mediu, folosește `npm run db:create-manager` pentru primul manager. `npm run db:create-account` creează un cont fără roluri.
 
 ## Roluri pentru conturile de test
@@ -35,8 +37,8 @@ lista de destinatari autorizați, separați prin virgule. Transportul Brevo are
 nevoie și de `BREVO_SENDER_EMAIL` și `BREVO_API_KEY` în mediul de rulare. În
 lipsa cheii, expeditorului sau listei, transportul rămâne oprit. Testele
 injectează un transport simulat și nu folosesc aceste valori. Configurația
-de producție se completează numai după aprobarea operațională. [Proba Brevo
-și limitarea expeditorului](docs/DEPLOY.md#probă-brevo--1-ianuarie-2027).
+de producție este activă pentru un singur inbox de test autorizat. O nouă
+trimitere reală cere aprobare. [Probe pe live](docs/DEPLOY.md#activarea-brevo-și-probele-manuale-pe-live) · [Limitarea expeditorului](docs/DEPLOY.md#probă-brevo--1-ianuarie-2027).
 
 ## Verificarea conturilor în Chromium
 

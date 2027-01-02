@@ -422,7 +422,8 @@ it('upgrades populated financial history, preserving immutability and validating
     for (const n of all.slice(0, boundary)) await apply(n);
     const sub = await purchase();
     const entry = await db.financialEntry.findFirstOrThrow({ where: { subscriptionId: sub.id } });
-    await client.query(`INSERT INTO "Account" SELECT * FROM "${schema}"."Account"`);
+    await client.query(`INSERT INTO "Account" (id, email, "passwordHash", enabled)
+      SELECT id, email, "passwordHash", enabled FROM "${schema}"."Account"`);
     await client.query(`INSERT INTO "Service" SELECT (json_populate_record(NULL::"Service",row_to_json(x))).* FROM "${schema}"."Service" x`);
     await client.query(`INSERT INTO "SubscriptionPlan" SELECT (json_populate_record(NULL::"SubscriptionPlan",row_to_json(x))).* FROM "${schema}"."SubscriptionPlan" x`);
     await client.query(`INSERT INTO "Subscription" SELECT (json_populate_record(NULL::"Subscription",row_to_json(x))).* FROM "${schema}"."Subscription" x WHERE id=$1`, [sub.id]);

@@ -21,7 +21,7 @@ Ordinea aprobată urmează Laboratorul 2, pp. 13 și 20. [Matricea](docs/REQUIRE
 - [ ] Completează accesul D-007 și matricea rol × rută pe operațiile de studio confirmate în Q-014.
 - [ ] Clase recurente, rezervări concurente, promovare automată cu termen, QR, prezențe și penalizări.
 - [ ] Interfața pentru încasări și istoricul financiar, PDF, restanțe, remindere și rapoarte. Verifică o lună reală cu managerul.
-- [ ] Completează administrarea personalului, profilul și protecția ultimului manager. Verifică fezabilitatea e-mailului înainte de integrare.
+- [x] Conturi și personal · înregistrare, profil, invitații și protecția ultimului manager verificate local. Transportul Brevo este integrat. [Proba furnizorului](docs/DEPLOY.md#probă-brevo--1-ianuarie-2027) și [probele locale](docs/REQUIREMENTS.md#conturi-și-personal--verificare-locală).
 - [ ] Seed real autorizat, demo live cu managerul, feedback și corecții.
 
 ## Finisare generală
@@ -32,6 +32,7 @@ Ordinea aprobată urmează Laboratorul 2, pp. 13 și 20. [Matricea](docs/REQUIRE
 - [ ] RECEPTIONIST · Verifică afișarea catalogului populat pe live și testează un scaner USB fizic dacă este disponibil.
 - [ ] Securitate · Verifică și remediază cele două constatări moderate preexistente din `minimatch` și `@isaacs/nonrecursive-glob-match`.
 - [ ] MEMBER · Adaugă o pagină dedicată abonamentelor și ofertelor disponibile, alimentată prin API. Verifică și afișarea contextuală a catalogului populat pe live.
+- [ ] Infrastructură · Reevaluează înainte de predare oportunitatea unui domeniu propriu pentru aplicație și expeditor.
 
 ## Configurare înainte de evaluare
 

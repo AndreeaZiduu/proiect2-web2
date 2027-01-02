@@ -1,0 +1,40 @@
+.account-flow .screen-inner, .account-flow .field, .account-flow input { min-width: 0; }
+.account-flow:not(.screen--login):not(.screen--roles) { padding-block: var(--space-4); }
+.account-flow .account-actions { display: grid; gap: var(--space-2); margin-block-start: var(--space-6); }
+.account-flow .login-links { align-items: center; }
+.account-flow .screen-intro { overflow-wrap: anywhere; }
+.account-flow .names, .profiles-grid { display: grid; gap: var(--space-3); }
+.account-flow .demo-note { margin: 0; font-size: var(--type-small); text-align: start; }
+
+@scope (.editorial-studio) {
+  .account-editorial { padding-block-end: var(--space-6); }
+  .account-editorial .section-head { margin-block-end: var(--space-3); }
+  .account-editorial .profiles-grid > .pane { min-width: 0; align-self: start; }
+  .account-editorial .pane h2 { margin: 0; }
+  .account-editorial .pane > .editorial-form { margin-block-start: var(--space-4); }
+  .account-editorial .people-tabs { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block-end: var(--space-4); }
+  .account-editorial .people-tabs [aria-current] { background: var(--accent-soft); border-color: var(--accent); }
+  .account-editorial .people-list { list-style: none; margin: 0; padding: 0; }
+  .account-editorial .people-row { display: grid; align-items: center; gap: var(--space-2) var(--space-4); padding-block: var(--space-3); }
+  .account-editorial .people-row + .people-row { border-top: var(--line) solid var(--card-edge); }
+  .account-editorial .people-row h3, .account-editorial .people-row p { margin: 0; }
+  .account-editorial .people-row > *, .account-editorial .account-address, .account-address { overflow-wrap: anywhere; }
+  .account-editorial .people-row .actions { justify-content: start; }
+  .account-editorial .people-state { justify-self: start; }
+  .account-editorial .people-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-block: var(--space-1); }
+  .people-warning { border-inline-start: var(--accent-line) solid var(--olive); padding: var(--space-3); background: var(--surface-subtle); }
+  .account-editorial .people-row .people-warning { margin-block-start: var(--space-2); }
+  .account-editorial .confirm-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+  .account-editorial .staff-form { display: grid; gap: var(--space-3); }
+  .account-editorial .dialog-body h2 { padding-inline-end: var(--target); }
+  .account-editorial input[readonly] { background: var(--surface-subtle); }
+}
+@media (min-width: 48rem) {
+  .account-flow .names, .profiles-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .account-editorial .people-row { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) max-content; }
+  .account-editorial .people-row .actions { justify-content: end; }
+}
+@media (max-width: 23rem) {
+  .account-flow.screen--register .theme-toggle { right: var(--space-2); }
+  .account-flow.screen--register .login-form { gap: var(--space-2); margin-top: var(--space-4); }
+}

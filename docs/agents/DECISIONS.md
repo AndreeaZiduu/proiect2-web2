@@ -50,6 +50,10 @@
 - D-082 · Denumirile claselor proprii în agenda instructorului
 - D-083 · Identificarea punctuală și orarul operațional al recepției
 - D-084 · Cont sintetic RECEPTIONIST pentru verificarea live și prezentare
+- D-085 · Dezactivarea propriului cont și alocările instructorului
+- D-086 · Tokenuri temporare și invalidarea sesiunilor
+- D-087 · Modul demonstrativ și livrarea controlată a e-mailurilor
+- D-088 · Expeditorul Brevo și domeniul etapei universitare
 
 ### [Conversii](decisions/conversii.md)
 - D-041 · Catalog și compatibilitate
@@ -393,4 +397,33 @@
 - **Rule:** Titulara autorizează punctual crearea administrativă pe Lightsail a unui singur cont sintetic nou pentru verificarea live și prezentare. Crearea contului și atribuirea exclusivă a rolului RECEPTIONIST sunt atomice. O adresă deja existentă oprește operațiunea fără modificări. Parola se introduce la un prompt ascuns, se procesează în memorie și se stochează numai ca hash Argon2id. O citire separată confirmă contul activ și rolul unic. Aprobarea este limitată la acest cont și la acest scop. D-009 continuă să guverneze administrarea personalului.
 - **Why:** Verificarea manuală a interfeței live și prezentarea proiectului necesită o identitate de test dedicată.
 - **Evidence:** Aprobarea explicită a titularei pentru excepția administrativă punctuală după integrarea PR #35. [Procedura pentru conturile tehnice existente](../DEPLOY.md#3-conturi-de-test-și-probă-live).
+- **Confirmed:** 2027-01-01
+
+## D-085 · Dezactivarea propriului cont și alocările instructorului
+- **Status:** approved
+- **Rule:** MANAGER se poate dezactiva după confirmare explicită, numai dacă rămâne cel puțin un alt manager activ. D-009 continuă să interzică retragerea propriului rol MANAGER și protejează ultimul manager activ la operații simultane. După retragerea rolului INSTRUCTOR sau dezactivarea contului, alocările viitoare rămân până la realocarea explicită de către MANAGER. Interfața avertizează dacă există asemenea clase. Alocările noi exclud instructorul neeligibil. Clasele și rezervările existente se păstrează.
+- **Why:** Managerul poate retrage accesul fără blocarea administrării sau schimbarea automată a orarului.
+- **Evidence:** Aprobarea titularei pentru etapa Conturi și personal + Brevo. D-009 și C-021.
+- **Confirmed:** 2027-01-01
+
+## D-086 · Tokenuri temporare și invalidarea sesiunilor
+- **Status:** approved
+- **Rule:** Tokenurile de verificare a adresei, resetare a parolei și invitație a personalului expiră după 60 de minute, 30 de minute și, respectiv, 48 de ore. Sunt de unică folosință, persistate numai ca hash și consumate atomic. Reemiterea invalidează linkul anterior. MANAGER poate revoca invitațiile neacceptate. Schimbarea parolei din profil verifică parola curentă. Schimbarea sau resetarea parolei invalidează toate sesiunile și toate tokenurile de resetare rămase active. Linkurile folosesc originea configurată a aplicației, iar solicitările de e-mail sunt limitate.
+- **Why:** Linkurile vechi își pierd efectul la rotație, iar schimbarea credențialelor închide accesul obținut anterior.
+- **Evidence:** Aprobarea titularei pentru etapa Conturi și personal + Brevo. D-010 și C-004.
+- **Confirmed:** 2027-01-01
+
+## D-087 · Modul demonstrativ și livrarea controlată a e-mailurilor
+- **Status:** approved
+- **Rule:** Proiectul universitar rulează în modul demonstrativ. În acest mod, serverul permite înregistrarea numai pentru lista explicită de adrese de test și afișează limita în formular. Pentru o adresă validă din afara listei răspunde neutru, fără a crea cont sau a trimite e-mail. Restricția de înregistrare aparține configurației mediului. În proiectul universitar toate căile de trimitere, inclusiv joburile, aplică lista explicită înainte de apelul extern și blochează implicit destinatarii neautorizați. Notificările de promovare și expirare se deduplică persistent, inclusiv după repornire. Integrarea Brevo este condiționată de Q-009.
+- **Why:** Demonstrația academică folosește adrese controlate, iar reluarea aplicației păstrează evidența notificărilor deja expediate.
+- **Evidence:** Aprobarea titularei și clarificarea profesorului consemnată în Q-018. D-010, D-070 și D-076.
+- **Confirmed:** 2027-01-01
+
+
+## D-088 · Expeditorul Brevo și domeniul etapei universitare
+- **Status:** approved
+- **Rule:** Păstrăm AWS Lightsail și `p35-pilates.duckdns.org` conform D-001 și D-011. În etapa actuală nu achiziționăm un domeniu propriu și nu modificăm DNS-ul facultății. Folosim expeditorul universitar verificat în Brevo cu numele AMA Pilates și acceptăm că Brevo rescrie adresa afișată la destinatar pe `brevosend.com`. D-087 continuă să limiteze trimiterea la destinatari de test autorizați. Proba din Q-009 a consumat autorizarea punctuală. Orice nouă trimitere reală cere aprobare.
+- **Why:** Proba a confirmat livrarea în inboxul de test în configurația actuală.
+- **Evidence:** Aprobarea explicită a titularei și [rezultatul probei](../DEPLOY.md#probă-brevo--1-ianuarie-2027).
 - **Confirmed:** 2027-01-01

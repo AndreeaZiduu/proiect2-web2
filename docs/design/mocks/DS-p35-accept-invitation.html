@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Invitație pentru personal · AMA Pilates</title>
+  <link rel="stylesheet" href="ama-mock.css">
+  <link rel="stylesheet" href="accounts.css">
+  <script src="ama-mock.js" defer></script>
+  <script src="accounts.js" defer></script>
+</head>
+<body class="account-flow">
+  <a class="skip-link" href="#main">Sari la conținut</a>
+  <main class="screen " id="main">
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Schimbă tema" aria-pressed="false">
+        <span class="theme-icons" aria-hidden="true">
+          <svg class="theme-icon theme-icon--sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"></circle><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"></path></svg>
+          <svg class="theme-icon theme-icon--moon" viewBox="0 0 24 24"><path d="M20.2 15.4A8.5 8.5 0 0 1 8.6 3.8 8.5 8.5 0 1 0 20.2 15.4Z"></path></svg>
+        </span>
+        <span data-theme-label>Light</span>
+      </button>
+    <div class="screen-inner">
+      <header class="brand" aria-label="ama Pilates">
+          <span class="brand-ama" aria-hidden="true">ama</span>
+          <span class="brand-pilates">PILATES</span>
+        </header>
+      <section class="panel" data-state="nou" aria-labelledby="title-nou">
+  <h1 class="screen-title" id="title-nou" data-state-title tabindex="-1">Invitație pentru personal</h1>
+  <p class="screen-intro">Ai fost invitat să te alături studioului cu rolul Instructor.</p>
+  <form class="login-form" data-preview-form data-next="#acceptata" data-busy="Se acceptă…" >
+<div class="names"><div class="field">
+  <label for="invite-family">Nume</label>
+  <input id="invite-family" type="text" autocomplete="off"  required>
+</div><div class="field">
+  <label for="invite-given">Prenume</label>
+  <input id="invite-given" type="text" autocomplete="off"  required>
+</div></div><div class="field">
+  <label for="invite-new">Parolă nouă</label>
+  <input id="invite-new" type="password" autocomplete="new-password"  required>
+</div>
+<div class="field">
+  <label for="invite-confirm">Confirmă parola</label>
+  <input id="invite-confirm" type="password" autocomplete="new-password"  required>
+</div><button type="submit" class="primary-button">Creează contul și acceptă</button>
+</form><nav class="login-links" aria-label="Acces la cont"><a class="quiet-button" href="DS-p35-login-accounts.html">Ai deja cont? Autentifică-te</a></nav>
+</section>
+<section class="panel" data-state="cont" aria-labelledby="title-cont" hidden>
+  <h1 class="screen-title" id="title-cont" data-state-title tabindex="-1">Acceptă invitația</h1>
+  <p class="screen-intro">Ești autentificat cu contul invitat.</p>
+  <form class="login-form" data-preview-form data-next="#acceptata" data-busy="Se acceptă…" >
+<button type="submit" class="primary-button">Acceptă rolul Instructor</button>
+</form><nav class="login-links" aria-label="Acces la cont"><a class="quiet-button" href="DS-p35-login-accounts.html">Schimbă contul</a></nav>
+</section>
+<section class="panel" data-state="autentificare" aria-labelledby="title-autentificare" hidden>
+  <h1 class="screen-title" id="title-autentificare" data-state-title tabindex="-1">Acceptă invitația</h1>
+  <p class="screen-intro">Autentifică-te cu adresa la care ai primit invitația.</p>
+  <div class="account-actions"><a class="secondary-button" href="DS-p35-login-accounts.html">Autentifică-te pentru a continua</a></div>
+</section>
+<section class="panel" data-state="alt-cont" aria-labelledby="title-alt-cont" hidden>
+  <h1 class="screen-title" id="title-alt-cont" data-state-title tabindex="-1">Cont diferit</h1>
+
+  <p class="feedback feedback--error" role="alert">Pentru a accepta invitația, autentifică-te cu adresa la care ai primit-o.</p><div class="account-actions"><a class="secondary-button" href="DS-p35-login-accounts.html">Schimbă contul</a></div>
+</section>
+<section class="panel" data-state="expirat" aria-labelledby="title-expirat" hidden>
+  <h1 class="screen-title" id="title-expirat" data-state-title tabindex="-1">Invitație indisponibilă</h1>
+
+  <p class="feedback feedback--error" role="alert">Invitația a expirat, a fost retrasă sau a fost deja acceptată. Cere managerului o invitație nouă dacă ai nevoie.</p><div class="account-actions"><a class="secondary-button" href="DS-p35-login-accounts.html">Înapoi la autentificare</a></div>
+</section>
+<section class="panel" data-state="acceptata" aria-labelledby="title-acceptata" hidden>
+  <h1 class="screen-title" id="title-acceptata" data-state-title tabindex="-1">Invitație acceptată</h1>
+
+  <p class="feedback feedback--success" role="status">Rolul Instructor este disponibil pentru contul tău.</p><div class="account-actions"><a class="secondary-button" href="DS-p35-login-accounts.html">Continuă la autentificare</a></div>
+</section>
+    </div>
+  </main>
+  <details class="state-gallery"><summary>Stări pentru revizuire</summary><div class="state-grid">
+<article class="state-card"><h2>Cont existent</h2><a class="secondary-button" href="#autentificare">Necesită autentificare</a><a class="secondary-button" href="#cont">Deja autentificat</a></article>
+<article class="state-card"><h2>Alt cont</h2><a class="secondary-button" href="#alt-cont">Vezi starea</a></article>
+<article class="state-card"><h2>Invitație expirată</h2><a class="secondary-button" href="#expirat">Vezi starea</a></article>
+<article class="state-card"><h2>Succes</h2><a class="secondary-button" href="#acceptata">Vezi starea</a></article>
+</div></details>
+</body>
+</html>

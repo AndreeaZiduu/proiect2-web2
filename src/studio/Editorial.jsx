@@ -32,6 +32,7 @@ export function StudioHeader({ role, theme, busy, onLogout, onChangeRole, naviga
           <div className="account-panel" onClick={event => {
             if (event.target.closest('a[href^="#"]')) closeMenu();
           }}>
+            <a className="button" href="#profil">Profil</a>
             {accountLinks}
             {onChangeRole && <button className="button" type="button" disabled={busy}
               onClick={() => { closeMenu(); onChangeRole(); }}>Schimbă rolul</button>}

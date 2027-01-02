@@ -35,3 +35,15 @@ export async function verifyPassword(password, storedHash = dummyHash) {
   const calculated = await derive(password, stored.subarray(0, 16), 64, currentProfile ? profile : {});
   return timingSafeEqual(calculated, stored.subarray(16));
 }
+
+let activeCredentialWork = 0;
+
+export async function withCredentialSlot(work) {
+  if (activeCredentialWork >= 4) throw new Error('CREDENTIALS_BUSY');
+  activeCredentialWork++;
+  try {
+    return await work();
+  } finally {
+    activeCredentialWork--;
+  }
+}

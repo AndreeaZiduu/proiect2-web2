@@ -17,6 +17,7 @@
 - PATTERN-010 · Finisaje comune pentru machetele editoriale · candidate
 - PATTERN-011 · Eliberarea camerei după un răspuns întârziat · candidate
 - PATTERN-012 · Reluarea unei scrieri plătite cu rezultat ambiguu · candidate
+- PATTERN-013 · Revendicarea persistentă a unei notificări externe · candidate
 
 ---
 
@@ -74,3 +75,8 @@
 - **Status:** candidate
 - **How:** Păstrează cererea și cheia în memoria spațiului de lucru până la validarea răspunsului. În caz de rezultat ambiguu, blochează o nouă încasare pentru același membru și permite reverificarea aceleiași operațiuni. Verifică printr-o probă care persistă operațiunea și întrerupe răspunsul livrat interfeței.
 - **Example:** [Acțiunea comună](../../src/manager/ManagerData.jsx) și [proba Chromium](../../scripts/check-receptionist-ui.js).
+
+## PATTERN-013 · Revendicarea persistentă a unei notificări externe
+- **Status:** candidate
+- **How:** Pentru notificări suplimentare cu alternativă internă, revendică evenimentul în PostgreSQL înaintea apelului extern. Verifică eligibilitatea și fă cel mult o încercare la un rezultat ambiguu. Păstrează efectul intern independent și testează două joburi concurente și o nouă instanță după reluare.
+- **Example:** [Jobul de e-mail](../../server/account-notifications.js) și [testul de concurență](../../test/accounts.api.test.js).

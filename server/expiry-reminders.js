@@ -3,7 +3,7 @@ import { calculateOriginalExpiry, effectiveSubscriptionExpiries, iso, studioDate
 
 const offsets = [7, 3, 1];
 
-export async function runExpiryReminderJob(db, now = new Date()) {
+export async function runExpiryReminderJob(db, now = new Date(), { queueEmail = false } = {}) {
   const today = studioDate(now);
   if (now < instant(today, '09:00')) return 0;
   const dates = new Map(offsets.map(days => [calculateOriginalExpiry(today, days, 'DAY'), days]));
@@ -11,7 +11,7 @@ export async function runExpiryReminderJob(db, now = new Date()) {
     const candidates = await effectiveSubscriptionExpiries(tx, today, dates.keys().next().value);
     const data = candidates.filter(row => dates.has(row.effectiveExpiry)).map(row => ({
       subscriptionId: row.subscriptionId, effectiveExpiry: new Date(row.effectiveExpiry),
-      leadDays: dates.get(row.effectiveExpiry), generatedAt: now,
+      leadDays: dates.get(row.effectiveExpiry), generatedAt: now, emailPending: queueEmail,
     }));
     if (!data.length) return 0;
     return (await tx.expiryReminder.createMany({ data, skipDuplicates: true })).count;
@@ -24,6 +24,7 @@ export async function expiryReminders(tx, memberId, now) {
     calculateOriginalExpiry(today, 7, 'DAY'), memberId)).map(row => [row.subscriptionId, row.effectiveExpiry]));
   const rows = await tx.expiryReminder.findMany({
     where: { subscriptionId: { in: [...current.keys()] } },
+    select: { subscriptionId: true, effectiveExpiry: true, leadDays: true, generatedAt: true },
     orderBy: [{ generatedAt: 'desc' }, { subscriptionId: 'asc' }, { leadDays: 'asc' }],
   });
   return { reminders: rows.filter(row => iso(row.effectiveExpiry) === current.get(row.subscriptionId))

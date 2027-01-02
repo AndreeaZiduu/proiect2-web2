@@ -1,3 +1,4 @@
+import { lockStaffChanges } from '../server/account-access.js';
 import { hashPassword, validCredentials } from '../server/credentials.js';
 import { connectDatabase } from '../server/database.js';
 
@@ -12,12 +13,12 @@ try {
   const data = { email, passwordHash: await hashPassword(password) };
   if (process.argv[2] === '--first-manager') {
     await db.$transaction(async tx => {
-      await tx.$executeRaw`LOCK TABLE "AccountRole" IN SHARE ROW EXCLUSIVE MODE`;
+      await lockStaffChanges(tx);
       if (await tx.accountRole.findFirst({ where: { role: 'MANAGER' } })) {
         throw new Error('Există deja un manager.');
       }
       await tx.account.create({ data: { ...data, roles: { create: { role: 'MANAGER' } } } });
-    });
+    }, { isolationLevel: 'ReadCommitted' });
   } else {
     await db.account.create({ data });
   }

@@ -13,13 +13,13 @@ export function permits({ roles, activeRole }, allowed) {
 export async function startSession(db, email, password, session) {
   const account = await db.account.findUnique({ where: { email } });
   const matches = await verifyPassword(password, account?.passwordHash);
-  if (!matches || !account?.enabled) return false;
+  if (!matches || !account?.enabled || account.verificationRequired) return false;
 
   const replacement = needsUpgrade(account.passwordHash) ? await hashPassword(password) : null;
   return db.$transaction(async tx => {
     const [current] = await tx.$queryRaw`
       SELECT "passwordHash" FROM "Account"
-      WHERE id = ${account.id}::uuid AND enabled FOR UPDATE`;
+      WHERE id = ${account.id}::uuid AND enabled AND NOT "verificationRequired" FOR UPDATE`;
     if (!current) return false;
     // Another login may have upgraded the hash while we were verifying it.
     if (current.passwordHash !== account.passwordHash) {
@@ -45,7 +45,7 @@ export async function sessionContext(db, token) {
       ARRAY(SELECT r.role::text FROM "AccountRole" r
             WHERE r."accountId" = a.id ORDER BY r.role) AS roles
     FROM "Session" s JOIN "Account" a ON s."accountId" = a.id
-    WHERE s."tokenHash" = ${tokenHash} AND s."expiresAt" > (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') AND a.enabled`;
+    WHERE s."tokenHash" = ${tokenHash} AND s."expiresAt" > (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') AND a.enabled AND NOT a."verificationRequired"`;
   if (!row) return null;
   return {
     tokenHash, accountId: row.accountId, email: row.email, roles: row.roles,
@@ -74,7 +74,7 @@ export function canManageSubscriptions(context) {
 export async function lockOperator(tx, { accountId, activeRole, tokenHash }) {
   const [grant] = await tx.$queryRaw`
     SELECT a.id FROM "Account" a JOIN "AccountRole" r ON r."accountId" = a.id
-    WHERE a.id = ${accountId}::uuid AND a.enabled AND r.role = ${activeRole}::"Role"
+    WHERE a.id = ${accountId}::uuid AND a.enabled AND NOT a."verificationRequired" AND r.role = ${activeRole}::"Role"
     FOR SHARE OF a, r`;
   if (!grant) return false;
   const [session] = await tx.$queryRaw`

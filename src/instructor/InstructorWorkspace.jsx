@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { StudioHeader } from '../studio/Editorial.jsx';
+import Profile, { ProfileHeading } from '../accounts/Profile.jsx';
 import InstructorClasses from './InstructorClasses.jsx';
 import InstructorPay from './InstructorPay.jsx';
 import './instructor.css';
@@ -20,6 +21,7 @@ const pages = {
 };
 
 function currentPage() {
+  if (window.location.hash === '#profil') return 'profil';
   return window.location.hash === '#remuneratie' ? 'remuneratie' : 'clase';
 }
 
@@ -37,7 +39,7 @@ export default function InstructorWorkspace({ theme, busy, error, onLogout, onCh
   }, []);
 
   useEffect(() => {
-    title.current.focus({ preventScroll: true });
+    title.current?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }, [page]);
 
@@ -47,7 +49,7 @@ export default function InstructorWorkspace({ theme, busy, error, onLogout, onCh
       <svg className="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d={icon} /></svg>{label}
     </a>)}
   </nav>;
-  return <div className="editorial-studio instructor">
+  return <div className={'editorial-studio instructor' + (page === 'profil' ? ' manager-editorial' : '')}>
     <a className="skip-link" href="#main" onClick={event => {
       event.preventDefault();
       main.current.focus({ preventScroll: true });
@@ -57,11 +59,11 @@ export default function InstructorWorkspace({ theme, busy, error, onLogout, onCh
       onLogout={onLogout} onChangeRole={onChangeRole} />
     <main id="main" ref={main} tabIndex={-1} className="frame instructor-main">
       {error && <p className="inline-message error" role="alert">{error}</p>}
-      <div className="instructor-heading">
+      {page === 'profil' ? <><ProfileHeading /><Profile /></> : <><div className="instructor-heading">
         <h1 id="title" ref={title} tabIndex={-1}>{pages[page].title}</h1>
         <p className="muted">{pages[page].description}</p>
       </div>
-      {page === 'clase' ? <InstructorClasses /> : <InstructorPay />}
+      {page === 'clase' ? <InstructorClasses /> : <InstructorPay />}</>}
     </main>
   </div>;
 }

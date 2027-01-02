@@ -170,6 +170,20 @@ cu orarul și abonamentele reale.
 | Compatibilitate cu datele existente | [Migrare](../prisma/migrations/20270101000000_accounts_and_staff/migration.sql) | [Migrare pe schemă populată](../test/accounts-migration.integration.test.js) păstrează granturile și sesiunile anterioare. |
 | Capturi pentru ecranele aprobate | [Registrul ecranelor](design/registry.yaml) | [Chromium](../scripts/check-accounts-ui.js), teme light și dark, 320 × 720 și 1440 × 900. Verificarea live a implementării rămâne deschisă. |
 
+În timpul remedierilor, suita locală pe PostgreSQL 16.9 a trecut
+733 de teste în 43 de fișiere. După ultimele ajustări de interfață, au
+trecut cele 13 teste țintite pentru conturi și e-mail. Regresia PostgreSQL
+acoperă expirarea invitației în așteptarea blocării contului și revenirea
+tranzacției fără atribuirea rolului. Proba notificărilor pornește joburile
+reale de promovare și expirare și verifică primirea prin transportul simulat,
+filtrarea destinatarilor și deduplicarea persistentă. Chromium verifică
+schimbarea fragmentului în același tab, revenirea cu tastatura la crearea
+contului și identificarea destinatarului în confirmări, inclusiv revenirea
+focusului la închiderea dialogurilor. [Capturile machetelor și ale
+implementării](design/registry.yaml) sunt înregistrate pentru ambele teme și
+dimensiuni. Proba Brevo independentă confirmă livrarea furnizorului.
+Verificarea integrării aplicației în producție rămâne deschisă.
+
 ### Cerințe funcționale · catalog p. 100
 
 | ID | Cerință | Status | Cod (fișier:linie) | Test (nume) | Dovadă live sau pas de verificare |

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../studio/http.js';
 import { AccountError, AccountNames, AuthField, AuthPanel, PasswordFields, formValues,
   roleNames, useAccountAction } from './AccountForms.jsx';
@@ -60,8 +60,19 @@ function LinkUnavailable({ target, title = 'Link indisponibil', text = 'Linkul a
   </AuthPanel>;
 }
 
+function readToken() {
+  return new URLSearchParams(window.location.hash.slice(1)).get('token');
+}
+
+function finishToken(token, path, done) {
+  // A response for an older link must leave the new fragment in place.
+  if (readToken() !== token) return;
+  window.history.replaceState(null, '', path);
+  done();
+}
+
 function VerifyEmail({ token, resend }) {
-  const [stage, setStage] = useState(resend ? 'resend' : token ? 'confirm' : 'waiting');
+  const [stage, setStage] = useState(token ? 'confirm' : resend ? 'resend' : 'waiting');
   const action = useAccountAction();
   if (stage === 'verified') return <AuthPanel title="Adresă confirmată">
     <p className="feedback feedback--success" role="status">Acum te poți autentifica.</p>
@@ -72,8 +83,7 @@ function VerifyEmail({ token, resend }) {
     return <AuthPanel title="Confirmă adresa" intro="Confirmă adresa pentru a te putea autentifica.">
       <div className="account-actions"><button className="primary-button" type="button" disabled={action.busy}
         onClick={() => action.run('/verify-email', { token }, () => {
-          window.history.replaceState(null, '', '/verify-email');
-          setStage('verified');
+          finishToken(token, '/verify-email', () => setStage('verified'));
         })}>{action.busy ? 'Se confirmă…' : 'Confirmă adresa'}</button></div>
       <AccountError error={action.failure} />{back}
     </AuthPanel>;
@@ -110,8 +120,7 @@ function ResetPassword({ token }) {
     <form className="login-form" aria-busy={action.busy} onSubmit={event => {
       const body = formValues(event);
       void action.run('/reset-password', { ...body, token }, () => {
-        window.history.replaceState(null, '', '/reset-password');
-        setComplete(true);
+        finishToken(token, '/reset-password', () => setComplete(true));
       });
     }}>
       <PasswordFields />
@@ -121,7 +130,9 @@ function ResetPassword({ token }) {
   </AuthPanel>;
 }
 
-function Invitation({ token, session, loginForm, switchAccount, busy }) {
+function Invitation({ token, session, renderLogin, switchAccount, busy }) {
+  const creationForm = useRef(null);
+  const draftNames = useRef(null);
   const [invitation, setInvitation] = useState(null);
   const [failure, setFailure] = useState(null);
   const [acceptedRole, setAcceptedRole] = useState(null);
@@ -153,7 +164,7 @@ function Invitation({ token, session, loginForm, switchAccount, busy }) {
   const role = roleNames[invitation.role];
   const { mode } = invitation;
   const needsLogin = mode === 'LOGIN' || (mode === 'NEW' && showLogin && !session);
-  if (needsLogin && showLogin) return loginForm;
+  if (needsLogin && showLogin) return renderLogin(mode === 'NEW' ? () => setShowLogin(false) : undefined);
   if (needsLogin) return <AuthPanel title="Acceptă invitația" intro="Autentifică-te cu adresa la care ai primit invitația.">
     <div className="account-actions"><button className="primary-button" type="button" onClick={() => setShowLogin(true)}>
       Autentifică-te pentru a continua
@@ -168,31 +179,40 @@ function Invitation({ token, session, loginForm, switchAccount, busy }) {
   const fresh = mode === 'NEW';
   return <AuthPanel title={fresh ? 'Invitație pentru personal' : 'Acceptă invitația'} intro={fresh
     ? 'Ai fost invitat să te alături studioului cu rolul ' + role + '.' : 'Ești autentificat cu contul invitat.'}>
-    <form className="login-form" aria-busy={action.busy} onSubmit={event => {
+    <form className="login-form" ref={creationForm} aria-busy={action.busy} onSubmit={event => {
       const details = formValues(event);
       void action.run('/staff/invitations/accept', { ...details, token }, () => {
-        window.history.replaceState(null, '', '/accept-invitation');
-        setAcceptedRole(role);
+        finishToken(token, '/accept-invitation', () => setAcceptedRole(role));
       });
     }}>
-      {fresh && <><div className="names"><AccountNames /></div><PasswordFields /></>}
+      {fresh && <><div className="names"><AccountNames profile={draftNames.current} /></div><PasswordFields /></>}
       <button className="primary-button" disabled={action.busy}>{action.busy ? 'Se acceptă…' : fresh
         ? 'Creează contul și acceptă' : 'Acceptă rolul ' + role}</button>
     </form>
     <AccountError error={action.failure} />
     <nav className="login-links" aria-label="Acces la cont">
-      {fresh ? <button className="quiet-button" type="button" onClick={() => setShowLogin(true)}>Ai deja cont? Autentifică-te</button>
+      {fresh ? <button className="quiet-button" type="button" disabled={action.busy} onClick={() => {
+        const fields = new FormData(creationForm.current);
+        draftNames.current = { firstName: fields.get('firstName'), lastName: fields.get('lastName') };
+        setShowLogin(true);
+      }}>Ai deja cont? Autentifică-te</button>
         : <button className="quiet-button" type="button" disabled={busy} onClick={() => { setShowLogin(true); switchAccount(); }}>Schimbă contul</button>}
     </nav>
   </AuthPanel>;
 }
 
 export default function PublicAccounts({ path, ...props }) {
-  const token = new URLSearchParams(window.location.hash.slice(1)).get('token');
+  const [token, setToken] = useState(readToken);
+  useEffect(() => {
+    const update = () => setToken(readToken());
+    window.addEventListener('hashchange', update);
+    return () => window.removeEventListener('hashchange', update);
+  }, []);
+
   if (path === '/register') return <Register />;
-  if (path === '/verify-email') return <VerifyEmail token={token}
+  if (path === '/verify-email') return <VerifyEmail key={token} token={token}
     resend={new URLSearchParams(window.location.search).get('stare') === 'retrimitere'} />;
   if (path === '/forgot-password') return <ForgotPassword />;
-  if (path === '/reset-password') return <ResetPassword token={token} />;
-  return <Invitation token={token} {...props} />;
+  if (path === '/reset-password') return <ResetPassword key={token} token={token} />;
+  return <Invitation key={token} token={token} {...props} />;
 }

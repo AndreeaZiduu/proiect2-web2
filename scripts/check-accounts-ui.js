@@ -33,6 +33,8 @@ const link = (page, name) => page.getByRole('link', { name, exact: true });
 const heading = (page, name) => page.getByRole('heading', { name, exact: true }).waitFor();
 const field = (page, name) => page.getByLabel(name, { exact: true });
 const pictures = process.argv.includes('--screenshots');
+const reviewPictures = process.argv.includes('--review-screenshots');
+const reviewViews = ['accept-invitation.login-cont-nou', 'manager-staff.retrimitere', 'manager-staff.revocare'];
 
 async function login(page, email) {
   await page.goto(origin + '/login');
@@ -46,7 +48,7 @@ async function login(page, email) {
 async function capture(page, view, theme, width, height) {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, view);
   assert.equal(await page.locator('.state-gallery').count(), 0, 'review-only UI must not ship');
-  if (pictures) await page.screenshot({
+  if (pictures || reviewPictures && reviewViews.includes(view)) await page.screenshot({
     path: `docs/design/screens/DS-p35-${view}.react.${theme}.${width}x${height}.png`,
   });
 }
@@ -112,14 +114,18 @@ try {
       await button(page, 'Creează contul').click();
       await heading(page, 'Verifică e-mailul');
       await shot('verify-email');
+      const superseded = message(member, 'Confirmă adresa');
       await link(page, 'Retrimite linkul').click();
       await field(page, 'E-mail').fill(member);
       await button(page, 'Retrimite linkul').click();
       await heading(page, 'Verifică e-mailul');
       const verify = message(member, 'Confirmă adresa');
       assert.ok(verify.startsWith(origin + '/verify-email#'));
+      await page.goto(superseded);
+      await button(page, 'Confirmă adresa').click();
+      await heading(page, 'Link indisponibil');
       await page.goto(verify);
-      await page.reload();
+      await heading(page, 'Confirmă adresa');
       await button(page, 'Confirmă adresa').click();
       await heading(page, 'Adresă confirmată');
 
@@ -129,8 +135,15 @@ try {
       await field(page, 'E-mail').fill(member);
       await button(page, 'Trimite linkul').click();
       await heading(page, 'Verifică e-mailul');
-      await page.goto(message(member, 'Resetează parola'));
+      const resetLink = message(member, 'Resetează parola');
+      await page.goto(origin + '/reset-password#token=' + randomBytes(32).toString('hex'));
+      await page.locator('#password').fill(password);
+      await page.locator('#confirmation').fill(password);
+      await button(page, 'Resetează parola').click();
+      await heading(page, 'Link indisponibil');
+      await page.goto(resetLink);
       await heading(page, 'Alege o parolă nouă');
+      assert.equal(await page.locator('#password').inputValue(), '');
       await shot('reset-password');
       const replacement = randomBytes(18).toString('base64url');
       await page.locator('#password').fill(replacement);
@@ -144,11 +157,11 @@ try {
       await heading(page, 'Conturi de personal');
       await shot('manager-staff');
       const instructorRow = page.getByRole('listitem').filter({ hasText: instructor.email });
-      await instructorRow.getByRole('button', { name: 'Gestionează' }).click();
+      await button(instructorRow, 'Gestionează contul ' + instructor.email).click();
       await page.getByText('Clase viitoare alocate acestui instructor: 2.', { exact: false }).waitFor();
       await page.keyboard.press('Escape');
       const self = page.getByRole('listitem').filter({ hasText: 'Contul tău' });
-      await self.getByRole('button', { name: 'Gestionează' }).click();
+      await button(self, 'Gestionează contul ' + manager).click();
       await page.getByRole('dialog', { name: 'Îți dezactivezi contul?' }).waitFor();
       await shot('manager-staff.confirmare');
       await page.keyboard.press('Escape');
@@ -167,14 +180,45 @@ try {
       await invite.getByRole('button', { name: 'Trimite invitația' }).click();
       await heading(page, 'Invitații trimise');
       await page.getByText(newcomer, { exact: true }).waitFor();
+      const invitationRow = page.getByRole('listitem').filter({ hasText: newcomer });
+      for (const [action, title, view] of [
+        ['Retrimite', 'Retrimiți invitația?', 'manager-staff.retrimitere'],
+        ['Revocă', 'Revoci invitația?', 'manager-staff.revocare'],
+      ]) {
+        const opener = button(invitationRow, action + ' invitația pentru ' + newcomer + ', Instructor');
+        await opener.press('Enter');
+        const dialog = page.getByRole('dialog', { name: title });
+        await dialog.getByText(newcomer + ' · Instructor', { exact: true }).waitFor({ timeout: 5000 });
+        assert.equal(await dialog.evaluate(node => document.getElementById(node.getAttribute('aria-describedby').split(' ')[0]).textContent),
+          newcomer + ' · Instructor');
+        assert.equal(await dialog.evaluate(node => node.contains(document.activeElement)), true);
+        await shot(view);
+        await page.keyboard.press('Escape');
+        await dialog.waitFor({ state: 'hidden' });
+        assert.equal(await opener.evaluate(node => node === document.activeElement), true);
+      }
 
       const invitationLink = message(newcomer, 'Invitație pentru personal');
       await context.clearCookies();
+      await page.goto(origin + '/accept-invitation#token=' + randomBytes(32).toString('hex'));
+      await heading(page, 'Invitație indisponibilă');
       await page.goto(invitationLink);
       await heading(page, 'Invitație pentru personal');
       await shot('accept-invitation');
       await field(page, 'Nume').fill('Demo');
       await field(page, 'Prenume').fill('Instructor');
+      await button(page, 'Ai deja cont? Autentifică-te').press('Enter');
+      await heading(page, 'Bine ai revenit!');
+      const backToCreation = button(page, 'Înapoi la crearea contului');
+      await backToCreation.waitFor();
+      await page.waitForFunction(() => document.activeElement?.textContent === 'Bine ai revenit!');
+      await shot('accept-invitation.login-cont-nou');
+      await backToCreation.press('Enter');
+      await heading(page, 'Invitație pentru personal');
+      await page.waitForFunction(() => document.activeElement?.textContent === 'Invitație pentru personal');
+      assert.equal(page.url(), invitationLink);
+      assert.equal(await field(page, 'Nume').inputValue(), 'Demo');
+      assert.equal(await field(page, 'Prenume').inputValue(), 'Instructor');
       await page.locator('#password').fill(password);
       await page.locator('#confirmation').fill(password);
       await button(page, 'Creează contul și acceptă').click();

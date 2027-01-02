@@ -66,47 +66,58 @@ function RoleIcon({ role }) {
   return <span className="role-icon" aria-hidden="true">{roles[role].icon}</span>;
 }
 
-function Login({ submit, busy, error, invitation = false }) {
+function Login({ submit, busy, error, invitation = false, onBack }) {
   const [visible, setVisible] = useState(false);
-  const invalid = Boolean(error);
+  const [attempted, setAttempted] = useState(false);
+  const invalid = Boolean(error && (!invitation || attempted));
   function login(event) {
     event.preventDefault();
     const { email, password } = Object.fromEntries(new FormData(event.currentTarget));
     setVisible(false);
+    setAttempted(true);
     submit('login', { email: email.trim(), password });
   }
+  const title = 'Bine ai revenit!';
+  const intro = 'Conectează-te la contul tău AMA Pilates.';
+  const form = <>
+    <form className="login-form" onSubmit={login} aria-busy={busy}>
+      <div className="field">
+        <label htmlFor="email">E-mail</label>
+        <input id="email" name="email" type="email" autoComplete="username" required maxLength={254}
+          placeholder="nume@exemplu.ro" disabled={busy} aria-invalid={invalid} aria-describedby={invalid ? 'error' : undefined} />
+      </div>
+      <div className="field">
+        <label htmlFor="password">Parolă</label>
+        <div className="password-wrap">
+          <input id="password" name="password" type={visible ? 'text' : 'password'} required maxLength={1024}
+            autoComplete="current-password" placeholder="Introdu parola" disabled={busy}
+            aria-invalid={invalid} aria-describedby={invalid ? 'error' : undefined} />
+          <button type="button" className="text-button" disabled={busy} aria-controls="password"
+            aria-label={visible ? 'Ascunde parola' : 'Afișează parola'} onClick={() => setVisible(!visible)}>
+            {visible ? 'Ascunde' : 'Arată'}
+          </button>
+        </div>
+      </div>
+      <button className="primary-button" disabled={busy}>{busy ? 'Se conectează…' : 'Autentificare'}</button>
+    </form>
+    {invalid && <p className="feedback feedback--error" role="alert" id="error">{error}</p>}
+  </>;
+  if (invitation) return <AuthPanel title={title} intro={intro}>
+    {form}
+    {onBack && <nav className="login-links" aria-label="Acces la cont">
+      <button className="quiet-button" type="button" onClick={onBack} disabled={busy}>Înapoi la crearea contului</button>
+    </nav>}
+  </AuthPanel>;
   return (
     <section className="panel" aria-labelledby="title">
-      <h1 tabIndex={-1} className="screen-title" id="title">Bine ai revenit!</h1>
-      <p className="screen-intro">Conectează-te la contul tău AMA Pilates.</p>
-      <form className="login-form" onSubmit={login} aria-busy={busy}>
-        <div className="field">
-          <label htmlFor="email">E-mail</label>
-          <input id="email" name="email" type="email" autoComplete="username" required maxLength={254}
-            placeholder="nume@exemplu.ro" disabled={busy} aria-invalid={invalid} aria-describedby={invalid ? 'error' : undefined} />
-        </div>
-        <div className="field">
-          <label htmlFor="password">Parolă</label>
-          <div className="password-wrap">
-            <input id="password" name="password" type={visible ? 'text' : 'password'} required maxLength={1024}
-              autoComplete="current-password" placeholder="Introdu parola" disabled={busy}
-              aria-invalid={invalid} aria-describedby={invalid ? 'error' : undefined} />
-            <button type="button" className="text-button" disabled={busy} aria-controls="password"
-              aria-label={visible ? 'Ascunde parola' : 'Afișează parola'} onClick={() => setVisible(!visible)}>
-              {visible ? 'Ascunde' : 'Arată'}
-            </button>
-          </div>
-        </div>
-        <button className="primary-button" disabled={busy}>{busy ? 'Se conectează…' : 'Autentificare'}</button>
-      </form>
-      {error && <p className="feedback feedback--error" role="alert" id="error">{error}</p>}
-      {!invitation && <>
-        <nav className="login-links" aria-label="Ajutor pentru cont">
-          <a className="quiet-button" href="/forgot-password">Ai uitat parola?</a>
-        </nav>
-        <div className="divider">sau</div>
-        <a className="secondary-button" href="/register">Creează un cont nou</a>
-      </>}
+      <h1 tabIndex={-1} className="screen-title" id="title">{title}</h1>
+      <p className="screen-intro">{intro}</p>
+      {form}
+      <nav className="login-links" aria-label="Ajutor pentru cont">
+        <a className="quiet-button" href="/forgot-password">Ai uitat parola?</a>
+      </nav>
+      <div className="divider">sau</div>
+      <a className="secondary-button" href="/register">Creează un cont nou</a>
     </section>
   );
 }
@@ -266,7 +277,7 @@ function App() {
       <div className="screen-inner">
         <header className="brand" aria-label="ama Pilates"><Brand /></header>
         <PublicAccounts path={publicPath} session={session} busy={busy} switchAccount={() => submit('logout')}
-          loginForm={<Login invitation {...{ submit, busy, error }} />} />
+          renderLogin={onBack => <Login invitation {...{ submit, busy, error, onBack }} />} />
       </div>
     </main>
   </>;

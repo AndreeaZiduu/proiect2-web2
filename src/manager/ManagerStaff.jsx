@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { StudioDialog } from '../studio/Editorial.jsx';
 import { api, formatDateTime } from '../studio/http.js';
 import { AccountError, formValues, roleNames, useAccountAction } from '../accounts/AccountForms.jsx';
@@ -53,11 +53,15 @@ function StaffDialog({ item, close, saved }) {
   </StudioDialog>;
 
   const [title, label, description, path] = descriptors[kind];
-  return <StudioDialog onDismiss={() => { if (!action.busy) close(); }}>
+  return <StudioDialog descriptionId={invitation ? 'staff-invitation-recipient staff-invitation-warning' : undefined}
+    onDismiss={() => { if (!action.busy) close(); }}>
     <div className="dialog-body simple">
       <h2 id="dialog-title">{title}</h2>
       {name && kind !== 'self' && <p className="small muted account-address">{name}</p>}
-      {description && <p>{description}</p>}
+      {invitation && <p className="small muted account-address" id="staff-invitation-recipient">
+        {invitation.email} · {roleNames[invitation.role]}
+      </p>}
+      {description && <p id={invitation ? 'staff-invitation-warning' : undefined}>{description}</p>}
       {member && (kind === 'self' || kind === 'disable' || kind === 'revoke-role' && role === 'INSTRUCTOR') && <FutureClasses member={member} />}
       {kind === 'self' && <p className="small muted">Propriul rol Manager nu poate fi retras.</p>}
       <form className="staff-form" onSubmit={event => {
@@ -98,11 +102,19 @@ export default function ManagerStaff({ afterSelfDisable }) {
   const [revision, setRevision] = useState(0);
   const [dialog, setDialog] = useState(null);
   const [notice, setNotice] = useState(null);
+  const invitationOpener = useRef(null);
   const reload = () => setRevision(value => value + 1);
-  function open(item) {
+  function open(item, opener) {
+    invitationOpener.current = opener ?? null;
     setNotice(null);
     setDialog(item);
   }
+
+  useEffect(() => {
+    if (dialog) return;
+    invitationOpener.current?.focus();
+    invitationOpener.current = null;
+  }, [dialog]);
 
   useEffect(() => {
     const changed = () => setTab(window.location.hash === '#personal-invitatii' ? 'invitations' : 'staff');
@@ -157,6 +169,7 @@ export default function ManagerStaff({ afterSelfDisable }) {
         </div>
         <span className={'badge people-state' + (member.enabled ? ' olive' : ' warm')}>{member.enabled ? 'Activ' : 'Dezactivat'}</span>
         <div className="actions"><button className="button secondary" type="button"
+          aria-label={(member.enabled ? 'Gestionează' : 'Reactivează') + ' contul ' + member.email}
           onClick={() => open({ member, kind: manageAction(member) })}>
           {member.enabled ? 'Gestionează' : 'Reactivează'}
         </button></div>
@@ -173,9 +186,11 @@ export default function ManagerStaff({ afterSelfDisable }) {
         <span className={'badge people-state' + (invitation.status === 'PENDING' ? ' warm' : '')}>{invitationLabels[invitation.status]}</span>
         <div className="actions">
           {['PENDING', 'EXPIRED'].includes(invitation.status) && <button className="button secondary" type="button"
-            onClick={() => open({ kind: 'reissue', invitation })}>Retrimite</button>}
+            aria-label={'Retrimite invitația pentru ' + invitation.email + ', ' + roleNames[invitation.role]}
+            onClick={event => open({ kind: 'reissue', invitation }, event.currentTarget)}>Retrimite</button>}
           {invitation.status === 'PENDING' && <button className="button danger" type="button"
-            onClick={() => open({ kind: 'revoke', invitation })}>Revocă</button>}
+            aria-label={'Revocă invitația pentru ' + invitation.email + ', ' + roleNames[invitation.role]}
+            onClick={event => open({ kind: 'revoke', invitation }, event.currentTarget)}>Revocă</button>}
         </div>
       </li>)}</ul>
     </section>}

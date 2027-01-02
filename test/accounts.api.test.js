@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../server/app.js';
 import { hashPassword } from '../server/credentials.js';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -142,6 +142,52 @@ describe('staff', () => {
     await login(address('staff'));
   });
 
+  it('rejects an invitation that expires while acceptance waits for the account lock', async () => {
+    const manager = await account(address('manager-a'), ['MANAGER']);
+    const existing = await account(address('existing'), []);
+    const adminSession = await login(manager.email);
+    const invitedSession = await login(existing.email);
+    const issued = await post('/staff/invitations', { email: existing.email, role: 'INSTRUCTOR' }, adminSession);
+    expect(issued.status).toBe(201);
+    const token = linkToken();
+    const locked = Promise.withResolvers();
+    const release = Promise.withResolvers();
+    const holding = db.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM "Account" WHERE id = ${existing.id}::uuid FOR UPDATE`;
+      const [{ pid }] = await tx.$queryRaw`SELECT pg_backend_pid() AS pid`;
+      locked.resolve(pid);
+      await release.promise;
+    });
+    let acceptance;
+    try {
+      const pid = await locked.promise;
+      const expiresAt = new Date(issued.body.expiresAt);
+      vi.setSystemTime(new Date(expiresAt.getTime() - 1));
+      acceptance = post('/staff/invitations/accept', { token }, invitedSession).then(response => response);
+      await expect.poll(async () => {
+        const [result] = await db.$queryRaw`
+          SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE ${pid}::int = ANY(pg_blocking_pids(pid))) AS blocked`;
+        return result.blocked;
+      }).toBe(true);
+      vi.setSystemTime(expiresAt);
+      release.resolve();
+      const response = await acceptance;
+      expect(response.status).toBe(409);
+      expect(response.body.code).toBe('LINK_UNAVAILABLE');
+      expect(await db.accountRole.count({ where: { accountId: existing.id } })).toBe(0);
+      expect(await db.staffInvitation.findUnique({ where: { id: issued.body.id } })).toMatchObject({
+        acceptedAt: null, tokenHash: expect.any(String),
+      });
+    } finally {
+      release.resolve();
+      try {
+        await Promise.all([holding, acceptance]);
+      } finally {
+        vi.useRealTimers();
+      }
+    }
+  });
+
   it('protects the last active manager during concurrent mixed mutations and invalidates a disabled session', async () => {
     const a = await account(address('manager-a'), ['MANAGER']);
     const b = await account(address('manager-b'), ['MANAGER', 'MEMBER']);
@@ -171,6 +217,9 @@ describe('staff', () => {
 
 it('claims notification emails persistently across job instances and skips stale reminders and unauthorized offers', async () => {
   const { runAccountNotificationJob } = await import('../server/account-notifications.js');
+  const { runExpiryReminderJob } = await import('../server/expiry-reminders.js');
+  const { runWaitlistJob } = await import('../server/waitlist.js');
+  const { activateSubscription } = await import('../server/subscriptions.js');
   const now = new Date('2027-01-02T10:00:00Z');
   const member = await account(address('member'), ['MEMBER']);
   const other = await account(address('not-allowed'), ['MEMBER']);
@@ -181,22 +230,22 @@ it('claims notification emails persistently across job instances and skips stale
     roomId: room.id, serviceId: service.id, instructorId: instructor.id, capacity: 4, durationMinutes: 50,
     startsAt: new Date('2027-01-02T11:00:00Z'), endsAt: new Date('2027-01-02T11:50:00Z'),
   } });
-  const offer = async accountId => db.waitlistEntry.create({ data: {
-    occurrenceId: occurrence.id, memberId: accountId, signupKey: randomBytes(16).toString('hex'),
-    status: 'OFFERED', signedUpAt: now, offeredAt: now, expiresAt: new Date('2027-01-02T10:15:00Z'),
-    notices: { create: { kind: 'OFFERED', createdAt: now, classStartsAt: occurrence.startsAt,
-      expiresAt: new Date('2027-01-02T10:15:00Z'), emailPending: true } },
+  const plan = await db.subscriptionPlan.create({ data: {
+    serviceId: service.id, name: 'Plan demo', type: 'UNLIMITED', price: 100, source: 'NOR',
+    currency: 'RON', validityUnit: 'DAY', validityValue: 4, freezeEligible: true,
   } });
-  await offer(member.id);
-  await offer(other.id);
-  const plan = await db.subscriptionPlan.create({ data: { serviceId: service.id, name: 'Plan demo', type: 'UNLIMITED', price: 100 } });
-  const valid = await db.subscription.create({ data: {
-    accountId: member.id, planId: plan.id, startDate: new Date('2026-12-01'), originalExpiryDate: new Date('2027-01-05'),
+  const valid = await activateSubscription(db, member.id, plan.id, new Date('2027-01-01T10:00:00Z'));
+  await activateSubscription(db, other.id, plan.id, now);
+  await db.waitlistEntry.createMany({ data: [member.id, other.id].map(memberId => ({
+    occurrenceId: occurrence.id, memberId, signupKey: randomUUID(), signedUpAt: now,
+  })) });
+  const queue = { queueEmail: true };
+  expect(await runWaitlistJob(db, () => now, queue)).toBe(2);
+  expect(await runExpiryReminderJob(db, now, queue)).toBe(1);
+  // A reminder made stale by a later subscription change must be discarded.
+  await db.expiryReminder.create({ data: {
+    subscriptionId: valid.id, effectiveExpiry: new Date('2027-01-03'), leadDays: 1, generatedAt: now, emailPending: true,
   } });
-  await db.expiryReminder.createMany({ data: [
-    { subscriptionId: valid.id, effectiveExpiry: new Date('2027-01-05'), leadDays: 3, generatedAt: now, emailPending: true },
-    { subscriptionId: valid.id, effectiveExpiry: new Date('2027-01-03'), leadDays: 1, generatedAt: now, emailPending: true },
-  ] });
   const jobs = () => ({
     origin, mail: { available: true, allows: email => allowed.has(email),
       async send(message) { sent.push(message); return false; } },

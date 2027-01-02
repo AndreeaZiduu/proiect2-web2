@@ -92,12 +92,12 @@
       <h2 id="invitations-title" data-state-title tabindex="-1">Invitații trimise</h2>
       <ul class="people-list">
         <li class="people-row">
-          <div><h3 class="account-address">instructor.nou@example.test</h3><p class="small muted">Instructor · Expiră la 3 ianuarie, 19:59</p></div>
+          <div data-invitation-role="Instructor"><h3 class="account-address">instructor.nou@example.test</h3><p class="small muted">Instructor · Expiră la 3 ianuarie, 19:59</p></div>
           <span class="badge warm people-state">În așteptare</span>
           <div class="actions"><button class="button secondary" type="button" data-dialog="staff-resend">Retrimite</button><button class="button danger" type="button" data-dialog="staff-revoke">Revocă</button></div>
         </li>
         <li class="people-row">
-          <div><h3 class="account-address">receptie.noua@example.test</h3><p class="small muted">Recepționist</p></div>
+          <div data-invitation-role="Recepționist"><h3 class="account-address">receptie.noua@example.test</h3><p class="small muted">Recepționist</p></div>
           <span class="badge people-state">Expirată</span>
           <div class="actions"><button class="button secondary" type="button" data-dialog="staff-resend">Retrimite</button></div>
         </li>
@@ -219,12 +219,13 @@
     </div>
   </div>
 </dialog>
-    <dialog id="staff-resend" aria-labelledby="title-staff-resend">
+    <dialog id="staff-resend" aria-labelledby="title-staff-resend" aria-describedby="recipient-staff-resend warning-staff-resend">
   <div class="dialog-shell">
     <div class="dialog-close"><form method="dialog"><button class="button icon" aria-label="Închide">×</button></form></div>
     <div class="dialog-body simple">
       <h2 id="title-staff-resend">Retrimiți invitația?</h2>
-      <p>Linkul anterior devine invalid. Noul link este valabil 48 de ore.</p>
+      <p class="small muted account-address" id="recipient-staff-resend"></p>
+      <p id="warning-staff-resend">Linkul anterior devine invalid. Noul link este valabil 48 de ore.</p>
     <form class="confirm-actions" data-preview-form data-next="" data-busy="Se procesează…" data-feedback="staff-status" data-message="Invitația a fost reemisă în previzualizare.">
 <button type="submit" class="button primary">Retrimite invitația</button>
 </form>
@@ -232,12 +233,13 @@
     </div>
   </div>
 </dialog>
-    <dialog id="staff-revoke" aria-labelledby="title-staff-revoke">
+    <dialog id="staff-revoke" aria-labelledby="title-staff-revoke" aria-describedby="recipient-staff-revoke warning-staff-revoke">
   <div class="dialog-shell">
     <div class="dialog-close"><form method="dialog"><button class="button icon" aria-label="Închide">×</button></form></div>
     <div class="dialog-body simple">
       <h2 id="title-staff-revoke">Revoci invitația?</h2>
-      <p>Linkul invitației nu va mai putea fi folosit.</p>
+      <p class="small muted account-address" id="recipient-staff-revoke"></p>
+      <p id="warning-staff-revoke">Linkul invitației nu va mai putea fi folosit.</p>
     <form class="confirm-actions" data-preview-form data-next="" data-busy="Se procesează…" data-feedback="staff-status" data-message="Invitația a fost revocată în previzualizare.">
 <button type="submit" class="button danger">Revocă invitația</button>
 </form>
@@ -259,5 +261,15 @@
 </div></details>
 
   </main>
+  <script>
+    for (const opener of document.querySelectorAll('[data-dialog="staff-resend"], [data-dialog="staff-revoke"]')) {
+      opener.addEventListener('click', () => {
+        const recipient = opener.closest('.people-row').querySelector('[data-invitation-role]');
+        const email = recipient.querySelector('h3').textContent;
+        document.getElementById('recipient-' + opener.dataset.dialog).textContent =
+          email + ' · ' + recipient.dataset.invitationRole;
+      });
+    }
+  </script>
 </body>
 </html>

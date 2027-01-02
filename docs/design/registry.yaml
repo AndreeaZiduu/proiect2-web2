@@ -324,20 +324,28 @@ designs:
     kind: screen
     status: implemented
     approved_by: project owner
-    approved_at: 2027-01-01
+    approved_at: 2027-01-02
     source: ../../src/accounts/PublicAccounts.jsx
     approved_mock: mocks/DS-p35-accept-invitation.html
-    design_ref: DS-p35-register și C-043. Cont nou, cont existent și invitație indisponibilă.
+    design_ref: DS-p35-register și C-043. Cont nou, cont existent și invitație indisponibilă. Autentificare compactă cu revenire la crearea contului invitat.
     screenshots:
       - screens/DS-p35-accept-invitation.light.320x720.png
       - screens/DS-p35-accept-invitation.light.1440x900.png
       - screens/DS-p35-accept-invitation.dark.320x720.png
       - screens/DS-p35-accept-invitation.dark.1440x900.png
+      - screens/DS-p35-accept-invitation.login-cont-nou.light.320x720.png
+      - screens/DS-p35-accept-invitation.login-cont-nou.light.1440x900.png
+      - screens/DS-p35-accept-invitation.login-cont-nou.dark.320x720.png
+      - screens/DS-p35-accept-invitation.login-cont-nou.dark.1440x900.png
     implementation_screenshots:
       - screens/DS-p35-accept-invitation.react.light.320x720.png
       - screens/DS-p35-accept-invitation.react.light.1440x900.png
       - screens/DS-p35-accept-invitation.react.dark.320x720.png
       - screens/DS-p35-accept-invitation.react.dark.1440x900.png
+      - screens/DS-p35-accept-invitation.login-cont-nou.react.light.320x720.png
+      - screens/DS-p35-accept-invitation.login-cont-nou.react.light.1440x900.png
+      - screens/DS-p35-accept-invitation.login-cont-nou.react.dark.320x720.png
+      - screens/DS-p35-accept-invitation.login-cont-nou.react.dark.1440x900.png
   - id: DS-p35-profile
     kind: screen
     status: implemented
@@ -360,10 +368,10 @@ designs:
     kind: screen
     status: implemented
     approved_by: project owner
-    approved_at: 2027-01-01
+    approved_at: 2027-01-02
     source: ../../src/manager/ManagerStaff.jsx
     approved_mock: mocks/DS-p35-manager-staff.html
-    design_ref: DS-p35-manager-editorial-final, C-043 și D-085. Echipă, invitații și confirmări administrative.
+    design_ref: DS-p35-manager-editorial-final, C-043 și D-085. Echipă, invitații și confirmări administrative. Confirmările de retrimitere și revocare identifică adresa și rolul invitației.
     screenshots:
       - screens/DS-p35-manager-staff.light.320x720.png
       - screens/DS-p35-manager-staff.light.1440x900.png
@@ -373,6 +381,14 @@ designs:
       - screens/DS-p35-manager-staff.confirmare.light.1440x900.png
       - screens/DS-p35-manager-staff.confirmare.dark.320x720.png
       - screens/DS-p35-manager-staff.confirmare.dark.1440x900.png
+      - screens/DS-p35-manager-staff.retrimitere.light.320x720.png
+      - screens/DS-p35-manager-staff.retrimitere.light.1440x900.png
+      - screens/DS-p35-manager-staff.retrimitere.dark.320x720.png
+      - screens/DS-p35-manager-staff.retrimitere.dark.1440x900.png
+      - screens/DS-p35-manager-staff.revocare.light.320x720.png
+      - screens/DS-p35-manager-staff.revocare.light.1440x900.png
+      - screens/DS-p35-manager-staff.revocare.dark.320x720.png
+      - screens/DS-p35-manager-staff.revocare.dark.1440x900.png
     implementation_screenshots:
       - screens/DS-p35-manager-staff.react.light.320x720.png
       - screens/DS-p35-manager-staff.react.light.1440x900.png
@@ -382,3 +398,11 @@ designs:
       - screens/DS-p35-manager-staff.confirmare.react.light.1440x900.png
       - screens/DS-p35-manager-staff.confirmare.react.dark.320x720.png
       - screens/DS-p35-manager-staff.confirmare.react.dark.1440x900.png
+      - screens/DS-p35-manager-staff.retrimitere.react.light.320x720.png
+      - screens/DS-p35-manager-staff.retrimitere.react.light.1440x900.png
+      - screens/DS-p35-manager-staff.retrimitere.react.dark.320x720.png
+      - screens/DS-p35-manager-staff.retrimitere.react.dark.1440x900.png
+      - screens/DS-p35-manager-staff.revocare.react.light.320x720.png
+      - screens/DS-p35-manager-staff.revocare.react.light.1440x900.png
+      - screens/DS-p35-manager-staff.revocare.react.dark.320x720.png
+      - screens/DS-p35-manager-staff.revocare.react.dark.1440x900.png

@@ -43,7 +43,26 @@
   <label for="invite-confirm">Confirmă parola</label>
   <input id="invite-confirm" type="password" autocomplete="new-password"  required>
 </div><button type="submit" class="primary-button">Creează contul și acceptă</button>
-</form><nav class="login-links" aria-label="Acces la cont"><a class="quiet-button" href="DS-p35-login-accounts.html">Ai deja cont? Autentifică-te</a></nav>
+</form><nav class="login-links" aria-label="Acces la cont"><a class="quiet-button" href="#login-cont-nou">Ai deja cont? Autentifică-te</a></nav>
+</section>
+<section class="panel" data-state="login-cont-nou" aria-labelledby="title-login-cont-nou" hidden>
+  <h1 class="screen-title" id="title-login-cont-nou" data-state-title tabindex="-1">Bine ai revenit!</h1>
+  <p class="screen-intro">Conectează-te la contul tău AMA Pilates.</p>
+  <form class="login-form" data-preview-form data-next="#cont" data-busy="Se conectează…">
+    <div class="field">
+      <label for="invite-login-email">E-mail</label>
+      <input id="invite-login-email" name="email" type="email" autocomplete="username" placeholder="nume@exemplu.ro" required>
+    </div>
+    <div class="field">
+      <label for="password">Parolă</label>
+      <div class="password-wrap">
+        <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Introdu parola" required>
+        <button class="text-button" type="button" data-password-toggle aria-controls="password" aria-label="Afișează parola">Arată</button>
+      </div>
+    </div>
+    <button class="primary-button" type="submit">Autentificare</button>
+  </form>
+  <nav class="login-links" aria-label="Acces la cont"><a class="quiet-button" href="#nou">Înapoi la crearea contului</a></nav>
 </section>
 <section class="panel" data-state="cont" aria-labelledby="title-cont" hidden>
   <h1 class="screen-title" id="title-cont" data-state-title tabindex="-1">Acceptă invitația</h1>

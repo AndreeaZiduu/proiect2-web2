@@ -16,8 +16,24 @@ de un an, acces Restricted și opțiunea Transactional email — All.
 Pentru această categorie, contul afișează opțiunile None, Read și All.
 
 Proba confirmă fezabilitatea transportului în condițiile Q-009 și D-088.
-Integrarea aplicației și verificările pe fluxurile P35 urmează. O nouă
-trimitere reală cere aprobare.
+Integrarea aplicației a fost [verificată local cu transport
+simulat](REQUIREMENTS.md#conturi-și-personal--verificare-locală).
+Activarea și verificarea fluxurilor aplicației în producție rămân deschise.
+O nouă trimitere reală cere aprobare.
+
+### Configurarea Brevo înaintea activării în producție
+
+După aprobarea operațională, păstrează `P35_DEMO_MODE=true` și setează
+`P35_TEST_EMAILS` la lista explicită de inboxuri de test autorizate,
+separate prin virgulă. Setează `BREVO_SENDER_EMAIL` la adresa universitară
+verificată și injectează `BREVO_API_KEY` prin configurația protejată a
+serverului. Dacă se folosește fișierul `.env` al serviciului, păstrează
+permisiunile `600`. Verifică prezența variabilelor fără a afișa valorile.
+Compose definește `APP_ORIGIN=https://p35-pilates.duckdns.org`.
+
+Înaintea migrării, fă backupul manual PostgreSQL și verifică restaurarea
+într-o instanță izolată. Verificarea livrării din aplicația instalată se face
+doar după aprobarea trimiterii și confirmarea inboxului de test.
 
 ## PR #35 · Integrare și deploy RECEPTIONIST · 1 ianuarie 2027
 

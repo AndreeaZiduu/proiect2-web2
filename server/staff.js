@@ -103,8 +103,10 @@ async function acceptInvitation(db, body, context) {
         await tx.account.create({ data: { ...data, email: invite.email, emailVerifiedAt: new Date(),
           staffManaged: true, roles: { create: { role: invite.role } } } });
       }
+      const acceptedAt = new Date();
+      if (invite.expiresAt <= acceptedAt) invalid('LINK_UNAVAILABLE');
       await tx.staffInvitation.update({
-        where: { id: invite.id }, data: { acceptedAt: new Date(), tokenHash: null },
+        where: { id: invite.id }, data: { acceptedAt, tokenHash: null },
       });
     }, { isolationLevel: 'ReadCommitted' });
   } catch (error) {

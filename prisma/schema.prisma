@@ -23,6 +23,12 @@ model Account {
   creditEntries    SessionCreditEntry[]
   id               String                   @id @default(uuid()) @db.Uuid
   email            String                   @unique
+  firstName        String?
+  lastName         String?
+  verificationRequired Boolean            @default(false)
+  emailVerifiedAt  DateTime?                @db.Timestamptz(3)
+  staffManaged     Boolean                  @default(false)
+  accountLinks     AccountLink[]
   passwordHash     String
   enabled          Boolean                  @default(true)
   roles            AccountRole[]
@@ -57,6 +63,34 @@ model Session {
   account    Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
 
   @@index([expiresAt])
+}
+
+enum AccountLinkKind {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+}
+
+model AccountLink {
+  accountId String          @db.Uuid
+  account   Account         @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  kind      AccountLinkKind
+  tokenHash String          @unique
+  expiresAt DateTime        @db.Timestamptz(3)
+
+  @@id([accountId, kind])
+}
+
+model StaffInvitation {
+  id         String    @id @default(uuid()) @db.Uuid
+  email      String
+  role       Role
+  tokenHash  String?   @unique
+  issuedAt   DateTime  @db.Timestamptz(3)
+  expiresAt  DateTime  @db.Timestamptz(3)
+  acceptedAt DateTime? @db.Timestamptz(3)
+  revokedAt  DateTime? @db.Timestamptz(3)
+
+  @@index([issuedAt])
 }
 
 enum PlanType {
@@ -533,6 +567,7 @@ model WaitlistNotice {
   createdAt      DateTime      @db.Timestamptz(3)
   classStartsAt  DateTime      @db.Timestamptz(3)
   expiresAt      DateTime?     @db.Timestamptz(3)
+  emailPending   Boolean       @default(false)
 
   @@index([entryId, createdAt])
 }
@@ -636,6 +671,7 @@ model ExpiryReminder {
   effectiveExpiry DateTime     @db.Date
   leadDays        Int
   generatedAt     DateTime     @db.Timestamptz(3)
+  emailPending    Boolean      @default(false)
 
   @@id([subscriptionId, effectiveExpiry, leadDays])
 }

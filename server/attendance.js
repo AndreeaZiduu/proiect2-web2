@@ -197,12 +197,14 @@ function roster(db, context, id) {
     if (!await lockOperator(tx, context)) throw new Error('ACCESS_DENIED');
     const occurrence = await classForOperator(tx, context, id);
     const closure = await tx.classAttendanceClosure.findUnique({ where: { occurrenceId: id } });
+    const namesVisible = ['INSTRUCTOR', 'RECEPTIONIST'].includes(context.activeRole);
     const rows = await tx.reservation.findMany({ where: { occurrenceId: id, cancelledAt: null, paymentPending: false },
-      orderBy: { id: 'asc' }, include: { attendanceEvents: latestEvent } });
+      orderBy: { id: 'asc' }, include: {
+        attendanceEvents: latestEvent, member: namesVisible && { select: { firstName: true, lastName: true } },
+      } });
     return { occurrenceId: occurrence.id, closedAt: closure?.closedAt ?? null, reservations: rows.map(row => ({
       reservationId: row.id, memberId: row.memberId, status: row.attendanceEvents[0]?.status ?? null,
-      // Account names will be supplied by the account profile stage.
-      ...(['INSTRUCTOR', 'RECEPTIONIST'].includes(context.activeRole) ? { firstName: null, lastName: null } : {}),
+      ...(namesVisible ? row.member : {}),
     })) };
   }, { isolationLevel: 'RepeatableRead' });
 }

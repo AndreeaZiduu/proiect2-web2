@@ -4,6 +4,8 @@ import photo from '../../docs/design/assets/ama-pilates-studio.png';
 import ManagerMembers from './ManagerMembers.jsx';
 import ManagerFinance from './ManagerFinance.jsx';
 import ManagerStudio from './ManagerStudio.jsx';
+import ManagerStaff from './ManagerStaff.jsx';
+import Profile from '../accounts/Profile.jsx';
 import ManagerSchedule from './ManagerSchedule.jsx';
 import './editorial-manager.css';
 
@@ -17,6 +19,8 @@ const pages = {
 const studioAnchors = ['catalog', 'instructori', 'rapoarte', 'setari'];
 function currentPage() {
   const hash = window.location.hash.slice(1);
+  if (['personal', 'personal-invitatii'].includes(hash)) return 'personal';
+  if (hash === 'profil') return 'profil';
   return Object.hasOwn(pages, hash) ? hash : studioAnchors.includes(hash) ? 'studio' : 'orar';
 }
 
@@ -25,19 +29,23 @@ export default function ManagerWorkspace({ theme, busy, error, onLogout, onChang
   const [member, setMember] = useState(null);
   const activationOperations = useRef(new Map());
   const main = useRef(null);
-  const [, title, description] = pages[page];
+  const [, title, description] = page === 'personal' ? ['', 'Personal', 'Gestionează rolurile și accesul echipei.']
+    : page === 'profil' ? ['', 'Profil'] : pages[page];
   useEffect(() => {
     const navigate = () => {
       const next = currentPage();
       setPage(next);
-      if (window.location.hash === '#' + next) window.scrollTo(0, 0);
+      if (window.location.hash === '#' + next || next === 'personal') window.scrollTo(0, 0);
     };
     window.addEventListener('hashchange', navigate);
     return () => window.removeEventListener('hashchange', navigate);
   }, []);
+  useEffect(() => {
+    if (page === 'personal' && window.location.hash === '#personal') document.querySelector('#title')?.focus({ preventScroll: true });
+  }, [page]);
   const navigation = <nav className="studio-nav" aria-label="Navigare principală">
     {Object.entries(pages).map(([id, [label, , , icon]]) => <a key={id} href={'#' + id}
-      aria-current={page === id ? 'location' : undefined}>
+      aria-current={page === id || (id === 'studio' && page === 'personal') ? 'location' : undefined}>
       <svg className="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d={icon} /></svg>{label}
     </a>)}
   </nav>;
@@ -53,13 +61,15 @@ export default function ManagerWorkspace({ theme, busy, error, onLogout, onChang
       {error && <p className="inline-message error" role="alert">{error}</p>}
       <section className="manager-hero" aria-labelledby="title">
         <div className="manager-intro"><p className="studio-label">AMA Pilates Studio</p>
-          <h1 id="title" tabIndex={-1}>{title}</h1><p className="muted">{description}</p>
+          <h1 id="title" tabIndex={-1}>{title}</h1>{description && <p className="muted">{description}</p>}
         </div><figure><img src={photo} alt="" /></figure>
       </section>
       {page === 'orar' && <ManagerSchedule />}
       {page === 'membri' && <ManagerMembers activationOperations={activationOperations} member={member} onMember={setMember} />}
       {page === 'finante' && <ManagerFinance member={member} onMember={setMember} />}
       {page === 'studio' && <ManagerStudio />}
+      {page === 'personal' && <ManagerStaff afterSelfDisable={() => window.location.assign('/login')} />}
+      {page === 'profil' && <Profile />}
     </main>
   </div>;
 }

@@ -326,6 +326,7 @@ export default function ManagerStudio() {
     <nav className="secondary-nav" aria-label="Zonele studioului">
       <a className="button" href="#catalog">Catalog comercial</a><a className="button" href="#instructori">Instructori și remunerație</a>
       <a className="button" href="#rapoarte">Rapoarte</a><a className="button" href="#setari">Configurări</a>
+      <a className="button" href="#personal">Personal</a>
     </nav>
     <Feedback success={notice} />
     <div className="area-grid">

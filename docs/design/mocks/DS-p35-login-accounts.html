@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Autentificare · AMA Pilates</title>
+  <link rel="stylesheet" href="ama-mock.css">
+  <link rel="stylesheet" href="accounts.css">
+  <script src="ama-mock.js" defer></script>
+  <script src="accounts.js" defer></script>
+</head>
+<body class="account-flow">
+  <a class="skip-link" href="#main">Sari la conținut</a>
+  <main class="screen screen--login" id="main">
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Schimbă tema" aria-pressed="false">
+        <span class="theme-icons" aria-hidden="true">
+          <svg class="theme-icon theme-icon--sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"></circle><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"></path></svg>
+          <svg class="theme-icon theme-icon--moon" viewBox="0 0 24 24"><path d="M20.2 15.4A8.5 8.5 0 0 1 8.6 3.8 8.5 8.5 0 1 0 20.2 15.4Z"></path></svg>
+        </span>
+        <span data-theme-label>Light</span>
+      </button>
+    <div class="screen-inner">
+      <header class="brand" aria-label="ama Pilates">
+          <span class="brand-ama" aria-hidden="true">ama</span>
+          <span class="brand-pilates">PILATES</span>
+        </header>
+      <section class="panel" data-state="login" aria-labelledby="title-login">
+  <h1 class="screen-title" id="title-login" data-state-title tabindex="-1">Bine ai revenit!</h1>
+  <p class="screen-intro">Conectează-te la contul tău AMA Pilates.</p>
+  <form class="login-form" data-login-form novalidate>
+            <div class="field">
+              <label for="email">E-mail</label>
+              <input id="email" name="email" type="email" autocomplete="username" placeholder="nume@exemplu.ro" required>
+            </div>
+            <div class="field">
+              <label for="password">Parolă</label>
+              <div class="password-wrap">
+                <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Introdu parola" required>
+                <button class="text-button" type="button" data-password-toggle aria-controls="password" aria-label="Afișează parola">Arată</button>
+              </div>
+            </div>
+            <button class="primary-button" type="submit" data-login-submit>Autentificare</button>
+          </form><p class="screen-role-status" id="login-status" role="status"></p>
+<nav class="login-links" aria-label="Ajutor pentru cont"><a class="quiet-button" href="DS-p35-forgot-password.html">Ai uitat parola?</a></nav>
+<div class="divider" aria-hidden="true">sau</div>
+<a class="secondary-button" href="DS-p35-register-demo.html">Creează un cont nou</a>
+</section>
+      <section class="panel" data-state="parola-schimbata" aria-labelledby="changed-title" hidden>
+        <h1 class="screen-title" id="changed-title" tabindex="-1" data-state-title>Parolă schimbată</h1>
+        <p class="feedback feedback--success" role="status">Toate sesiunile au fost închise. Autentifică-te cu parola nouă.</p>
+        <div class="account-actions"><a class="secondary-button" href="#login">Autentifică-te</a></div>
+      </section>
+    </div>
+  </main>
+
+</body>
+</html>

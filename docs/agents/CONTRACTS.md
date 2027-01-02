@@ -43,6 +43,10 @@
 - C-038 · Denumirile serviciului și sălii pentru recepție · provided
 - C-039 · Prezențe și numele participanților pentru personalul autorizat · provided
 - C-040 · Încasare și confirmarea versionată a anulării la recepție · provided
+- C-041 · Profilul contului autentificat · provided
+- C-042 · Cererea și confirmarea resetării parolei · provided
+- C-043 · Administrarea personalului și acceptarea invitațiilor · provided
+- C-044 · Transportul tranzacțional Brevo pentru test · external
 
 ### [Conversii](contracts/conversii.md)
 - C-013 · Simularea conversiei · provided
@@ -78,10 +82,11 @@ C-001 și D-005 rămân doar pentru istoricul prototipului local.
 
 ## C-004 · Înregistrarea publică a membrilor
 - **Status:** approved
-- **Confirmed:** 2026-12-13
 - **Interface:** POST /api/register primește nume, prenume, e-mail, parolă (minimum 12 caractere) și confirmarea parolei. Serverul validează concordanța parolelor, normalizează adresa și garantează unicitatea inclusiv pentru cereri concurente. Respinge alegerea rolului. Creează exclusiv MEMBER cu Argon2id, fără abonament automat. O adresă deja utilizată nu modifică acel cont. Răspunsul public nu dezvăluie existența adresei.
 - **Verificare conform D-010:** POST /api/verify-email confirmă explicit adresa înaintea primei autentificări a membrului nou. Tokenul este de unică folosință, valabil 60 de minute și păstrat doar ca hash. GET nu îl consumă. POST /api/resend-verification permite retrimiterea pentru conturile în așteptare. Accesul conturilor existente se păstrează.
-- **Evidence:** Planul Etapei 3 aprobat la 2026-12-13, D-007, D-010, D-014 și [macheta](../design/mocks/DS-p35-register.html). Rutele sunt planificate. Implementarea în server/app.js și consumul în src/main.jsx așteaptă confirmarea probei de livrare (Q-009).
+- **Mod demonstrativ:** D-087 limitează înregistrarea în mediul universitar la lista de adrese de test. Solicitarea validă pentru o adresă din afara listei primește același răspuns neutru, fără creare sau trimitere. Reemiterea și limitele de solicitare urmează D-086.
+- **Confirmed:** 2027-01-01
+- **Evidence:** Planul Etapei 3 aprobat la 2026-12-13 și completarea aprobată la 2027-01-01, D-007, D-010, D-014 și [macheta](../design/mocks/DS-p35-register.html). [Rute](../../server/accounts.js), [interfață](../../src/accounts/PublicAccounts.jsx) și [probe HTTP](../../test/accounts.api.test.js). [Proba Q-009 a trecut](../DEPLOY.md#probă-brevo--1-ianuarie-2027).
 
 ## C-005 · Catalogul public NOR
 - **Status:** approved
@@ -258,7 +263,7 @@ C-001 și D-005 rămân doar pentru istoricul prototipului local.
 
 ## C-039 · Prezențe și numele participanților pentru personalul autorizat
 - **Status:** approved
-- **Interface:** Păstrează emiterea, validarea QR, închiderea prezențelor, corecția și configurarea neprezentărilor din C-035. `GET /api/classes/:id/attendance` adaugă doar `firstName` și `lastName` pentru rol activ RECEPTIONIST în lista rezervărilor confirmate ale instanței. INSTRUCTOR desemnat păstrează aceeași proiecție, iar MANAGER păstrează forma existentă. Valorile sunt `null` până la etapa Conturi și personal, conform D-007. Recepția poate transmite tokenul citit prin camera dispozitivului sau scaner USB pe aceeași rută de check-in cu CSRF și idempotență.
+- **Interface:** Păstrează emiterea, validarea QR, închiderea prezențelor, corecția și configurarea neprezentărilor din C-035. `GET /api/classes/:id/attendance` adaugă doar `firstName` și `lastName` pentru rol activ RECEPTIONIST în lista rezervărilor confirmate ale instanței. INSTRUCTOR desemnat păstrează aceeași proiecție, iar MANAGER păstrează forma existentă. Valorile provin din profilul C-041 și pot rămâne `null` pentru conturile istorice. Recepția poate transmite tokenul citit prin camera dispozitivului sau scaner USB pe aceeași rută de check-in cu CSRF și idempotență.
 - **Evidence:** Aprobarea explicită a titularei, D-072 și D-073. [Proiecție și rute](../../server/attendance.js) și [teste HTTP](../../test/attendance.api.test.js).
 - **Confirmed:** 2026-12-31
 
@@ -268,10 +273,32 @@ C-001 și D-005 rămân doar pentru istoricul prototipului local.
 - **Evidence:** Aprobarea titularei pentru remedierea PR #35. [Tranzacție](../../server/reservations.js), [dialog](../../src/receptionist/ReceptionistSchedule.jsx), [probe PostgreSQL](../../test/payment-completion.api.test.js) și [probe Chromium](../../scripts/check-receptionist-ui.js).
 - **Confirmed:** 2027-01-01
 
+## C-041 · Profilul contului autentificat
+- **Status:** approved
+- **Interface:** Profilul propriu are o resursă separată de `GET /api/me` din C-003. Titularul consultă e-mailul, numele și prenumele, editează numele și prenumele și își schimbă parola conform D-086. E-mailul este fix. Personalul poate activa rolul MEMBER din profil fără comutarea implicită a rolului activ și fără abonament automat. Scrierile cer sesiune și CSRF. C-039 poate folosi numele nullable din profil în proiecțiile deja autorizate.
+- **Evidence:** D-007, D-086, [rutele](../../server/accounts.js), [profilul React](../../src/accounts/Profile.jsx) și [probele HTTP](../../test/accounts.api.test.js).
+- **Confirmed:** 2027-01-01
+
+## C-042 · Cererea și confirmarea resetării parolei
+- **Status:** approved
+- **Interface:** Cererea publică folosește e-mailul normalizat, este limitată și are răspuns neutru pentru o adresă validă. Confirmarea prin POST cere tokenul și parola nouă cu confirmare. GET nu consumă tokenul. Resetarea reușită aplică atomic parola nouă, consumul tokenului și invalidările din D-086. Resetarea nu activează contul și nu verifică adresa în locul C-004. Expedierea respectă D-087 și depinde de Q-009.
+- **Evidence:** D-010, D-014, D-086, D-087, [rutele](../../server/accounts.js) și [probele HTTP](../../test/accounts.api.test.js).
+- **Confirmed:** 2027-01-01
+
+## C-043 · Administrarea personalului și acceptarea invitațiilor
+- **Status:** approved
+- **Interface:** MANAGER activ consultă personalul și invitațiile, emite, reemite sau revocă invitații pentru roluri profesionale, retrage roluri și dezactivează ori reactivează conturi. Operațiile din sesiune cer CSRF, iar autorizarea se verifică din nou în tranzacția de scriere. Atribuirea rolului și consumul invitației sunt atomice. Persoana fără cont își stabilește parola. Titularul unui cont existent acceptă autentificat cu identitatea invitată, inclusiv fără rol activ. Acceptarea nu reactivează contul. D-009 și D-085 guvernează retragerea rolurilor și starea contului. Interfața avertizează asupra claselor viitoare afectate și cere confirmare explicită la autodezactivare.
+- **Evidence:** D-006–D-010, D-085, D-086, [rutele](../../server/staff.js), [interfața](../../src/manager/ManagerStaff.jsx) și [probele PostgreSQL](../../test/accounts.api.test.js).
+- **Confirmed:** 2027-01-01
+
 ## Consumed
 
 No consumed contracts recorded.
 
 ## External
 
-No application services identified.
+## C-044 · Transportul tranzacțional Brevo pentru test
+- **Status:** approved
+- **Interface:** Integrarea condiționată de Q-009 folosește API-ul tranzacțional Brevo și o cheie injectată la rulare. În mediul universitar trimite exclusiv la adresele de test permise de D-087. Pentru promovare și expirare, transportul folosește evenimente persistate și deduplicare persistentă. Rezultatul transportului nu modifică starea, termenul sau notificările interne din C-020, C-023 și C-025. Proba Q-009 a verificat separat acceptarea API și livrarea. Expeditorul afișat urmează limitarea D-088. [API Brevo](https://developers.brevo.com/reference/send-transac-email).
+- **Evidence:** D-010, D-070, D-076, D-087, D-088, [transportul](../../server/account-mail.js), [revendicarea evenimentelor](../../server/account-notifications.js) și [testul cu transport simulat](../../test/account-mail.test.js).
+- **Confirmed:** 2027-01-01

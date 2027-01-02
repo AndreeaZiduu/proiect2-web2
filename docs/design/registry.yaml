@@ -230,3 +230,179 @@ designs:
       - screens/DS-p35-receptionist.qr.light.1440x900.png
       - screens/DS-p35-receptionist.qr.light.320x720.png
       - screens/DS-p35-receptionist.qr.light.390x844.png
+  - id: DS-p35-login-accounts
+    kind: screen
+    status: implemented
+    approved_by: project owner
+    approved_at: 2027-01-01
+    source: ../../src/main.jsx
+    approved_mock: mocks/DS-p35-login-accounts.html
+    design_ref: DS-p35-login. Activează traseele către înregistrare și recuperare.
+    screenshots:
+      - screens/DS-p35-login-accounts.light.320x720.png
+      - screens/DS-p35-login-accounts.light.1440x900.png
+      - screens/DS-p35-login-accounts.dark.320x720.png
+      - screens/DS-p35-login-accounts.dark.1440x900.png
+    implementation_screenshots:
+      - screens/DS-p35-login-accounts.react.light.320x720.png
+      - screens/DS-p35-login-accounts.react.light.1440x900.png
+      - screens/DS-p35-login-accounts.react.dark.320x720.png
+      - screens/DS-p35-login-accounts.react.dark.1440x900.png
+  - id: DS-p35-register-demo
+    kind: screen
+    status: implemented
+    approved_by: project owner
+    approved_at: 2027-01-01
+    source: ../../src/accounts/PublicAccounts.jsx
+    approved_mock: mocks/DS-p35-register-demo.html
+    design_ref: DS-p35-register și C-004. Include informarea D-087 pentru modul demonstrativ.
+    screenshots:
+      - screens/DS-p35-register-demo.light.320x720.png
+      - screens/DS-p35-register-demo.light.1440x900.png
+      - screens/DS-p35-register-demo.dark.320x720.png
+      - screens/DS-p35-register-demo.dark.1440x900.png
+    implementation_screenshots:
+      - screens/DS-p35-register-demo.react.light.320x720.png
+      - screens/DS-p35-register-demo.react.light.1440x900.png
+      - screens/DS-p35-register-demo.react.dark.320x720.png
+      - screens/DS-p35-register-demo.react.dark.1440x900.png
+  - id: DS-p35-verify-email
+    kind: screen
+    status: implemented
+    approved_by: project owner
+    approved_at: 2027-01-01
+    source: ../../src/accounts/PublicAccounts.jsx
+    approved_mock: mocks/DS-p35-verify-email.html
+    design_ref: DS-p35-register, C-004 și D-086. Așteptare, retrimitere, confirmare și link indisponibil.
+    screenshots:
+      - screens/DS-p35-verify-email.light.320x720.png
+      - screens/DS-p35-verify-email.light.1440x900.png
+      - screens/DS-p35-verify-email.dark.320x720.png
+      - screens/DS-p35-verify-email.dark.1440x900.png
+    implementation_screenshots:
+      - screens/DS-p35-verify-email.react.light.320x720.png
+      - screens/DS-p35-verify-email.react.light.1440x900.png
+      - screens/DS-p35-verify-email.react.dark.320x720.png
+      - screens/DS-p35-verify-email.react.dark.1440x900.png
+  - id: DS-p35-forgot-password
+    kind: screen
+    status: implemented
+    approved_by: project owner
+    approved_at: 2027-01-01
+    source: ../../src/accounts/PublicAccounts.jsx
+    approved_mock: mocks/DS-p35-forgot-password.html
+    design_ref: DS-p35-login și C-042. Cerere și răspuns public neutru.
+    screenshots:
+      - screens/DS-p35-forgot-password.light.320x720.png
+      - screens/DS-p35-forgot-password.light.1440x900.png
+      - screens/DS-p35-forgot-password.dark.320x720.png
+      - screens/DS-p35-forgot-password.dark.1440x900.png
+    implementation_screenshots:
+      - screens/DS-p35-forgot-password.react.light.320x720.png
+      - screens/DS-p35-forgot-password.react.light.1440x900.png
+      - screens/DS-p35-forgot-password.react.dark.320x720.png
+      - screens/DS-p35-forgot-password.react.dark.1440x900.png
+  - id: DS-p35-reset-password
+    kind: screen
+    status: implemented
+    approved_by: project owner
+    approved_at: 2027-01-01
+    source: ../../src/accounts/PublicAccounts.jsx
+    approved_mock: mocks/DS-p35-reset-password.html
+    design_ref: DS-p35-login și C-042. Parolă nouă, succes și link indisponibil.
+    screenshots:
+      - screens/DS-p35-reset-password.light.320x720.png
+      - screens/DS-p35-reset-password.light.1440x900.png
+      - screens/DS-p35-reset-password.dark.320x720.png
+      - screens/DS-p35-reset-password.dark.1440x900.png
+    implementation_screenshots:
+      - screens/DS-p35-reset-password.react.light.320x720.png
+      - screens/DS-p35-reset-password.react.light.1440x900.png
+      - screens/DS-p35-reset-password.react.dark.320x720.png
+      - screens/DS-p35-reset-password.react.dark.1440x900.png
+  - id: DS-p35-accept-invitation
+    kind: screen
+    status: implemented
+    approved_by: project owner
+    approved_at: 2027-01-02
+    source: ../../src/accounts/PublicAccounts.jsx
+    approved_mock: mocks/DS-p35-accept-invitation.html
+    design_ref: DS-p35-register și C-043. Cont nou, cont existent și invitație indisponibilă. Autentificare compactă cu revenire la crearea contului invitat.
+    screenshots:
+      - screens/DS-p35-accept-invitation.light.320x720.png
+      - screens/DS-p35-accept-invitation.light.1440x900.png
+      - screens/DS-p35-accept-invitation.dark.320x720.png
+      - screens/DS-p35-accept-invitation.dark.1440x900.png
+      - screens/DS-p35-accept-invitation.login-cont-nou.light.320x720.png
+      - screens/DS-p35-accept-invitation.login-cont-nou.light.1440x900.png
+      - screens/DS-p35-accept-invitation.login-cont-nou.dark.320x720.png
+      - screens/DS-p35-accept-invitation.login-cont-nou.dark.1440x900.png
+    implementation_screenshots:
+      - screens/DS-p35-accept-invitation.react.light.320x720.png
+      - screens/DS-p35-accept-invitation.react.light.1440x900.png
+      - screens/DS-p35-accept-invitation.react.dark.320x720.png
+      - screens/DS-p35-accept-invitation.react.dark.1440x900.png
+      - screens/DS-p35-accept-invitation.login-cont-nou.react.light.320x720.png
+      - screens/DS-p35-accept-invitation.login-cont-nou.react.light.1440x900.png
+      - screens/DS-p35-accept-invitation.login-cont-nou.react.dark.320x720.png
+      - screens/DS-p35-accept-invitation.login-cont-nou.react.dark.1440x900.png
+  - id: DS-p35-profile
+    kind: screen
+    status: implemented
+    approved_by: project owner
+    approved_at: 2027-01-01
+    source: ../../src/accounts/Profile.jsx
+    approved_mock: mocks/DS-p35-profile.html
+    design_ref: Antetul editorial AMA Pilates și C-041. Date, parolă și roluri.
+    screenshots:
+      - screens/DS-p35-profile.light.320x720.png
+      - screens/DS-p35-profile.light.1440x900.png
+      - screens/DS-p35-profile.dark.320x720.png
+      - screens/DS-p35-profile.dark.1440x900.png
+    implementation_screenshots:
+      - screens/DS-p35-profile.react.light.320x720.png
+      - screens/DS-p35-profile.react.light.1440x900.png
+      - screens/DS-p35-profile.react.dark.320x720.png
+      - screens/DS-p35-profile.react.dark.1440x900.png
+  - id: DS-p35-manager-staff
+    kind: screen
+    status: implemented
+    approved_by: project owner
+    approved_at: 2027-01-02
+    source: ../../src/manager/ManagerStaff.jsx
+    approved_mock: mocks/DS-p35-manager-staff.html
+    design_ref: DS-p35-manager-editorial-final, C-043 și D-085. Echipă, invitații și confirmări administrative. Confirmările de retrimitere și revocare identifică adresa și rolul invitației.
+    screenshots:
+      - screens/DS-p35-manager-staff.light.320x720.png
+      - screens/DS-p35-manager-staff.light.1440x900.png
+      - screens/DS-p35-manager-staff.dark.320x720.png
+      - screens/DS-p35-manager-staff.dark.1440x900.png
+      - screens/DS-p35-manager-staff.confirmare.light.320x720.png
+      - screens/DS-p35-manager-staff.confirmare.light.1440x900.png
+      - screens/DS-p35-manager-staff.confirmare.dark.320x720.png
+      - screens/DS-p35-manager-staff.confirmare.dark.1440x900.png
+      - screens/DS-p35-manager-staff.retrimitere.light.320x720.png
+      - screens/DS-p35-manager-staff.retrimitere.light.1440x900.png
+      - screens/DS-p35-manager-staff.retrimitere.dark.320x720.png
+      - screens/DS-p35-manager-staff.retrimitere.dark.1440x900.png
+      - screens/DS-p35-manager-staff.revocare.light.320x720.png
+      - screens/DS-p35-manager-staff.revocare.light.1440x900.png
+      - screens/DS-p35-manager-staff.revocare.dark.320x720.png
+      - screens/DS-p35-manager-staff.revocare.dark.1440x900.png
+    implementation_screenshots:
+      - screens/DS-p35-manager-staff.react.light.320x720.png
+      - screens/DS-p35-manager-staff.react.light.1440x900.png
+      - screens/DS-p35-manager-staff.react.dark.320x720.png
+      - screens/DS-p35-manager-staff.react.dark.1440x900.png
+      - screens/DS-p35-manager-staff.confirmare.react.light.320x720.png
+      - screens/DS-p35-manager-staff.confirmare.react.light.1440x900.png
+      - screens/DS-p35-manager-staff.confirmare.react.dark.320x720.png
+      - screens/DS-p35-manager-staff.confirmare.react.dark.1440x900.png
+      - screens/DS-p35-manager-staff.retrimitere.react.light.320x720.png
+      - screens/DS-p35-manager-staff.retrimitere.react.light.1440x900.png
+      - screens/DS-p35-manager-staff.retrimitere.react.dark.320x720.png
+      - screens/DS-p35-manager-staff.retrimitere.react.dark.1440x900.png
+      - screens/DS-p35-manager-staff.revocare.react.light.320x720.png
+      - screens/DS-p35-manager-staff.revocare.react.light.1440x900.png
+      - screens/DS-p35-manager-staff.revocare.react.dark.320x720.png
+      - screens/DS-p35-manager-staff.revocare.react.dark.1440x900.png

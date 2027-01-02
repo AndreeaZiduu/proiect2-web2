@@ -39,6 +39,34 @@ the member booking UI and the instructor workspace. Express and PostgreSQL own a
 5. Argon2id replaces legacy scrypt on successful login (D-014). AccountRole stores distinct grants. The active role belongs to the session, shared across tabs. Each authenticated request resolves current grants from PostgreSQL. Revocation clears affected selections and disabling deletes all sessions through database triggers. Business routes still need their own permission checks (Q-014).
 6. Manager and member components call same-origin APIs through `src/studio/http.js`. Writes fetch a CSRF token and use idempotency keys where the API contract requires them. The browser presents server results and does not calculate eligibility, consumption or refunds. MANAGER-only roster reads include member email; other active roles receive the existing response shape (C-021, C-026).
 
+## Conturi, personal și transport tranzacțional
+
+`server/accounts.js` implementează C-004, C-041 și C-042. Migrarea
+`20270101000000_accounts_and_staff` adaugă numele nullable, un indicator de
+verificare necesară și data verificării. Conturilor istorice nu li se
+atribuie o dată fictivă. Tokenurile sunt asociate unui scop și persistate
+ca hash. Scrierile referitoare la parolă blochează contul în tranzacție
+și șterg sesiunile și tokenurile de resetare. Loginul și noile operații
+costisitoare de parolă împart limita de patru operații pe proces.
+
+`server/staff.js` aplică C-043. O blocare PostgreSQL la nivel de tranzacție
+serializează scrierile de personal și comanda de inițializare a primului
+MANAGER. După blocare, serverul recitește rolul, sesiunea și starea
+operatorului. Conturile de personal rămân administrabile după retragerea
+ultimului rol profesional. Orarul păstrează aparițiile existente și
+folosește regulile C-021 pentru eligibilitatea alocărilor noi.
+
+`server/account-mail.js` verifică destinatarii înainte de orice apel Brevo.
+Pentru verificare și resetare, serverul pornește trimiterea numai după commit.
+Solicitarea publică nu așteaptă răspunsul transportului. `server/account-notifications.js`
+revendică persistent și atomic evenimentele eligibile de promovare sau expirare
+din aceleași tabele folosite pentru notificările interne. Revendicarea se
+confirmă înaintea apelului extern, astfel încât două instanțe și o repornire
+să nu emită a doua cerere pentru același eveniment. Un proces întrerupt
+între revendicare și apel poate lăsa e-mailul netrimis. Notificarea internă
+rămâne disponibilă. Joburile programează e-mail doar când transportul este configurat.
+Nicio notificare istorică nu intră automat în coadă la migrare.
+
 ## Catalog și activare · D-022–D-024
 
 După migrare, comanda `npm run db:seed-catalog` încarcă în baza indicată de DATABASE_URL cele două servicii și cele opt opțiuni NOR din [PLANS.md](../../PLANS.md). Este o operație explicită, într-o singură tranzacție. Cheile stabile previn duplicatele. La repetare se inserează doar pozițiile lipsă. Prețurile modificate rămân intacte. Comanda separată `npm run db:seed-academic-catalog` folosește serviciile existente și adaugă numai ofertele academice lipsă. Migrările nu rulează aceste comenzi.

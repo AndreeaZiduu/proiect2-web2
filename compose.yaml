@@ -23,6 +23,10 @@ services:
       DATABASE_URL: postgresql://p35:${P35_LOCAL_DB_PASSWORD:?Set P35_LOCAL_DB_PASSWORD}@db:5432/p35
       APP_ORIGIN: http://localhost:3000
       AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET}
+      P35_DEMO_MODE: ${P35_DEMO_MODE:-true}
+      P35_TEST_EMAILS: ${P35_TEST_EMAILS:-}
+      BREVO_SENDER_EMAIL: ${BREVO_SENDER_EMAIL:-}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
     command: ["sh", "-c", "npm run db:migrate && exec node server/index.js"]
     ports:
       - "127.0.0.1:3000:3000"

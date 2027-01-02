@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Profil · AMA Pilates</title>
+  <link rel="stylesheet" href="ama-mock.css">
+  <link rel="stylesheet" href="member-editorial.css">
+  <link rel="stylesheet" href="ama-editorial.css">
+  <link rel="stylesheet" href="manager-editorial.css">
+  <link rel="stylesheet" href="ama-editorial-final.css">
+  <link rel="stylesheet" href="accounts.css">
+  <script src="ama-mock.js" defer></script>
+  <script src="accounts.js" defer></script>
+</head>
+<body class="manager editorial-account">
+  <a class="skip-link" href="#main">Sari la conținut</a>
+<header class="studio-header">
+    <div class="frame header-inner">
+      <a class="brand" href="DS-p35-manager-editorial-final.html#orar" aria-label="AMA Pilates, orarul studioului">
+        <span class="brand-ama" aria-hidden="true">ama</span><span class="brand-pilates" aria-hidden="true">PILATES</span>
+      </a>
+      <nav class="studio-nav" aria-label="Navigare principală">
+        <a href="DS-p35-manager-editorial-final.html#orar"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h2m4 0h2"/></svg>Orar</a>
+        <a href="DS-p35-manager-editorial-final.html#membri"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/></svg>Membri</a>
+        <a href="DS-p35-manager-editorial-final.html#finante"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/></svg>Finanțe</a>
+        <a href="DS-p35-manager-editorial-final.html#studio"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M6 20V9l6-5 6 5v11m-8 0v-6h4v6"/></svg>Studio</a>
+      </nav>
+      <div class="account">
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Schimbă tema" aria-pressed="false">
+          <span class="theme-icons" aria-hidden="true">
+            <svg class="theme-icon theme-icon--sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg>
+            <svg class="theme-icon theme-icon--moon" viewBox="0 0 24 24"><path d="M20.2 15.4A8.5 8.5 0 0 1 8.6 3.8 8.5 8.5 0 1 0 20.2 15.4Z"/></svg>
+          </span>
+          <span class="sr-only" data-theme-label>Light</span>
+        </button>
+        <details class="account-menu">
+          <summary class="button secondary">Manager <span aria-hidden="true">⌄</span></summary>
+          <div class="account-panel">
+            <a class="button" href="DS-p35-role-selection.html">Schimbă rolul</a>
+            <a class="button" href="DS-p35-profile.html">Profil</a>
+            <a class="button" href="DS-p35-login-accounts.html">Deconectare</a>
+          </div>
+        </details>
+      </div>
+    </div>
+  </header>
+  <main class="frame manager-main" id="main">
+    <section class="manager-hero" aria-labelledby="page-title">
+      <div class="manager-intro"><p class="studio-label">AMA Pilates Studio</p>
+        <h1 id="page-title">Profil</h1>
+
+      </div>
+      <figure><img src="../assets/ama-pilates-studio.png" alt=""></figure>
+    </section>
+
+    <p id="profile-status" class="feedback feedback--success" role="status" tabindex="-1"></p>
+    <div class="profiles-grid manager-page">
+      <section class="pane" aria-labelledby="identity-title">
+        <h2 id="identity-title">Datele contului</h2>
+        <form class="editorial-form" data-preview-form data-next="" data-busy="Se procesează…" data-feedback="profile-status" data-message="Datele au fost salvate.">
+<div class="field">
+  <label for="profile-family">Nume</label>
+  <input id="profile-family" type="text" autocomplete="off" value="Demo" required>
+</div><div class="field">
+  <label for="profile-given">Prenume</label>
+  <input id="profile-given" type="text" autocomplete="off" value="Manager" required>
+</div><div class="field">
+  <label for="profile-email">E-mail</label>
+  <input id="profile-email" type="email" autocomplete="email" class="field-wide" value="manager@example.test" readonly required>
+</div><div class="actions"><button type="submit" class="button primary">Salvează datele</button></div>
+</form>
+      </section>
+      <section class="pane" aria-labelledby="password-title">
+        <h2 id="password-title">Schimbă parola</h2>
+        <p class="small muted">După salvare, toate sesiunile se închid.</p>
+        <form class="editorial-form" data-preview-form data-next="DS-p35-login-accounts.html#parola-schimbata" data-busy="Se procesează…" >
+<div class="field">
+  <label for="current">Parolă curentă</label>
+  <input id="current" type="password" autocomplete="current-password"  required>
+</div><div class="field">
+  <label for="profile-new">Parolă nouă</label>
+  <input id="profile-new" type="password" autocomplete="new-password"  required>
+</div>
+<div class="field">
+  <label for="profile-confirm">Confirmă parola</label>
+  <input id="profile-confirm" type="password" autocomplete="new-password"  required>
+</div><div class="actions"><button type="submit" class="button primary">Schimbă parola</button></div>
+</form>
+      </section>
+      <section class="pane" aria-labelledby="roles-title">
+        <h2 id="roles-title">Rolurile contului</h2>
+        <p class="people-meta"><span class="badge warm">Manager · activ</span></p>
+        <p class="small muted">Poți activa rolul Membru pe același cont.</p>
+        <form class="confirm-actions" data-preview-form data-next="" data-busy="Se procesează…" data-feedback="profile-status" data-message="Rolul Membru este disponibil. Poți schimba rolul din meniul contului.">
+<button type="submit" class="button secondary">Activează rolul Membru</button>
+</form>
+      </section>
+    </div>
+    <details class="state-gallery"><summary>Stări pentru revizuire</summary><div class="state-grid">
+<article class="state-card"><h2>Parolă curentă incorectă</h2><p class="feedback feedback--error" role="alert">Parola curentă este incorectă. Verific-o și încearcă din nou.</p></article>
+<article class="state-card"><h2>Eroare de salvare</h2><p class="feedback feedback--error" role="alert">Datele nu au fost salvate. Încearcă din nou.</p></article>
+</div></details>
+
+  </main>
+</body>
+</html>

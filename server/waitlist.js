@@ -58,11 +58,12 @@ async function eligibleForNewOffer(tx, occurrence, entry, policy, now) {
   return !await advanceBookingBlocked(tx, entry.memberId, now) && await eligibleForOffer(tx, occurrence, entry, policy);
 }
 
-async function changeEntry(tx, entry, occurrence, now, status, extra = {}) {
+async function changeEntry(tx, entry, occurrence, now, status, extra = {}, emailPending = false) {
   const pending = active.includes(status);
   return tx.waitlistEntry.update({ where: { id: entry.id }, data: {
     status, closedAt: pending ? null : now, ...extra, notices: { create: {
       kind: status, createdAt: now, classStartsAt: occurrence.startsAt, expiresAt: extra.expiresAt ?? entry.expiresAt,
+      emailPending,
     } },
   } });
 }
@@ -175,7 +176,7 @@ export async function reconcileWaitlistScheduleChange(tx, previous, proposed, bo
   }
 }
 
-async function promoteOccurrence(db, occurrenceId, clock) {
+async function promoteOccurrence(db, occurrenceId, clock, queueEmail) {
   return db.$transaction(async tx => {
     const candidates = await activeEntries(tx, occurrenceId);
     if (!candidates.length) return 0;
@@ -200,7 +201,7 @@ async function promoteOccurrence(db, occurrenceId, clock) {
       const offeredAt = clock();
       const expiresAt = offerDeadline(settings, offeredAt, occurrence.startsAt);
       if (!expiresAt) break;
-      await changeEntry(tx, entry, occurrence, offeredAt, 'OFFERED', { offeredAt, expiresAt });
+      await changeEntry(tx, entry, occurrence, offeredAt, 'OFFERED', { offeredAt, expiresAt }, queueEmail);
       count++;
       remaining--;
     }
@@ -208,17 +209,17 @@ async function promoteOccurrence(db, occurrenceId, clock) {
   }, txOptions);
 }
 
-export async function runWaitlistJob(db, clock = () => new Date()) {
+export async function runWaitlistJob(db, clock = () => new Date(), { queueEmail = false } = {}) {
   const occurrences = await db.waitlistEntry.findMany({
     where: { status: { in: active } }, distinct: ['occurrenceId'], select: { occurrenceId: true },
   });
   let promoted = 0;
-  for (const { occurrenceId } of occurrences) promoted += await promoteOccurrence(db, occurrenceId, clock);
+  for (const { occurrenceId } of occurrences) promoted += await promoteOccurrence(db, occurrenceId, clock, queueEmail);
   return promoted;
 }
 
-export function startWaitlistJob(db, log = console, interval = 2000) {
-  return startRecurringJob(() => runWaitlistJob(db),
+export function startWaitlistJob(db, log = console, interval = 2000, options) {
+  return startRecurringJob(() => runWaitlistJob(db, undefined, options),
     error => log.error('P35 waitlist job failed', error.code ?? error.name), interval);
 }
 

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { StudioHeader } from '../studio/Editorial.jsx';
+import Profile, { ProfileHeading } from '../accounts/Profile.jsx';
 import { useManagerData as useData } from '../manager/ManagerData.jsx';
 import ReceptionistSchedule from './ReceptionistSchedule.jsx';
 import { ReceptionistCatalog, ReceptionistMembers } from './ReceptionistMembers.jsx';
@@ -16,6 +17,7 @@ const pages = {
 
 function pageFromHash() {
   const hash = window.location.hash.slice(1);
+  if (hash === 'profil') return 'profil';
   return Object.hasOwn(pages, hash) ? hash : 'orar';
 }
 
@@ -35,7 +37,7 @@ export default function ReceptionistWorkspace({ theme, busy, error, onLogout, on
   }, []);
 
   useEffect(() => {
-    title.current.focus({ preventScroll: true });
+    title.current?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }, [page]);
 
@@ -45,7 +47,7 @@ export default function ReceptionistWorkspace({ theme, busy, error, onLogout, on
       <svg className="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d={icon} /></svg>{label}
     </a>)}
   </nav>;
-  return <div className="editorial-studio receptionist">
+  return <div className={'editorial-studio receptionist' + (page === 'profil' ? ' manager-editorial' : '')}>
     <a className="skip-link" href="#main" onClick={event => {
       event.preventDefault();
       main.current.focus({ preventScroll: true });
@@ -55,13 +57,13 @@ export default function ReceptionistWorkspace({ theme, busy, error, onLogout, on
       onLogout={onLogout} onChangeRole={onChangeRole} />
     <main id="main" ref={main} tabIndex={-1} className="frame reception-main">
       {error && <p className="inline-message error" role="alert">{error}</p>}
-      <div className="reception-heading">
+      {page === 'profil' ? <><ProfileHeading /><Profile /></> : <><div className="reception-heading">
         <h1 id="title" ref={title} tabIndex={-1}>{pages[page][1]}</h1>
         <p className="muted">{pages[page][2]}</p>
       </div>
       {page === 'orar' && <ReceptionistSchedule catalog={catalog} />}
       {page === 'membri' && <ReceptionistMembers activationOperations={activationOperations} catalog={catalog} reloadCatalog={reload} />}
-      {page === 'catalog' && <ReceptionistCatalog catalog={catalog} reload={reload} />}
+      {page === 'catalog' && <ReceptionistCatalog catalog={catalog} reload={reload} />}</>}
     </main>
   </div>;
 }

@@ -6,7 +6,7 @@ Baza locală este http://localhost:3000. Pe [live](https://p35-pilates.duckdns.o
 |---|---|---|
 | GET /health | 200 `{"status":"ok"}` după interogarea PostgreSQL | 503 `{"status":"unavailable"}` |
 | GET /api/csrf | 200 `{"token":"<token>"}` și cookie __Host-p35-csrf semnat, 15 minute | 500 la eroare internă |
-| POST /api/login | 200 `{"authenticated":true}` și cookie __Host-p35-session, 8 ore | 400 date invalide, 401 credențiale greșite, 403 origine sau CSRF invalid, 429 după 10 încercări nereușite în 15 minute pe IP (autentificările reușite nu consumă cota și nu șterg eșecurile anterioare) sau când procesul are deja patru autentificări în curs |
+| POST /api/login | 200 `{"authenticated":true}` și cookie __Host-p35-session, 8 ore | 400 date invalide, 401 credențiale greșite, 403 origine sau CSRF invalid, 429 după 10 încercări nereușite în 15 minute pe IP (autentificările reușite nu consumă cota și nu șterg eșecurile anterioare) sau când procesul are deja patru operații costisitoare de parolă în curs |
 | GET /api/me | 200 `{"email":"<adresa contului>"}` | 401 pentru sesiune absentă, invalidă sau expirată |
 
 ## Exemplu de autentificare în browser
@@ -41,6 +41,76 @@ Toate cererile de mai jos cer sesiunea din cookie. O sesiune absentă, expirată
 Valorile posibile sunt MEMBER, INSTRUCTOR, RECEPTIONIST și MANAGER. La login, un singur rol se activează automat. Cu mai multe roluri se cere o nouă selecție la fiecare login. Fără rol activ nu există acces la operațiile de studio. Identitatea și lista de roluri rămân accesibile.
 
 Taburile cu același cookie folosesc ultima selecție confirmată de server. Recitește GET /api/me/roles când tabul redevine activ. Sesiunile distincte aleg independent. Retragerea anulează selecția rolului respectiv în toate sesiunile. Dezactivarea contului invalidează toate sesiunile.
+
+## Conturi, verificare și recuperare · C-004 și C-042
+
+Cererile POST folosesc Origin și CSRF. `GET /api/account-options` întoarce
+`{ "demoMode": true }` în modul demonstrativ. Cererile eligibile ca formă de
+înregistrare, retrimitere și recuperare primesc același `202 {"accepted":true}`.
+`429` aplică limite per IP și per adresă. Răspunsul public nu dezvăluie dacă
+există cont ori dacă s-a trimis un e-mail. În modul demonstrativ, un destinatar
+din afara listei nu primește e-mail și nu i se creează cont.
+
+| POST | Corp JSON | Succes |
+|---|---|---|
+| `/api/register` | `{ "email": "<e-mail>", "firstName": "<prenume>", "lastName": "<nume>", "password": "<parolă>", "confirmation": "<parolă>" }` | 202 |
+| `/api/resend-verification`, `/api/forgot-password` | `{ "email": "<e-mail>" }` | 202 |
+| `/api/verify-email` | `{ "token": "<token>" }` | 204 |
+| `/api/reset-password` | `{ "token": "<token>", "password": "<parolă>", "confirmation": "<parolă>" }` | 204 |
+
+Parolele noi au minimum 12 caractere. Verificarea expiră după 60 de minute,
+resetarea după 30. Reemiterea înlocuiește tokenul anterior. Linkurile folosesc
+`APP_ORIGIN` și transportă tokenul în fragment. Încărcarea paginii nu consumă
+tokenul. Confirmarea explicită o face în tranzacția de scriere. Un link indisponibil
+produce `409 LINK_UNAVAILABLE`. Resetarea anulează toate sesiunile și linkurile
+rămase de resetare. Conturile istorice își păstrează accesul.
+
+## Profilul propriu · C-041
+
+Rutele cer sesiune. Scrierile cer și Origin și CSRF. `GET /api/me/profile` întoarce
+`{ email, firstName, lastName, roles, activeRole }`. Citirea C-003 rămâne disponibilă
+pe `GET /api/me`.
+
+| POST | Corp | Succes |
+|---|---|---|
+| `/api/me/profile` | `{ firstName, lastName }` | 204 |
+| `/api/me/profile/password` | `{ currentPassword, password, confirmation }` | 204 și invalidarea tuturor sesiunilor și linkurilor de resetare |
+| `/api/me/profile/member` | `{}` | 204 pentru personalul autorizat, fără comutarea rolului activ |
+
+## Personal și invitații · C-043
+
+`GET /api/staff` întoarce `{ staff, invitations }` pentru MANAGER activ.
+Rândurile includ rolurile, starea, marcajul contului propriu și numărul claselor
+viitoare alocate. Scrierile administrative cer aceeași permisiune, Origin și CSRF.
+
+| POST | Corp | Succes |
+|---|---|---|
+| `/api/staff/invitations` | `{ email, role }` cu un rol profesional | 201, invitația și `deliveryAccepted` |
+| `/api/staff/invitations/:id/reissue` | `{}` | 200, invitația actualizată și `deliveryAccepted` |
+| `/api/staff/invitations/:id/revoke` | `{}` | 204 |
+| `/api/staff/:id/revoke-role` | `{ role }` cu un rol profesional | 204 |
+| `/api/staff/:id/disable` | `{}` sau `{ "confirmSelf":true }` pentru contul propriu | 204 |
+| `/api/staff/:id/enable` | `{}` | 204 |
+
+`409 LAST_MANAGER` protejează ultimul manager activ. `409 SELF_MANAGER_ROLE`
+refuză retragerea propriului rol MANAGER. Un instructor retras ori dezactivat nu
+apare la alocări noi. Clasele deja alocate și rezervările se păstrează.
+
+`POST /api/staff/invitations/inspect` primește `{ token }` și răspunde cu
+`{ role, expiresAt, mode }`. Modurile sunt `NEW`, `LOGIN`, `EXISTING` și
+`WRONG_ACCOUNT`. `POST /api/staff/invitations/accept` acceptă `{ token }` de
+la titularul autentificat, inclusiv fără rol activ. Pentru un cont nou,
+cererea include numele, prenumele, parola și confirmarea. Succesul este 204.
+Ambele rute cer Origin și CSRF. Invitația expiră în 48 de ore. Reemiterea și
+revocarea invalidează linkul anterior.
+
+## Livrarea controlată · C-044
+
+Căile externe verifică lista exactă de test. Câmpul `deliveryAccepted` confirmă
+doar acceptarea cererii de către Brevo. Furnizorul și primirea în inbox au fost
+verificate separat în [proba Q-009](docs/DEPLOY.md#probă-brevo--1-ianuarie-2027).
+Jobul revendică persistent o singură încercare pe eveniment eligibil. Un rezultat
+ambiguu nu este retrimis automat. Ofertele și reminderele interne rămân disponibile.
 
 ## C-005 · Catalogul public NOR
 

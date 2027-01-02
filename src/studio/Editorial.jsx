@@ -32,6 +32,7 @@ export function StudioHeader({ role, theme, busy, onLogout, onChangeRole, naviga
           <div className="account-panel" onClick={event => {
             if (event.target.closest('a[href^="#"]')) closeMenu();
           }}>
+            <a className="button" href="#profil">Profil</a>
             {accountLinks}
             {onChangeRole && <button className="button" type="button" disabled={busy}
               onClick={() => { closeMenu(); onChangeRole(); }}>Schimbă rolul</button>}
@@ -43,7 +44,7 @@ export function StudioHeader({ role, theme, busy, onLogout, onChangeRole, naviga
   </header>;
 }
 
-export function StudioDialog({ onDismiss, children, titleId = 'dialog-title' }) {
+export function StudioDialog({ onDismiss, children, titleId = 'dialog-title', descriptionId }) {
   const dialog = useRef(null);
 
   useEffect(() => {
@@ -52,7 +53,7 @@ export function StudioDialog({ onDismiss, children, titleId = 'dialog-title' }) 
     return () => { if (element.open) element.close(); };
   }, []);
 
-  return <dialog ref={dialog} aria-labelledby={titleId} onKeyDown={event => trapDialogTab(event, dialog.current)} onCancel={event => { event.preventDefault(); onDismiss(); }}>
+  return <dialog ref={dialog} aria-labelledby={titleId} aria-describedby={descriptionId} onKeyDown={event => trapDialogTab(event, dialog.current)} onCancel={event => { event.preventDefault(); onDismiss(); }}>
     <div className="dialog-shell">
       <div className="dialog-close">
         <button type="button" className="button icon secondary" aria-label="Închide dialogul" onClick={onDismiss}>×</button>

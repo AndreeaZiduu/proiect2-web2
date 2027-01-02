@@ -1,0 +1,41 @@
+/* Drafts for Conturi și personal, using the existing AMA Pilates tokens. */
+[hidden] { display: none !important; }
+.account-flow .screen-inner, .account-flow .field, .account-flow input { min-width: 0; }
+.account-flow .screen { padding-block: var(--space-4); }
+.account-flow .panel .feedback { text-align: start; }
+.account-flow .screen-role-status:empty { display: none; }
+.account-flow .login-links { align-items: center; }
+.account-flow .account-actions { display: grid; gap: var(--space-2); margin-block-start: var(--space-6); }
+.account-flow .names, .profiles-grid { display: grid; gap: var(--space-3); }
+.account-flow .demo-note { margin: 0; font-size: var(--type-small); text-align: start; }
+.account-flow .screen-intro, .account-address, .people-row > * { overflow-wrap: anywhere; }
+.editorial-account .manager-main { padding-block-end: var(--space-16); }
+.editorial-account .section-head { margin-block-end: var(--space-3); }
+.editorial-account .profiles-grid > .pane { min-width: 0; align-self: start; }
+.editorial-account .pane h2 { margin: 0; }
+.editorial-account .pane > .editorial-form { margin-block-start: var(--space-4); }
+.editorial-account .people-tabs { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block-end: var(--space-4); }
+.editorial-account .people-tabs [aria-current] { background: var(--accent-soft); border-color: var(--accent); }
+.editorial-account .people-list { list-style: none; margin: 0; padding: 0; }
+.editorial-account .people-row { display: grid; align-items: center; gap: var(--space-2) var(--space-4); padding-block: var(--space-3); }
+.editorial-account .people-row + .people-row { border-top: var(--line) solid var(--card-edge); }
+.editorial-account .people-row > p, .editorial-account .people-row h3 { margin: 0; }
+.editorial-account .people-row .actions { justify-content: start; }
+.editorial-account .people-state { justify-self: start; }
+.editorial-account .people-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-block: var(--space-1); }
+.editorial-account .people-warning { border-inline-start: var(--accent-line) solid var(--olive); padding: var(--space-3); background: var(--surface-subtle); }
+.editorial-account .confirm-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.editorial-account .dialog-shell .dialog-body h2 { padding-inline-end: var(--target); }
+.editorial-account .dialog-body form { display: grid; gap: var(--space-3); }
+.editorial-account .editorial-form label { min-width: 0; }
+.editorial-account .editorial-form input[readonly] { background: var(--surface-subtle); }
+.editorial-account .feedback:empty { display: none; }
+@media (min-width: 48rem) {
+  .account-flow .names, .profiles-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .editorial-account .people-row { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) max-content; }
+  .editorial-account .people-row .actions { justify-content: end; }
+}
+@media (max-width: 23rem) {
+  .account-flow .theme-toggle { right: var(--space-2); }
+  .account-flow .login-form { gap: var(--space-2); margin-top: var(--space-4); }
+}

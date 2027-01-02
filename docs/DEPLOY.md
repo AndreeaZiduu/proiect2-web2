@@ -1,5 +1,40 @@
 # P35 — Deploy de producție
 
+## Probă Brevo · 1 ianuarie 2027
+
+Titulara a efectuat o singură trimitere sintetică la 19:59 către un inbox
+de test autorizat. Brevo a răspuns HTTP 201 și a returnat un identificator
+de mesaj. În Transactional Logs au apărut evenimentele Sent, Delivered și
+First opening. Titulara a confirmat primirea direct în inbox.
+
+Expeditorul universitar este verificat în Brevo. DMARC este configurat,
+domeniul facultății nu este autentificat în Brevo, iar semnătura DKIM
+este implicită. Destinatarul a văzut numele AMA Pilates și adresa
+rescrisă automat de Brevo pe domeniul `brevosend.com`. Titulara a acceptat
+această limitare pentru etapa universitară. Cheia raportată are valabilitate
+de un an, acces Restricted și opțiunea Transactional email — All.
+Pentru această categorie, contul afișează opțiunile None, Read și All.
+
+Proba confirmă fezabilitatea transportului în condițiile Q-009 și D-088.
+Integrarea aplicației a fost [verificată local cu transport
+simulat](REQUIREMENTS.md#conturi-și-personal--verificare-locală).
+Activarea și verificarea fluxurilor aplicației în producție rămân deschise.
+O nouă trimitere reală cere aprobare.
+
+### Configurarea Brevo înaintea activării în producție
+
+După aprobarea operațională, păstrează `P35_DEMO_MODE=true` și setează
+`P35_TEST_EMAILS` la lista explicită de inboxuri de test autorizate,
+separate prin virgulă. Setează `BREVO_SENDER_EMAIL` la adresa universitară
+verificată și injectează `BREVO_API_KEY` prin configurația protejată a
+serverului. Dacă se folosește fișierul `.env` al serviciului, păstrează
+permisiunile `600`. Verifică prezența variabilelor fără a afișa valorile.
+Compose definește `APP_ORIGIN=https://p35-pilates.duckdns.org`.
+
+Înaintea migrării, fă backupul manual PostgreSQL și verifică restaurarea
+într-o instanță izolată. Verificarea livrării din aplicația instalată se face
+doar după aprobarea trimiterii și confirmarea inboxului de test.
+
 ## PR #35 · Integrare și deploy RECEPTIONIST · 1 ianuarie 2027
 
 [PR #35](https://github.com/AndreeaZiduu/proiect2-web2/pull/35) a intrat în

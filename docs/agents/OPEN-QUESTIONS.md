@@ -17,7 +17,7 @@
 - Q-006 · Poate aceeași persoană să îndeplinească simultan mai multe roluri? · _answered_
 - Q-007 · Cine poate atribui, modifica sau retrage roluri? · _answered_
 - Q-008 · Există o ierarhie sau moștenire a permisiunilor între roluri? · _answered_
-- Q-009 · Este fezabil un furnizor gratuit de e-mail? · _investigating_
+- Q-009 · Este fezabil un furnizor gratuit de e-mail? · _answered_
 - Q-010 · Unde se află enunțul și laboratoarele originale? · _answered_
 - Q-011 · Care este orarul real și cum se gestionează excepțiile? · _investigating_
 - Q-012 · Ce politici se aplică rezervărilor, anulărilor și listei de așteptare? · _investigating_
@@ -87,10 +87,11 @@
 - **Confirmed:** 2026-12-12
 
 ## Q-009 · Este fezabil un furnizor gratuit de e-mail?
-- **Status:** investigating
-- **Partial answer:** Profesorul permite folosirea adresei facultății pentru Brevo. Trimitem e-mailuri exclusiv la adrese de test, niciodată clienților reali (Q-018).
-- **Blocks:** Activarea, invitațiile și recuperarea prin e-mail, până la o probă de livrare conform D-010.
+- **Status:** answered
+- **Answer:** Brevo este fezabil pentru trimiterea tranzacțională exclusiv către adrese de test autorizate. La destinatar, Brevo a afișat numele AMA Pilates și a rescris adresa expeditorului pe domeniul `brevosend.com`. Titulara a acceptat limitarea pentru etapa universitară, conform D-088.
+- **Evidence:** Proba unică din 01.01.2027, ora 19:59, raportată de titulară. [Rezultat și configurație](../DEPLOY.md#probă-brevo--1-ianuarie-2027).
 - **Who answers:** Project owner
+- **Confirmed:** 2027-01-01
 
 ## Q-010 · Unde se află enunțul și laboratoarele originale?
 - **Status:** answered

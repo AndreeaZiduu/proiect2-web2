@@ -1,3 +1,6 @@
+import { accountRoutes } from './accounts.js';
+import { createAccountMail } from './account-mail.js';
+import { staffRoutes } from './staff.js';
 import { listOwnFinancialDocuments, paymentPdf } from './payment-documents.js';
 import { settleRegularization } from './regularizations.js';
 import { studioReportRoutes } from './studio-reports.js';
@@ -22,14 +25,12 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
-import { validCredentials, validEmail } from './credentials.js';
+import { validCredentials, validEmail, withCredentialSlot } from './credentials.js';
 
 const webRoot = fileURLToPath(new URL('../dist/', import.meta.url));
 const csrfCookie = '__Host-p35-csrf';
 const sessionCookie = '__Host-p35-session';
 const cookieOptions = { httpOnly: true, secure: true, sameSite: 'lax', path: '/' };
-const maxConcurrentLogins = 4;
-let activeLogins = 0;
 const sessionDuration = 8 * 60 * 60 * 1000;
 
 function readCookie(request, name) {
@@ -46,7 +47,7 @@ function operationId(kind, operatorId, key) {
     'a' + hex.slice(17, 20), hex.slice(20, 32)].join('-');
 }
 
-export function createApp({ db, origin, authSecret, trustProxy = false }) {
+export function createApp({ db, origin, authSecret, trustProxy = false, mail = createAccountMail() }) {
   if (!origin || new URL(origin).origin !== origin) {
     throw new Error('APP_ORIGIN must be an origin without a trailing slash');
   }
@@ -118,19 +119,16 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
       return response.status(400).json({ error: 'Introdu o adresă de e-mail validă și o parolă.' });
     }
 
-    if (activeLogins >= maxConcurrentLogins) {
-      return response.status(429).json({ error: 'Autentificarea este ocupată. Încearcă din nou.' });
-    }
     const sessionToken = randomBytes(32).toString('hex');
     let authenticated;
-    activeLogins++;
     try {
-      authenticated = await startSession(db, email.toLowerCase(), password, {
+      authenticated = await withCredentialSlot(() => startSession(db, email.toLowerCase(), password, {
         tokenHash: hashToken(sessionToken),
         expiresAt: new Date(Date.now() + sessionDuration),
-      });
-    } finally {
-      activeLogins--;
+      }));
+    } catch (error) {
+      if (error.message !== 'CREDENTIALS_BUSY') throw error;
+      return response.status(429).json({ error: 'Autentificarea este ocupată. Încearcă din nou.' });
     }
     if (!authenticated) {
       return response.status(401).json({
@@ -142,13 +140,19 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
     return response.json({ authenticated: true });
   });
 
+  const readSession = request => sessionContext(db, readCookie(request, sessionCookie));
+  const clearSession = response => response.clearCookie(sessionCookie, cookieOptions);
+
   async function authenticated(request, response, next) {
-    const context = await sessionContext(db, readCookie(request, sessionCookie));
+    const context = await readSession(request);
     if (!context) return response.status(401).json({ error: 'Autentifică-te pentru a continua.' });
     response.locals.context = context;
     next();
   }
 
+  const accountConfig = { db, origin, mail, csrf, authenticated, readSession, clearSession };
+  accountRoutes(app, accountConfig);
+  staffRoutes(app, accountConfig);
   scheduleRoutes(app, db, authenticated, csrf);
   reservationRoutes(app, db, authenticated, csrf, authSecret);
   waitlistRoutes(app, db, authenticated, csrf);
@@ -465,7 +469,8 @@ export function createApp({ db, origin, authSecret, trustProxy = false }) {
 
   app.use('/api', (_request, response) => response.sendStatus(404));
   app.get('/', (_request, response) => response.redirect('/login'));
-  app.get('/login', (_request, response) => response.sendFile('index.html', { root: webRoot }));
+  app.get(['/login', '/register', '/verify-email', '/forgot-password', '/reset-password', '/accept-invitation'],
+    (_request, response) => response.set('Cache-Control', 'no-store').sendFile('index.html', { root: webRoot }));
   app.use(express.static(webRoot, { index: false }));
 
   app.use((error, _request, response, next) => {

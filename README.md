@@ -10,7 +10,7 @@ opt oferte NOR și 12 produse academice. [Deploy și catalog](docs/DEPLOY.md#pr-
 
 - **Interfață.** React oferă autentificare, alegerea rolului activ și spații de lucru pentru MEMBER, MANAGER, INSTRUCTOR și RECEPTIONIST.
 - **Backend.** API-ul oferă abonamente, înghețări, conversii pro-rata, orar recurent, rezervări, acces QR, prezențe și penalizări. Include remunerația instructorilor, rapoartele, reminderele de expirare, încasările, regularizările și chitanțele PDF demonstrative. [API](API.md)
-- **Validări deschise.** Demonstrația QR de pe telefon, validarea remunerației pe o lună reală, feedbackul clientului, Q-019 și acceptarea vizuală finală a PR #28 rămân deschise. Înregistrarea publică și recuperarea depind de proba de e-mail Q-009. [Matricea P35](docs/REQUIREMENTS.md)
+- **Validări deschise.** Demonstrația QR de pe telefon, validarea remunerației pe o lună reală, feedbackul clientului, Q-019 și acceptarea vizuală finală a PR #28 rămân deschise. Proba Q-009 a confirmat livrarea Brevo. Conturile și personalul sunt verificate local cu transport simulat. [Matricea P35](docs/REQUIREMENTS.md)
 - **Inițializare locală.** Cu `DATABASE_URL`, `P35_ACCOUNT_EMAIL` și `P35_ACCOUNT_PASSWORD` în mediu, folosește `npm run db:create-manager` pentru primul manager. `npm run db:create-account` creează un cont fără roluri.
 
 ## Roluri pentru conturile de test
@@ -23,22 +23,37 @@ refuză conturile dezactivate și păstrează parola și rolurile anterioare.
 Autentifică-te din nou pentru a testa selecția. Scriptul lipsește din imaginea
 de producție. Primul manager se creează exclusiv prin comanda dedicată.
 
-## Verificarea autentificării în Chromium
+## Conturi, personal și e-mail demonstrativ
 
-Cu PostgreSQL 16 și DATABASE_URL pentru baza izolată app_test, după npm ci,
-folosește Playwright la cerere conform AGENTS.md. Rulează din rădăcina proiectului
-în Bash, cu portul local 34135 liber.
+Profilul este disponibil din meniul contului. MANAGER accesează **Studio →
+Personal** pentru invitații, roluri și starea conturilor. Înscrierea liberă creează un cont cu rolul MEMBER. Prima autentificare
+este disponibilă după verificarea adresei. Conturile istorice
+își păstrează accesul.
+
+Proiectul universitar folosește `P35_DEMO_MODE=true`. `P35_TEST_EMAILS` primește
+lista de destinatari autorizați, separați prin virgule. Transportul Brevo are
+nevoie și de `BREVO_SENDER_EMAIL` și `BREVO_API_KEY` în mediul de rulare. În
+lipsa cheii, expeditorului sau listei, transportul rămâne oprit. Testele
+injectează un transport simulat și nu folosesc aceste valori. Configurația
+de producție se completează numai după aprobarea operațională. [Proba Brevo
+și limitarea expeditorului](docs/DEPLOY.md#probă-brevo--1-ianuarie-2027).
+
+## Verificarea conturilor în Chromium
+
+Cu PostgreSQL 16 și `DATABASE_URL` pentru baza izolată `app_test`, după
+`npm ci`, rulează din rădăcina proiectului cu portul local 34357 liber.
 
 ```bash
 npm run build
-npx --yes --package=playwright@1.65.2 -c 'NODE_PATH="$(dirname "$(dirname "$(command -v playwright)")")" node scripts/check-auth-ui.js --screenshots'
+npx --yes --package=playwright@1.65.2 -c 'NODE_PATH="$(dirname "$(dirname "$(command -v playwright)")")" node scripts/check-accounts-ui.js --screenshots'
 ```
 
-Omiterea opțiunii `--screenshots` păstrează capturile existente. Testul creează
-patru conturi sintetice cu zero, unul, două și patru roluri în app_test.
-Rulează Express local și verifică loginul, tema, comutarea între taburi,
-retragerea unui rol, deconectarea și erorile de conexiune. La final elimină
-conturile folosite. Nu modifică datele de producție.
+Omiterea opțiunii `--screenshots` păstrează capturile. Proba migrează o schemă
+izolată, folosește Express și PostgreSQL real și captează cele opt ecrane în
+ambele teme. Verifică înregistrarea, confirmarea și resetarea prin linkuri
+simulate, invitația, avertismentul la gestionarea instructorului, confirmarea
+autodezactivării, profilul și activarea rolului MEMBER. Schema probei este
+eliminată la final.
 
 ## Twist și date reale
 

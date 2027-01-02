@@ -7,7 +7,11 @@ import MemberBooking from './member/MemberBooking.jsx';
 import MemberNavigation from './member/MemberNavigation.jsx';
 import { Brand, StudioHeader } from './studio/Editorial.jsx';
 import './login.css';
+import PublicAccounts from './accounts/PublicAccounts.jsx';
+import Profile, { ProfileHeading } from './accounts/Profile.jsx';
+import { AuthPanel } from './accounts/AccountForms.jsx';
 import './studio/studio.css';
+import './accounts/accounts.css';
 
 const themeKey = 'ama-pilates-theme';
 const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
@@ -62,53 +66,58 @@ function RoleIcon({ role }) {
   return <span className="role-icon" aria-hidden="true">{roles[role].icon}</span>;
 }
 
-function Login({ submit, busy, error }) {
+function Login({ submit, busy, error, invitation = false, onBack }) {
   const [visible, setVisible] = useState(false);
-  const [notice, setNotice] = useState('');
-  const invalid = Boolean(error);
+  const [attempted, setAttempted] = useState(false);
+  const invalid = Boolean(error && (!invitation || attempted));
   function login(event) {
     event.preventDefault();
     const { email, password } = Object.fromEntries(new FormData(event.currentTarget));
-    setNotice('');
     setVisible(false);
+    setAttempted(true);
     submit('login', { email: email.trim(), password });
   }
+  const title = 'Bine ai revenit!';
+  const intro = 'Conectează-te la contul tău AMA Pilates.';
+  const form = <>
+    <form className="login-form" onSubmit={login} aria-busy={busy}>
+      <div className="field">
+        <label htmlFor="email">E-mail</label>
+        <input id="email" name="email" type="email" autoComplete="username" required maxLength={254}
+          placeholder="nume@exemplu.ro" disabled={busy} aria-invalid={invalid} aria-describedby={invalid ? 'error' : undefined} />
+      </div>
+      <div className="field">
+        <label htmlFor="password">Parolă</label>
+        <div className="password-wrap">
+          <input id="password" name="password" type={visible ? 'text' : 'password'} required maxLength={1024}
+            autoComplete="current-password" placeholder="Introdu parola" disabled={busy}
+            aria-invalid={invalid} aria-describedby={invalid ? 'error' : undefined} />
+          <button type="button" className="text-button" disabled={busy} aria-controls="password"
+            aria-label={visible ? 'Ascunde parola' : 'Afișează parola'} onClick={() => setVisible(!visible)}>
+            {visible ? 'Ascunde' : 'Arată'}
+          </button>
+        </div>
+      </div>
+      <button className="primary-button" disabled={busy}>{busy ? 'Se conectează…' : 'Autentificare'}</button>
+    </form>
+    {invalid && <p className="feedback feedback--error" role="alert" id="error">{error}</p>}
+  </>;
+  if (invitation) return <AuthPanel title={title} intro={intro}>
+    {form}
+    {onBack && <nav className="login-links" aria-label="Acces la cont">
+      <button className="quiet-button" type="button" onClick={onBack} disabled={busy}>Înapoi la crearea contului</button>
+    </nav>}
+  </AuthPanel>;
   return (
     <section className="panel" aria-labelledby="title">
-      <h1 tabIndex={-1} className="screen-title" id="title">Bine ai revenit!</h1>
-      <p className="screen-intro">Conectează-te la contul tău AMA Pilates.</p>
-      <form className="login-form" onSubmit={login} aria-busy={busy}>
-        <div className="field">
-          <label htmlFor="email">E-mail</label>
-          <input id="email" name="email" type="email" autoComplete="username" required maxLength={254}
-            placeholder="nume@exemplu.ro" disabled={busy} aria-invalid={invalid} aria-describedby={invalid ? 'error' : undefined} />
-        </div>
-        <div className="field">
-          <label htmlFor="password">Parolă</label>
-          <div className="password-wrap">
-            <input id="password" name="password" type={visible ? 'text' : 'password'} required maxLength={1024}
-              autoComplete="current-password" placeholder="Introdu parola" disabled={busy}
-              aria-invalid={invalid} aria-describedby={invalid ? 'error' : undefined} />
-            <button type="button" className="text-button" disabled={busy} aria-controls="password"
-              aria-label={visible ? 'Ascunde parola' : 'Afișează parola'} onClick={() => setVisible(!visible)}>
-              {visible ? 'Ascunde' : 'Arată'}
-            </button>
-          </div>
-        </div>
-        <button className="primary-button" disabled={busy}>{busy ? 'Se conectează…' : 'Autentificare'}</button>
-      </form>
-      {error && <p className="feedback feedback--error" role="alert" id="error">{error}</p>}
-      {(!error || notice) && <p className="screen-role-status" role="status">{notice}</p>}
+      <h1 tabIndex={-1} className="screen-title" id="title">{title}</h1>
+      <p className="screen-intro">{intro}</p>
+      {form}
       <nav className="login-links" aria-label="Ajutor pentru cont">
-        <button className="quiet-button" type="button" onClick={() => setNotice('Recuperarea parolei va fi disponibilă ulterior.')}>
-          Ai uitat parola?
-        </button>
+        <a className="quiet-button" href="/forgot-password">Ai uitat parola?</a>
       </nav>
       <div className="divider">sau</div>
-      <button className="secondary-button" type="button" onClick={() => setNotice('Înregistrarea va fi disponibilă ulterior.')}>
-        Creează un cont nou
-      </button>
-      <p className="screen-role-status">Opțiuni disponibile ulterior.</p>
+      <a className="secondary-button" href="/register">Creează un cont nou</a>
     </section>
   );
 }
@@ -149,7 +158,7 @@ function RolePanel({ session, submit, error, busy, choosing, setChoosing }) {
         </> : <p className="feedback feedback--error" role="alert">Nu există roluri disponibile pentru acest cont.</p>}
         <div className="role-footer">
           {assigned.length > 0 && <p className="screen-footnote">Apar numai rolurile deja atribuite contului tău.</p>}
-          {logout}
+          <a className="quiet-button" href="#profil" onClick={() => setChoosing(false)}>Profil</a>{logout}
         </div>
       </>}
       {busy && <p className="screen-role-status" role="status">Se verifică sesiunea…</p>}
@@ -159,12 +168,16 @@ function RolePanel({ session, submit, error, busy, choosing, setChoosing }) {
 }
 
 const connectionError = 'Nu am putut verifica sesiunea. Încearcă din nou.';
+const publicPaths = ['/register', '/verify-email', '/forgot-password', '/reset-password', '/accept-invitation'];
 
 function App() {
   const [session, setSession] = useState(undefined);
   const [choosing, setChoosing] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [profilePage, setProfilePage] = useState(() => window.location.hash === '#profil');
+  const [passwordChanged, setPasswordChanged] = useState(() => new URLSearchParams(window.location.search).get('parola') === 'schimbata');
+  const publicPath = publicPaths.includes(window.location.pathname) ? window.location.pathname : null;
   // A late GET must never overwrite a newer role selection or logout.
   const request = useRef(0);
   const writing = useRef(false);
@@ -195,11 +208,17 @@ function App() {
       channel.current.onmessage = sync;
     }
     refresh();
+    const updateProfilePage = () => setProfilePage(window.location.hash === '#profil');
+    const syncRoles = () => { channel.current?.postMessage('refresh'); void refresh(); };
     window.addEventListener('focus', sync);
+    window.addEventListener('hashchange', updateProfilePage);
+    window.addEventListener('p35-roles-updated', syncRoles);
     document.addEventListener('visibilitychange', sync);
     return () => {
       channel.current?.close();
       window.removeEventListener('focus', sync);
+      window.removeEventListener('hashchange', updateProfilePage);
+      window.removeEventListener('p35-roles-updated', syncRoles);
       document.removeEventListener('visibilitychange', sync);
     };
   }, []);
@@ -236,13 +255,37 @@ function App() {
 
   const selecting = session && (choosing || !session.activeRole);
   const memberWorkspace = session?.activeRole === 'MEMBER' && !selecting;
-  const screen = session === undefined ? 'Încărcare' : !session ? 'Conectare'
-    : selecting ? 'Roluri' : roles[session.activeRole].label;
+  const screen = publicPath ?? (session === undefined ? 'Încărcare' : !session ? 'Conectare'
+    : selecting ? 'Roluri' : roles[session.activeRole].label);
   useEffect(() => {
-    document.title = screen + ' · AMA Pilates';
+    if (!publicPath) document.title = screen + ' · AMA Pilates';
     document.querySelector('#title')?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }, [screen]);
+  useEffect(() => {
+    if (!memberWorkspace || profilePage) return;
+    const destination = window.location.hash.slice(1);
+    if (['card', 'notificari', 'documente'].includes(destination)) document.getElementById(destination)?.scrollIntoView();
+  }, [memberWorkspace, profilePage]);
+  if (publicPath) return <>
+    <a className="skip-link" href="#main" onClick={event => {
+      event.preventDefault();
+      document.querySelector('#title')?.focus();
+    }}>Sari la conținut</a>
+    <main id="main" className={'screen account-flow' + (publicPath === '/register' ? ' screen--register' : '')}>
+      <ThemeToggle />
+      <div className="screen-inner">
+        <header className="brand" aria-label="ama Pilates"><Brand /></header>
+        <PublicAccounts path={publicPath} session={session} busy={busy} switchAccount={() => submit('logout')}
+          renderLogin={onBack => <Login invitation {...{ submit, busy, error, onBack }} />} />
+      </div>
+    </main>
+  </>;
+  if (session && !session.activeRole && !choosing && profilePage) return <div className="editorial-studio manager-editorial">
+    <StudioHeader role="Cont" theme={<ThemeToggle iconOnly />} busy={busy} home="#roluri"
+      onLogout={() => submit('logout')} />
+    <main id="main" className="frame"><ProfileHeading /><Profile /></main>
+  </div>;
   if (session?.activeRole === 'MANAGER' && !selecting) return <ManagerWorkspace theme={<ThemeToggle iconOnly />}
     busy={busy} error={error} onLogout={() => submit('logout')}
     onChangeRole={session.roles.length > 1 ? () => setChoosing(true) : undefined} />;
@@ -252,7 +295,7 @@ function App() {
   if (session?.activeRole === 'RECEPTIONIST' && !selecting) return <ReceptionistWorkspace theme={<ThemeToggle iconOnly />}
     busy={busy} error={error} onLogout={() => submit('logout')}
     onChangeRole={session.roles.length > 1 ? () => setChoosing(true) : undefined} />;
-  if (memberWorkspace) return <div className="editorial-studio">
+  if (memberWorkspace) return <div className={'editorial-studio' + (profilePage ? ' manager-editorial' : '')}>
     <a className="skip-link" href="#main">Sari la conținut</a>
     <StudioHeader role="Membru" theme={<ThemeToggle iconOnly />} busy={busy} home="#program" navigation={<MemberNavigation />}
       accountLinks={<><a className="button" href="#card">Cardul meu digital</a>
@@ -262,12 +305,12 @@ function App() {
     <main id="main" className="frame">
       {busy && <p className="inline-message" role="status">Se verifică sesiunea…</p>}
       {error && <p className="inline-message error" role="alert">{error}</p>}
-      <MemberBooking />
+      {profilePage ? <><ProfileHeading /><Profile /></> : <MemberBooking />}
     </main>
   </div>;
   return <>
     <a className="skip-link" href="#main">Sari la conținut</a>
-    <main id="main" className={`screen ${selecting ? 'screen--roles' : session && ['MANAGER', 'MEMBER'].includes(session.activeRole) ? 'screen--studio' : 'screen--login'}`}>
+    <main id="main" className={`screen account-flow ${selecting ? 'screen--roles' : session && ['MANAGER', 'MEMBER'].includes(session.activeRole) ? 'screen--studio' : 'screen--login'}`}>
       <ThemeToggle />
       <div className="screen-inner">
         <header className="brand" aria-label="ama Pilates"><Brand /></header>
@@ -278,7 +321,13 @@ function App() {
           </> : <p className="screen-intro" role="status">Se verifică sesiunea…</p>}
         </section> : session
           ? <RolePanel {...{ session, submit, busy, error, choosing, setChoosing }} />
-          : <Login {...{ submit, busy, error }} />}
+          : passwordChanged ? <AuthPanel title="Parolă schimbată">
+            <p className="feedback feedback--success" role="status">Toate sesiunile au fost închise. Autentifică-te cu parola nouă.</p>
+            <div className="account-actions"><button className="secondary-button" type="button" onClick={() => {
+              window.history.replaceState(null, '', '/login');
+              setPasswordChanged(false);
+            }}>Autentifică-te</button></div>
+          </AuthPanel> : <Login {...{ submit, busy, error }} />}
       </div>
     </main>
   </>;

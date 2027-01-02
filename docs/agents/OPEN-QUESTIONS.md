@@ -89,9 +89,8 @@
 ## Q-009 · Este fezabil un furnizor gratuit de e-mail?
 - **Status:** answered
 - **Answer:** Brevo este fezabil pentru trimiterea tranzacțională exclusiv către adrese de test autorizate. La destinatar, Brevo a afișat numele AMA Pilates și a rescris adresa expeditorului pe domeniul `brevosend.com`. Titulara a acceptat limitarea pentru etapa universitară, conform D-088.
-- **Evidence:** Proba unică din 01.01.2027, ora 19:59, raportată de titulară. [Rezultat și configurație](../DEPLOY.md#probă-brevo--1-ianuarie-2027).
+- **Evidence:** [Proba independentă din 01.01.2027, ora 19:59](../DEPLOY.md#probă-brevo--1-ianuarie-2027) confirmă fezabilitatea furnizorului. La 02.01.2027 titulara a confirmat [cele trei livrări din aplicația instalată prin PR #37](../DEPLOY.md#activarea-brevo-și-probele-manuale-pe-live), pentru verificarea adresei, resetarea parolei și invitația personalului. Expirarea și promovarea au dovezi automate cu transport simulat.
 - **Who answers:** Project owner
-- **Confirmed:** 2027-01-01
 
 ## Q-010 · Unde se află enunțul și laboratoarele originale?
 - **Status:** answered
